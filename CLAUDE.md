@@ -48,6 +48,9 @@ Optional: `MET_NORWAY_USER_AGENT` (the fallback forecast source is skipped while
 `MAIL_FROM`, `OPEN_METEO_BASE_URL`,
 `OPEN_METEO_MODEL`, `PHOTON_BASE_URL`, `KAKAO_REST_API_KEY` (place search uses Photon alone while it is empty; the
 key also has a caller-IP allowlist in the Kakao console, so a new server IP must be added there).
+`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (good-night Web Push alerts; while the keys are empty the
+alert schedule is skipped and the push subscription API answers 503. The public key and subject are GitHub variables,
+the private key a secret).
 
 ### Tests
 
@@ -125,6 +128,12 @@ Cross-domain communication always goes through Application-layer orchestration �
   year's rows every December once KASI publishes; when the list runs out, events simply stop appearing.
 - `member/` — auth/account (OAuth2 + JWT), profile.
 - `bookmark/` — CRUD for SPOT-type or CUSTOM-type saved locations.
+- `alert/` — good-night alerts over Web Push (`docs/decisions.md` 2026-11-27 and 2026-11-29). `NightAlertScheduler` runs
+  at 20:00 (preview of tomorrow and the day after) and 15:00 (confirm or cancel tonight), KST; `NightAlertPlanner`
+  decides from the bookmarks' assessments what one message to send, and `night_alert` keeps one row per member, night
+  and kind. `webpush/` implements RFC 8291 (aes128gcm) and RFC 8292 (VAPID) on the JDK and jjwt and sends through the
+  app's `RestTemplate`, so tests intercept it like any external API. Serves `/api/v1/push/*` and
+  `/api/v1/alerts/settings`.
 - `recommend/` — tonight's recommendation. `engine/NightAssessmentEngine` evaluates one night per place from the
   hourly forecast (dark hours, clear windows, night pattern, level); `NightRecommendationApplicationService` gathers
   default spots plus the member's bookmarks, ranks them, and serves `GET /api/v1/recommendations/tonight` and
