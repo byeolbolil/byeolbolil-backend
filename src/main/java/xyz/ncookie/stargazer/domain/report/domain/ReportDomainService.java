@@ -1,0 +1,103 @@
+package xyz.ncookie.stargazer.domain.report.domain;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+
+import lombok.RequiredArgsConstructor;
+import xyz.ncookie.stargazer.domain.member.entity.Member;
+import xyz.ncookie.stargazer.domain.report.entity.ObservationReport;
+import xyz.ncookie.stargazer.domain.report.entity.ReportCondition;
+import xyz.ncookie.stargazer.domain.report.entity.ReportOutcome;
+import xyz.ncookie.stargazer.domain.report.exception.ReportErrorCode;
+import xyz.ncookie.stargazer.domain.report.exception.ReportException;
+import xyz.ncookie.stargazer.domain.report.repository.ObservationReportRepository;
+import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
+import xyz.ncookie.stargazer.global.time.NightDates;
+
+/**
+ * 관측 후기의 규칙. 어느 곳의 어느 밤에 남길 수 있는지와, 같은 밤에 다시 남기면 고쳐 쓴다는 것을 지킨다.
+ */
+@Service
+@RequiredArgsConstructor
+public class ReportDomainService {
+
+	// 정책: 오늘 밤부터 7일 전 밤까지 남긴다. 다녀온 지 일주일이 지나면 그 밤을 또렷이 기억하기 어렵다고 보고 정한 값이다.
+	// 근거 자료는 없다(docs/decisions.md 2026-11-27 "관측 후기: 글 없이 고르는 것만 받는다").
+	static final int REPORTABLE_PAST_NIGHTS = 7;
+
+	// 정책: 장소 화면에 보여 줄 최근 후기의 수. 한 화면에서 훑어볼 만큼으로 정했다
+	static final int RECENT_LIMIT = 20;
+
+	private final ObservationReportRepository observationReportRepository;
+	private final Clock clock;
+
+	/** 후기를 남길 수 있는 곳인지. 지금 보여 주는 열린 관측지만이다. 체험 시설과 뺀 곳은 아니다 */
+	public void validateReportable(ObservationSpot spot) {
+		if (!spot.isRecommendable()) {
+			throw new ReportException(ReportErrorCode.SPOT_NOT_REPORTABLE, "spotId=" + spot.getId());
+		}
+	}
+
+	/** 오늘 밤부터 7일 전 밤까지인지. 새벽 4시 전에는 지난 저녁에 시작한 밤이 오늘 밤이다(NightDates) */
+	public void validateNight(LocalDate nightDate) {
+		LocalDate tonight = NightDates.tonight(clock);
+		if (nightDate.isAfter(tonight) || nightDate.isBefore(tonight.minusDays(REPORTABLE_PAST_NIGHTS))) {
+			throw new ReportException(ReportErrorCode.NIGHT_OUT_OF_RANGE, "nightDate=" + nightDate);
+		}
+	}
+
+	/** 같은 사람이 같은 밤에 이미 남겼으면 그 후기를 고쳐 쓴다. id는 그대로다 */
+	public ObservationReport save(
+		Member member, ObservationSpot spot, LocalDate nightDate, ReportOutcome outcome, Set<ReportCondition> conditions
+	) {
+		return observationReportRepository
+			.findByMember_IdAndSpot_IdAndNightDate(member.getId(), spot.getId(), nightDate)
+			.map(report -> {
+				report.rewrite(outcome, conditions, clock.instant());
+				return report;
+			})
+			.orElseGet(() -> observationReportRepository.save(
+				new ObservationReport(member, spot, nightDate, outcome, conditions, clock.instant())));
+	}
+
+	/** 내 후기를 지운다. 지난 밤의 범위와 상관없이 지울 수 있다 */
+	public void delete(Long memberId, Long spotId, LocalDate nightDate) {
+		ObservationReport report = observationReportRepository
+			.findByMember_IdAndSpot_IdAndNightDate(memberId, spotId, nightDate)
+			.orElseThrow(() -> new ReportException(ReportErrorCode.REPORT_NOT_FOUND,
+				"spotId=" + spotId + ", nightDate=" + nightDate));
+		observationReportRepository.delete(report);
+	}
+
+	public List<ObservationReport> findRecent(Long spotId) {
+		return observationReportRepository.findRecentBySpotId(spotId, PageRequest.of(0, RECENT_LIMIT));
+	}
+
+	public List<ObservationReport> findMine(Long memberId, Long spotId) {
+		return observationReportRepository.findAllByMember_IdAndSpot_IdOrderByNightDateDesc(memberId, spotId);
+	}
+
+	/** 고른 것별 개수. 아무도 고르지 않은 것도 0으로 들어 있다 */
+	public Map<ReportOutcome, Long> countByOutcome(Long spotId) {
+		Map<ReportOutcome, Long> counts = new EnumMap<>(ReportOutcome.class);
+		for (ReportOutcome outcome : ReportOutcome.values()) {
+			counts.put(outcome, 0L);
+		}
+		for (Object[] row : observationReportRepository.countByOutcome(spotId)) {
+			counts.put((ReportOutcome) row[0], (Long) row[1]);
+		}
+		return counts;
+	}
+
+	/** 탈퇴한 회원의 후기를 모두 지운다 */
+	public void deleteAllByMemberId(Long memberId) {
+		observationReportRepository.deleteAllByMemberId(memberId);
+	}
+}
