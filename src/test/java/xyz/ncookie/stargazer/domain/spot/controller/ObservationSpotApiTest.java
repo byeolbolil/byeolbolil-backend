@@ -8,7 +8,11 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.jayway.jsonpath.JsonPath;
@@ -151,7 +155,7 @@ class ObservationSpotApiTest extends IntegrationTestSupport {
 
 		assertThat((Map<String, Object>) spotNamed(body, "강릉 안반데기").get("amenities"))
 			.containsEntry("restroom", "AVAILABLE")
-			.containsEntry("parking", "40면쯤, 무료")
+			.containsEntry("parking", "멍에전망대 주차장, 무료")
 			.containsEntry("overnight", "NO_CAMPING_COOKING")
 			.containsEntry("checkedOn", "2026-11-25");
 		assertThat((Map<String, Object>) spotNamed(body, "정선 타임캡슐공원").get("amenities"))
@@ -163,6 +167,14 @@ class ObservationSpotApiTest extends IntegrationTestSupport {
 		assertThat((Map<String, Object>) spotNamed(body, "고성 상족암군립공원").get("amenities"))
 			.containsEntry("overnight", "NO_CAMPING_COOKING")
 			.doesNotContainKeys("restroom", "parking");
+		// 안내 시간이 낮(09:30~17:30)뿐인 화장실은 밤에 잠기는 것으로 적는다
+		assertThat((Map<String, Object>) spotNamed(body, "서귀포 가시리 유채꽃프라자").get("amenities"))
+			.containsEntry("restroom", "LOCKED_AT_NIGHT");
+		// 근거 글에서 찾지 못한 화장실은 비워 둔다. 차박 금지만 확인된 곳의 밤샘도 비어 있다
+		assertThat((Map<String, Object>) spotNamed(body, "철원 백마고지 전적지").get("amenities"))
+			.doesNotContainKey("restroom");
+		assertThat((Map<String, Object>) spotNamed(body, "영천 보현산").get("amenities"))
+			.doesNotContainKey("overnight");
 		// 셋 다 확인하지 못한 곳은 항목 자체가 없다
 		assertThat(spotNamed(body, "철원 노동당사")).doesNotContainKey("amenities");
 	}
@@ -179,6 +191,31 @@ class ObservationSpotApiTest extends IntegrationTestSupport {
 			Integer.class);
 
 		assertThat(missing).isZero();
+		assertThat(oldColumns).isZero();
+	}
+
+	@Test
+	@DisplayName("예전 불리언 컬럼이 남은 운영 DB에서도 data.sql의 DROP 분기가 컬럼을 지우고 다시 실행해도 오류가 없다")
+	void dropsOldColumnsOnExistingDatabase() throws Exception {
+		jdbcTemplate.execute("ALTER TABLE observation_spot ADD COLUMN is_parking_available BIT NULL");
+		jdbcTemplate.execute("ALTER TABLE observation_spot ADD COLUMN is_restroom_available BIT NULL");
+		jdbcTemplate.execute("ALTER TABLE observation_spot ADD COLUMN is_car_access BIT NULL");
+
+		String sql = new String(new ClassPathResource("data.sql").getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		int from = sql.indexOf("SET @drop_old");
+		int endMarker = sql.lastIndexOf("DEALLOCATE PREPARE drop_old;");
+		String dropPart = sql.substring(from, endMarker + "DEALLOCATE PREPARE drop_old;".length());
+
+		try (java.sql.Connection connection = java.util.Objects.requireNonNull(jdbcTemplate.getDataSource()).getConnection()) {
+			// 같은 연결에서 두 번 실행한다. 두 번째는 지울 컬럼이 없는 경우다.
+			ScriptUtils.executeSqlScript(connection, new EncodedResource(new ByteArrayResource(dropPart.getBytes(java.nio.charset.StandardCharsets.UTF_8)), "UTF-8"));
+			ScriptUtils.executeSqlScript(connection, new EncodedResource(new ByteArrayResource(dropPart.getBytes(java.nio.charset.StandardCharsets.UTF_8)), "UTF-8"));
+		}
+
+		Integer oldColumns = jdbcTemplate.queryForObject(
+			"SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'observation_spot'"
+				+ " AND COLUMN_NAME IN ('is_parking_available', 'is_restroom_available', 'is_car_access')",
+			Integer.class);
 		assertThat(oldColumns).isZero();
 	}
 

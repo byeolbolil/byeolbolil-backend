@@ -301,7 +301,7 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 			assertThat(amenities).hasSize(1);
 			assertThat(amenities.get(0))
 				.containsEntry("restroom", "AVAILABLE")
-				.containsEntry("parking", "40면쯤, 무료")
+				.containsEntry("parking", "멍에전망대 주차장, 무료")
 				.containsEntry("overnight", "NO_CAMPING_COOKING")
 				.containsEntry("checkedOn", "2026-11-25");
 		}

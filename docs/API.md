@@ -922,7 +922,7 @@ GET /api/v1/spots
 | `amenities` | object | 화장실, 주차, 밤샘. 확인한 항목만 있고, 셋 다 확인하지 못한 명소와 `FACILITY`에서는 객체째 빠진다 |
 | `amenities.restroom` | string | `AVAILABLE` 있음, `LOCKED_AT_NIGHT` 밤에는 잠김, `NONE` 없음. 확인하지 못했으면 빠진다. `AVAILABLE`은 있다는 근거가 있다는 뜻이고 밤 개방까지 확인한 것은 아니다 |
 | `amenities.parking` | string | 주차 규모와 요금을 적은 짧은 글(예: `40면쯤, 무료`). 확인하지 못했으면 빠진다 |
-| `amenities.overnight` | string | `CAR_CAMPING_OK` 차박 가능, `NO_CAMPING_COOKING` 야영과 취사 금지. 확인하지 못했으면 빠진다. 국립공원, 도립공원, 군립공원 안의 명소는 자연공원법에 따라 지정된 장소 밖의 야영과 취사가 금지라 `NO_CAMPING_COOKING`이다 |
+| `amenities.overnight` | string | `CAR_CAMPING_OK` 차박 가능, `NO_CAMPING_COOKING` 야영과 취사 금지. 확인하지 못했으면 빠진다. 국립공원, 도립공원, 군립공원 안의 명소는 자연공원법에 따라 지정된 장소 밖의 야영과 취사가 금지라 `NO_CAMPING_COOKING`이다. 공원 밖이라도 지자체나 관리 주체가 야영(차박)과 취사를 모두 금지한다고 알린 곳도 같은 값이다. 차박 금지만 확인된 곳은 빠진다 |
 | `amenities.checkedOn` | string | 세 항목을 마지막으로 확인한 날(`yyyy-MM-dd`). 화장실 개방과 주차 요금은 바뀌는 값이라 화면에서 이 날짜를 함께 보여 줄 수 있다 |
 | `thumbnailImage` | string | 사진 주소. 지금은 모든 명소에서 빠져 있다 |
 

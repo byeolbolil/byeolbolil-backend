@@ -218,15 +218,15 @@ SET restroom_status = CASE id
         WHEN 70 THEN 'AVAILABLE'   -- 무주 적상산 전망대
         WHEN 71 THEN 'AVAILABLE'   -- 서귀포 거린사슴전망대
         WHEN 72 THEN NULL   -- 철원 노동당사
-        WHEN 73 THEN 'AVAILABLE'   -- 강화 고인돌공원
+        WHEN 73 THEN NULL   -- 강화 고인돌공원
         WHEN 74 THEN NULL   -- 합천 대암산
         WHEN 75 THEN NULL   -- 군위 화산마을
         WHEN 76 THEN 'AVAILABLE'   -- 의성 달빛공원
         WHEN 77 THEN NULL   -- 영양 맹동산 풍력발전단지
         WHEN 78 THEN 'NONE'   -- 춘천 건봉령 승호대
         WHEN 79 THEN NULL   -- 부안 솔섬
-        WHEN 80 THEN 'AVAILABLE'   -- 철원 백마고지 전적지
-        WHEN 81 THEN 'AVAILABLE'   -- 서귀포 가시리 유채꽃프라자
+        WHEN 80 THEN NULL   -- 철원 백마고지 전적지
+        WHEN 81 THEN 'LOCKED_AT_NIGHT'   -- 서귀포 가시리 유채꽃프라자
         WHEN 82 THEN 'AVAILABLE'   -- 밀양 얼음골 주차장
         WHEN 83 THEN 'NONE'   -- 영암 활성산 풍력발전단지
         WHEN 84 THEN 'AVAILABLE'   -- 장흥 소등섬
@@ -237,7 +237,7 @@ SET restroom_status = CASE id
         WHEN 89 THEN 'AVAILABLE'   -- 함양 오도재 지리산조망공원
         ELSE NULL END,
     parking_note = CASE id
-            WHEN 1 THEN '40면쯤, 무료'   -- 강릉 안반데기
+            WHEN 1 THEN '멍에전망대 주차장, 무료'   -- 강릉 안반데기
             WHEN 2 THEN '무료'   -- 평창 육백마지기
             WHEN 4 THEN '천문대 앞 주차장'   -- 화천 조경철천문대
             WHEN 5 THEN '공원 주차장'   -- 정선 타임캡슐공원
@@ -266,14 +266,14 @@ SET restroom_status = CASE id
             WHEN 70 THEN '무료'   -- 무주 적상산 전망대
             WHEN 71 THEN '무료, 자리 많지 않음'   -- 서귀포 거린사슴전망대
             WHEN 72 THEN NULL   -- 철원 노동당사
-            WHEN 73 THEN '무료, 넓음'   -- 강화 고인돌공원
+            WHEN 73 THEN '주차장 있음'   -- 강화 고인돌공원
             WHEN 74 THEN '운석충돌구 주차장'   -- 합천 대암산
             WHEN 75 THEN '300대'   -- 군위 화산마을
             WHEN 76 THEN '공원 광장'   -- 의성 달빛공원
             WHEN 77 THEN '정식 주차장 없음, 길가 공터'   -- 영양 맹동산 풍력발전단지
             WHEN 78 THEN '주차장 없음, 길가에 댐'   -- 춘천 건봉령 승호대
             WHEN 79 THEN NULL   -- 부안 솔섬
-            WHEN 80 THEN '무료'   -- 철원 백마고지 전적지
+            WHEN 80 THEN '주차 가능'   -- 철원 백마고지 전적지
             WHEN 81 THEN '무료'   -- 서귀포 가시리 유채꽃프라자
             WHEN 82 THEN '주차장 있음'   -- 밀양 얼음골 주차장
             WHEN 83 THEN '정식 주차장 없음, 빈터'   -- 영암 활성산 풍력발전단지
@@ -298,13 +298,13 @@ SET restroom_status = CASE id
             WHEN 15 THEN NULL   -- 부여 성흥산성
             WHEN 18 THEN NULL   -- 영양 반딧불이생태공원
             WHEN 19 THEN 'NO_CAMPING_COOKING'   -- 합천 황매산
-            WHEN 20 THEN 'NO_CAMPING_COOKING'   -- 영천 보현산
+            WHEN 20 THEN NULL   -- 영천 보현산
             WHEN 21 THEN NULL   -- 경주 풍력발전단지
             WHEN 22 THEN NULL   -- 의령 한우산
             WHEN 28 THEN NULL   -- 서귀포 1100고지
             WHEN 30 THEN NULL   -- 제주 새별오름
             WHEN 40 THEN NULL   -- 함백산 만항재
-            WHEN 53 THEN 'NO_CAMPING_COOKING'   -- 거창 감악산
+            WHEN 53 THEN NULL   -- 거창 감악산
             WHEN 64 THEN NULL   -- 제주 용눈이오름
             WHEN 65 THEN NULL   -- 합천 오도산
             WHEN 66 THEN NULL   -- 정선 문치재
@@ -431,6 +431,7 @@ VALUES
     (36, 0, '포천아트밸리 천문과학관 홈페이지', 'https://artvalley.pcfac.or.kr/star/index.html', 'https://artvalley.pcfac.or.kr/star/images/ogv2.jpg'),
     (40, 0, '사진 찍으러 가기 좋은 은하수 명소와 맛집 4', 'https://www.esquirekorea.co.kr/article/61348', 'https://www.esquirekorea.co.kr/resources_old/online/org_thumnail_image/eq/b0fb136f-f366-474b-8475-bd673d65f9dd.jpg'),
     (40, 1, '은하수가 흐르는 밤, 한국 별 관측 성지 6', 'https://www.thetrippick.com/news/articleView.html?idxno=2752', 'https://cdn.thetrippick.com/news/photo/202602/2752_11660_2756.jpg'),
+    (40, 2, '만항재 이용 안내(화장실, 주차, 요금)', 'https://www.ktriptips.com/kor/tourspot/2704698', NULL),
     (47, 0, '좌구산천문대 관람 안내', 'https://jp.go.kr/star/sub02_01.do', NULL),
     (53, 0, '거창 감악산 별바람 언덕', 'https://www.kyeongin.com/article/1768395', 'https://wimg.kyeongin.com/news/cms/2026/08/03/news-p.v1.20260729.47c84d555f62428fb5d380b844fe5a24_R.jpg'),
     (60, 0, '정남진천문과학관 관람 시간표', 'https://www.jangheung.go.kr/star/guide/schedule', 'https://www.jangheung.go.kr/contents/fb_star_logo.png?1234567'),
@@ -448,6 +449,7 @@ VALUES
     (69, 1, '내산서원 이용 안내', 'https://www.ktriptips.com/kor/tourspot/126415', 'https://tong.visitkorea.or.kr/cms/resource/65/3379065_image2_1.JPG'),
     (70, 0, '잊지 못할 별의 향연을 만나볼 수 있는 국내 숨겨진 별빛 명소 BEST 4', 'https://www.tourtoctoc.com/news/articleView.html?idxno=8802', 'https://cdn.tourtoctoc.com/news/thumbnail/202504/8802_50769_4036_v150.jpg'),
     (70, 1, '차로 해발 850m 전망대까지 올라간다니', 'https://www.ardentnews.co.kr/news/articleView.html?idxno=21381', 'https://cdn.ardentnews.co.kr/news/thumbnail/202611/21381_90051_1043_v150.jpg'),
+    (70, 2, '적상산 전망대 이용 안내(주차, 화장실, 입산통제)', 'https://www.ktriptips.com/kor/tourspot/2737304', NULL),
     (71, 0, '비짓제주: 아이와 떠나는 생태여행, 별 보러 가자', 'https://www.visitjeju.net/kr/detail/view?contentsid=CNTS_200000000013886', NULL),
     (71, 1, '제주도 밤에 가볼만한 곳 추천 BEST 9', 'https://v.daum.net/v/fZHd5riH2w', 'https://img1.daumcdn.net/thumb/S800x400/?fname=https://t1.daumcdn.net/news/202309/21/traveltoktok/20230921194647095vdmn.jpg'),
     (72, 0, '대한민국 구석구석: 그때는 전쟁의 공간 지금은 평화의 공간, 철원 노동당사', 'https://korean.visitkorea.or.kr/detail/rem_detail.do?cotid=2cc91cab-abc0-4b40-a55b-553f44dc5499', 'https://cdn.visitkorea.or.kr/img/call?cmd=VIEW&id=c80256d1-9f55-4a9f-ad3f-20beeb3cd268'),
