@@ -48,17 +48,12 @@ class SkyApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("자료가 있는 범위 밖이면 값을 빼고 200으로 답한다")
+	@DisplayName("자료가 있는 범위 밖이면 지원 범위 밖으로 400이다")
 	void outsideGrid() {
-		MvcTestResult result = sky("35.0", "140.0");
-
-		assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-			{ "data": { "latitude": 35.0, "longitude": 140.0 } }
+		// 도쿄 앞바다. 위도와 경도 자체는 올바르다
+		assertThat(sky("35.0", "140.0")).hasStatus(400).bodyJson().isLenientlyEqualTo("""
+			{ "success": false, "status": 400, "message": "지금은 한국 안의 위치만 볼 수 있습니다." }
 			""");
-		assertThat(result).bodyJson().doesNotHavePath("$.data.skyBrightness");
-		assertThat(result).bodyJson().doesNotHavePath("$.data.skyClass");
-		assertThat(result).bodyJson().doesNotHavePath("$.data.skyRank");
-		assertThat(result).bodyJson().doesNotHavePath("$.data.litSurroundings");
 	}
 
 	@Test

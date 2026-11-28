@@ -19,6 +19,7 @@ import xyz.ncookie.stargazer.domain.bookmark.exception.BookmarkException;
 import xyz.ncookie.stargazer.domain.bookmark.repository.BookmarkRepository;
 import xyz.ncookie.stargazer.domain.member.domain.MemberDomainService;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
+import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
 import xyz.ncookie.stargazer.domain.spot.domain.ObservationSpotDomainService;
 import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 
@@ -30,6 +31,7 @@ public class BookmarkApplicationService {
 	private final BookmarkDomainService bookmarkDomainService;
 	private final MemberDomainService memberDomainService;
 	private final ObservationSpotDomainService observationSpotDomainService;
+	private final SkyLightDomainService skyLightDomainService;
 	private final BookmarkRepository bookmarkRepository;
 
 	@Transactional(readOnly = true)
@@ -43,6 +45,9 @@ public class BookmarkApplicationService {
 
 	@Transactional
 	public BookmarkResponse create(AddBookmarkCommand command) {
+		if (command.type() == BookmarkType.CUSTOM) {
+			skyLightDomainService.requireSupported(command.latitude(), command.longitude());
+		}
 
 		Member member = memberDomainService.findById(command.memberId());
 		ObservationSpot spot = command.type() == BookmarkType.SPOT

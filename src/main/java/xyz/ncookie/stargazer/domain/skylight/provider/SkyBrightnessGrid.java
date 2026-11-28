@@ -75,16 +75,23 @@ public class SkyBrightnessGrid {
 		return layer;
 	}
 
+	/** 칸의 중심을 격자점으로 보고, 격자점이 이루는 범위 안에 있으면 참이다. 경계도 안이다 */
+	public boolean covers(double latitude, double longitude) {
+		double y = (north - latitude) / step - 0.5;
+		double x = (longitude - west) / step - 0.5;
+		return y >= 0 && x >= 0 && y <= rows - 1 && x <= cols - 1;
+	}
+
 	/**
 	 * @return 격자 밖의 좌표면 비어 있다
 	 */
 	public Optional<SkyLight> lookup(double latitude, double longitude) {
-		// 칸의 중심을 격자점으로 보고 둘레 네 점 사이를 보간한다
-		double y = (north - latitude) / step - 0.5;
-		double x = (longitude - west) / step - 0.5;
-		if (y < 0 || x < 0 || y > rows - 1 || x > cols - 1) {
+		if (!covers(latitude, longitude)) {
 			return Optional.empty();
 		}
+		// 둘레 네 점 사이를 보간한다
+		double y = (north - latitude) / step - 0.5;
+		double x = (longitude - west) / step - 0.5;
 		int row = Math.min((int) y, rows - 2);
 		int col = Math.min((int) x, cols - 2);
 		double fy = y - row;

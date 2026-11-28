@@ -59,6 +59,42 @@ class SkyBrightnessGridTest {
 		}
 	}
 
+	@Nested
+	@DisplayName("지원 범위 판정")
+	class Covers {
+
+		// Lookup과 같은 세 줄 세 칸 격자다. 칸 중심이 이루는 범위는 위도 35.5~37.5, 경도 127.5~129.5다
+		private final SkyBrightnessGrid grid = new SkyBrightnessGrid(new ClassPathResource("skyglow/test-grid.bin.gz"));
+
+		@Test
+		@DisplayName("범위의 네 모서리는 안이다")
+		void corners() {
+			assertThat(grid.covers(37.5, 127.5)).isTrue();
+			assertThat(grid.covers(37.5, 129.5)).isTrue();
+			assertThat(grid.covers(35.5, 127.5)).isTrue();
+			assertThat(grid.covers(35.5, 129.5)).isTrue();
+		}
+
+		@Test
+		@DisplayName("모서리에서 조금만 벗어나도 밖이다")
+		void justOutside() {
+			assertThat(grid.covers(37.5001, 128.5)).isFalse();
+			assertThat(grid.covers(35.4999, 128.5)).isFalse();
+			assertThat(grid.covers(36.5, 127.4999)).isFalse();
+			assertThat(grid.covers(36.5, 129.5001)).isFalse();
+		}
+
+		@Test
+		@DisplayName("covers가 참인 곳만 lookup에 값이 있다")
+		void agreesWithLookup() {
+			for (double lat = 35.0; lat <= 38.0; lat += 0.25) {
+				for (double lon = 127.0; lon <= 130.0; lon += 0.25) {
+					assertThat(grid.lookup(lat, lon).isPresent()).as("%s,%s", lat, lon).isEqualTo(grid.covers(lat, lon));
+				}
+			}
+		}
+	}
+
 	/**
 	 * 앱에 실린 격자의 값을 고정한다. scripts/lightpollution으로 격자를 다시 만들면 값이 조금 달라질 수 있으므로
 	 * 범위로 본다. 범위를 벗어나면 격자가 잘못 만들어졌거나 모형이 바뀐 것이다.
