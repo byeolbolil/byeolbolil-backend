@@ -10,9 +10,14 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 
-@Schema(description = "이번 주 밤 요청. 좌표는 한 위치를 볼 때만 보낸다")
+@Schema(description = "이번 주 밤 요청. 한 장소를 볼 때 명소 번호나 좌표 가운데 하나를 보낸다")
 public record GetWeekOutlookRequest(
+
+	@Schema(description = "볼 명소의 ID. 좌표와 함께 보내지 않는다", example = "1")
+	@Positive(message = "명소 ID는 1 이상이어야 합니다.")
+	Long spotId,
 
 	@Schema(description = "볼 위치의 위도. 경도와 함께 보낸다", example = "37.6263")
 	@DecimalMin(value = "-90.0", message = "위도는 -90.0 이상이어야 합니다.")
@@ -38,5 +43,11 @@ public record GetWeekOutlookRequest(
 	@AssertTrue(message = "위치는 위도와 경도를 함께 보내야 합니다.")
 	public boolean isLocationComplete() {
 		return (lat == null) == (lon == null);
+	}
+
+	@Schema(hidden = true)
+	@AssertTrue(message = "명소 ID와 좌표는 함께 보낼 수 없습니다.")
+	public boolean isSpotOrLocation() {
+		return spotId == null || (lat == null && lon == null);
 	}
 }

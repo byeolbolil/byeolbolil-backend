@@ -150,7 +150,7 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 상태 | `message` | 나오는 곳 |
 |---|---|---|
 | 400 | 오늘 밤부터 7일 안의 날짜만 볼 수 있습니다. | 날짜별 밤 추천 |
-| 400 | 볼 위치의 위도와 경도를 보내야 합니다. | 한 위치의 이번 주 밤 |
+| 400 | 볼 명소의 ID나 위치의 위도와 경도를 보내야 합니다. | 한 장소의 이번 주 밤 |
 | 400 | 북마크 타입과 데이터가 일치하지 않습니다. | 북마크 추가. `CUSTOM`에 `address`가 없을 때 |
 | 400 | 요청 본문을 읽을 수 없습니다. | 본문이 JSON이 아니거나 enum에 없는 값을 보냈을 때 |
 | 400 | 인증 코드가 맞지 않습니다. | 회원가입 |
@@ -163,7 +163,7 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 403 | 관리자만 할 수 있습니다. | 닉네임 초기화 |
 | 404 | 요청한 경로를 찾을 수 없습니다. | 없는 경로 |
 | 404 | 해당 ID의 북마크 데이터를 찾을 수 없습니다. | 북마크 수정, 삭제 |
-| 404 | 해당 ID의 명소 데이터를 찾을 수 없습니다. | 북마크 추가 |
+| 404 | 해당 ID의 명소 데이터를 찾을 수 없습니다. | 북마크 추가, 한 장소의 이번 주 밤. 목록에서 뺀 명소도 같다 |
 | 404 | 사용자를 찾을 수 없습니다 | 토큰의 회원이 지워졌을 때 |
 | 409 | 이미 사용 중인 이메일입니다. | 회원가입 |
 | 409 | 이미 쓰는 닉네임입니다. | 회원가입, 닉네임 수정 |
@@ -575,6 +575,7 @@ GET /api/v1/recommendations/nights
 ### 한 장소의 이번 주
 
 ```
+GET /api/v1/recommendations/week?spotId={명소 ID}
 GET /api/v1/recommendations/week?lat={위도}&lon={경도}
 GET /api/v1/recommendations/week/mine
 ```
@@ -582,12 +583,17 @@ GET /api/v1/recommendations/week/mine
 밤 추천이 "그 밤에 어디가 좋은가"라면 이쪽은 "그 장소는 이번 주 언제가 좋은가"다. 한 장소의 예보 하나로 오늘
 밤부터 7일을 밤마다 평가한다. 평가 방식과 값의 뜻은 밤 추천과 같고, 이동 시간은 보지 않는다.
 
-- `/week`는 좌표로 고른 한 위치를 본다. 명소가 아니어도 되고 인증이 필요 없다. `lat`, `lon`이 필수다.
+- `/week`는 명소 하나나 좌표로 고른 한 위치를 본다. 인증이 필요 없다. `spotId`나 `lat`, `lon` 가운데 하나를
+  보낸다. 둘 다 보내면 400이고(`data.spotOrLocation`), 둘 다 없으면 400이다.
+- `spotId`로 물으면 밤 추천의 후보와 같게 평가한다. 명소에 계산해 둔 직접 보이는 불빛(`LIGHTS_IN_VIEW`)이
+  들어가고, 길이 막혀 있는 밤(겨울 통제)은 `nights`에서 빠진다. 같은 자리를 좌표로 물으면 둘 다 들어가지 않는다.
+  천문대 같은 체험 시설도 볼 수 있다. 없는 명소나 목록에서 뺀 명소면 404다.
 - `/week/mine`은 저장한 장소 전부를 한 번에 본다. 로그인이 선택인 API라서([4.4](#44-로그인이-선택인-api))
   로그인하지 않았으면 `places`가 빈 배열로 온다.
 
 | 쿼리 | 타입 | 설명 |
 |---|---|---|
+| `spotId` | integer | `/week`에서 볼 명소. 좌표와 함께 보내지 않는다 |
 | `lat`, `lon` | number | `/week`에서 볼 위치. `/week/mine`에서는 쓰지 않는다 |
 | `minClearHours` | integer, 1~8 | 밤 추천과 같다. 기본 3 |
 | `preferBefore` | `HH:mm` | 밤 추천과 같다. 기본 `02:00` |
@@ -597,17 +603,19 @@ GET /api/v1/recommendations/week/mine
 | `startDate` | string | 오늘 밤의 날짜. 새벽 4시 전에는 전날이다 |
 | `dates` | string[] | `startDate`부터 7일. 표의 열을 그릴 때 쓴다 |
 | `criteria` | object | `minClearHours`, `preferBefore` |
-| `places` | array | `/week`는 그 위치 하나, `/week/mine`은 저장한 장소들 |
+| `places` | array | `/week`는 그 장소 하나, `/week/mine`은 저장한 장소들 |
 
 `places`의 항목은 다음과 같다.
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
-| `type`, `id`, `spotId`, `name`, `address` | | `/week/mine`에서만 온다. `type`은 `BOOKMARK`, `id`는 북마크 ID다. `spotId`는 명소를 저장한 북마크에만 있다 |
+| `type`, `id`, `spotId`, `name`, `address` | | 좌표로 물은 위치에서는 빠진다. `spotId`로 물으면 `type`은 `SPOT`, `id`와 `spotId`는 명소 ID다. `/week/mine`에서는 `type`이 `BOOKMARK`, `id`가 북마크 ID이고, `spotId`는 명소를 저장한 북마크에만 있다 |
+| `kind` | string | `spotId`로 물었을 때만 온다. `OPEN_SITE`(열린 관측지) 또는 `FACILITY`(천문대, 과학관) |
+| `closedFrom`, `closedUntil` | string | `spotId`로 물었을 때, 올겨울 길이 막히는 기간이 있는 명소에만 온다(`yyyy-MM-dd`, 둘 다 그날을 포함). 이 기간의 밤은 `nights`에 없다 |
 | `latitude`, `longitude` | number | |
 | `skyBrightness`, `skyClass`, `skyRank` | | 밤 추천과 같다 |
 | `forecastSource`, `forecastIssuedAt` | string | 밤 추천과 같다. 예보를 받지 못한 장소에서는 빠진다 |
-| `nights` | array | 날짜순의 밤. 예보가 닿지 않는 밤은 빠져서 7개보다 적을 수 있다. 예보를 받지 못한 장소는 빈 배열이다 |
+| `nights` | array | 날짜순의 밤. 예보가 닿지 않는 밤과 길이 막혀 있는 밤은 빠져서 7개보다 적을 수 있다. 예보를 받지 못한 장소는 빈 배열이다 |
 
 `nights`의 항목은 `date`와, 밤 추천의 장소 항목에 있는 `level`, `pattern`, `notes`, `bestWindow`, `moonBrightness`,
 `moon`, `milkyWay`, `events`, `hours`다. 뜻과 빠지는 조건도 같다.

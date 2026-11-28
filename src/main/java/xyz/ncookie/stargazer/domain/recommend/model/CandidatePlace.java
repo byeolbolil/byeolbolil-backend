@@ -2,6 +2,8 @@ package xyz.ncookie.stargazer.domain.recommend.model;
 
 import java.time.LocalDate;
 
+import xyz.ncookie.stargazer.domain.spot.entity.SpotKind;
+
 /**
  * 추천 후보 장소. 명소와 북마크를 같은 모양으로 다루기 위한 값이다.
  *
@@ -12,6 +14,7 @@ import java.time.LocalDate;
  * @param lightsInView 지형 너머로 직접 보이는 먼 불빛의 지수. 미리 계산해 둔 명소에만 있다(없으면 null)
  * @param closed 길이 막혀 갈 수 없는 기간. 기본 추천 명소에만 넣는다. 직접 저장한 장소는 통제 기간에도 평가해서
  *               보여 주므로 null로 둔다
+ * @param kind   열린 관측지인지 체험 시설인지. 명소 번호로 한 곳을 물었을 때만 넣는다(그 밖에는 null)
  */
 public record CandidatePlace(
 	PlaceType type,
@@ -23,13 +26,21 @@ public record CandidatePlace(
 	double longitude,
 	PlaceGuide guide,
 	Double lightsInView,
-	ClosedPeriod closed
+	ClosedPeriod closed,
+	SpotKind kind
 ) {
+
+	public CandidatePlace(
+		PlaceType type, Long id, Long spotId, String name, String address, double latitude, double longitude,
+		PlaceGuide guide, Double lightsInView, ClosedPeriod closed
+	) {
+		this(type, id, spotId, name, address, latitude, longitude, guide, lightsInView, closed, null);
+	}
 
 	public CandidatePlace(
 		PlaceType type, Long id, Long spotId, String name, String address, double latitude, double longitude
 	) {
-		this(type, id, spotId, name, address, latitude, longitude, null, null, null);
+		this(type, id, spotId, name, address, latitude, longitude, null, null, null, null);
 	}
 
 	/** 그 날짜에 시작하는 밤에 갈 수 없는 곳인지 */

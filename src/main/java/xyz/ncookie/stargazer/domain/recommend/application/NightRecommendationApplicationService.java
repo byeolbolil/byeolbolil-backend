@@ -203,14 +203,19 @@ public class NightRecommendationApplicationService {
 	}
 
 	/**
-	 * 좌표로 고른 한 위치의 이번 주 밤. 예보를 받지 못하면 예외로 알린다.
+	 * 명소 번호나 좌표로 고른 한 장소의 이번 주 밤. 예보를 받지 못하면 예외로 알린다.
+	 * 명소 번호로 물으면 밤 추천의 후보와 같게 직접 보이는 불빛을 넣고, 길이 막혀 있는 밤은 뺀다.
 	 */
 	public WeekOutlookResponse weekAt(GetWeekOutlookCommand command) {
-		if (command.latitude() == null || command.longitude() == null) {
+		CandidatePlace place;
+		if (command.spotId() != null) {
+			place = spotPlace(command.spotId());
+		} else if (command.latitude() != null && command.longitude() != null) {
+			place = new CandidatePlace(null, null, null, null, null, command.latitude(), command.longitude());
+		} else {
 			throw new RecommendException(RecommendErrorCode.LOCATION_REQUIRED);
 		}
 		LocalDate tonight = tonight();
-		CandidatePlace place = new CandidatePlace(null, null, null, null, null, command.latitude(), command.longitude());
 		WeatherForecast forecast = weatherDomainService.getHourlyForecast(place.latitude(), place.longitude());
 
 		WeekOutlook outlook = outlookOf(place, lightOf(place), forecast, tonight, command.policy());
@@ -295,8 +300,11 @@ public class NightRecommendationApplicationService {
 	private WeekOutlook outlookOf(
 		CandidatePlace place, LightCondition light, WeatherForecast forecast, LocalDate tonight, RecommendationPolicy policy
 	) {
+		// 길이 막혀 있는 밤은 뺀다. 통제 기간은 명소로 물었을 때만 있어서, 내 장소는 그 기간에도 평가한다
 		List<NightAssessment> nights = nightRecommendationDomainService.assessNights(
-			place.latitude(), place.longitude(), tonight, SELECTABLE_DAYS, ZONE, light, forecast, policy);
+			place.latitude(), place.longitude(), tonight, SELECTABLE_DAYS, ZONE, light, forecast, policy).stream()
+			.filter(night -> !place.isClosedOn(night.date()))
+			.toList();
 		List<NightSky> skies = skiesOf(place.latitude(), place.longitude(), tonight, SELECTABLE_DAYS);
 		return new WeekOutlook(place, light, nights, forecast.source(), forecast.issuedAt(), skies);
 	}
@@ -357,6 +365,18 @@ public class NightRecommendationApplicationService {
 				spot.getLatitude(), spot.getLongitude(), guideOf(spot), spot.getLightsInView(), closedPeriodOf(spot)));
 		}
 		return candidates;
+	}
+
+	/**
+	 * 명소 번호로 고른 한 곳. 목록에서 뺀(RETIRED) 명소는 없는 명소처럼 다룬다.
+	 * 이번 주 응답은 안내를 싣지 않으므로 지연 로딩되는 링크와 영상을 읽지 않는다.
+	 */
+	private CandidatePlace spotPlace(Long spotId) {
+		ObservationSpot spot = observationSpotDomainService.findActiveById(spotId);
+		return new CandidatePlace(
+			PlaceType.SPOT, spot.getId(), spot.getId(), spot.getTitle(), spot.getAddress(),
+			spot.getLatitude(), spot.getLongitude(), null, spot.getLightsInView(), closedPeriodOf(spot),
+			spot.getKind());
 	}
 
 	/** 회원이 저장한 장소. 좌표가 없는 북마크는 평가할 수 없어 뺀다 */

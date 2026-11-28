@@ -30,7 +30,7 @@ public record WeekOutlookResponse(
 	@Schema(description = "평가에 쓴 기준")
 	Criteria criteria,
 
-	@Schema(description = "장소별 결과. 좌표로 물으면 그 위치 하나, 내 장소를 물으면 저장한 순서대로다")
+	@Schema(description = "장소별 결과. 명소 번호나 좌표로 물으면 그 장소 하나, 내 장소를 물으면 저장한 순서대로다")
 	List<Place> places
 ) {
 
@@ -56,15 +56,21 @@ public record WeekOutlookResponse(
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	@Schema(description = "장소 하나의 이번 주")
 	public record Place(
-		@Schema(description = "내 장소면 BOOKMARK. 좌표로 물은 위치에서는 빠진다")
+		@Schema(description = "명소 번호로 물었으면 SPOT, 내 장소면 BOOKMARK. 좌표로 물은 위치에서는 빠진다")
 		String type,
-		@Schema(description = "북마크 ID. 좌표로 물은 위치에서는 빠진다")
+		@Schema(description = "SPOT이면 명소 ID, BOOKMARK면 북마크 ID. 좌표로 물은 위치에서는 빠진다")
 		Long id,
-		@Schema(description = "명소를 저장한 북마크일 때 그 명소의 ID")
+		@Schema(description = "명소이거나 명소를 저장한 북마크일 때 그 명소의 ID")
 		Long spotId,
 		@Schema(description = "좌표로 물은 위치에서는 빠진다")
 		String name,
 		String address,
+		@Schema(description = "명소 번호로 물었을 때 명소의 종류. OPEN_SITE 또는 FACILITY")
+		String kind,
+		@Schema(description = "명소 번호로 물었을 때 올겨울 길이 막히는 첫날. 통제가 없는 명소면 빠진다", example = "2026-11-30")
+		String closedFrom,
+		@Schema(description = "길이 막히는 마지막 날. 이 기간의 밤은 nights에서 빠진다", example = "2027-04-01")
+		String closedUntil,
 		double latitude,
 		double longitude,
 
@@ -79,7 +85,7 @@ public record WeekOutlookResponse(
 		@Schema(description = "예보가 만들어진 시각. 모르면 빠진다")
 		String forecastIssuedAt,
 
-		@Schema(description = "날짜순의 밤. 예보가 닿지 않는 밤은 빠지고, 예보를 받지 못한 장소는 빈 배열이다")
+		@Schema(description = "날짜순의 밤. 예보가 닿지 않는 밤과 길이 막혀 있는 밤은 빠지고, 예보를 받지 못한 장소는 빈 배열이다")
 		List<Night> nights
 	) {
 		static Place of(WeekOutlook outlook, ZoneId zone) {
@@ -90,6 +96,9 @@ public record WeekOutlookResponse(
 				place.spotId(),
 				place.name(),
 				place.address(),
+				place.kind() != null ? place.kind().name() : null,
+				place.closed() != null ? place.closed().from().toString() : null,
+				place.closed() != null ? place.closed().until().toString() : null,
 				place.latitude(),
 				place.longitude(),
 				SkyValues.brightness(outlook.light()),
