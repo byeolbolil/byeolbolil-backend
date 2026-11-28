@@ -217,7 +217,7 @@ public class NightRecommendationApplicationService {
 		} else {
 			throw new RecommendException(RecommendErrorCode.LOCATION_REQUIRED);
 		}
-		skyLightDomainService.requireSupported(command.latitude(), command.longitude());
+		skyLightDomainService.requireSupported(place.latitude(), place.longitude());
 		LocalDate tonight = tonight();
 		WeatherForecast forecast = weatherDomainService.getHourlyForecast(place.latitude(), place.longitude());
 
