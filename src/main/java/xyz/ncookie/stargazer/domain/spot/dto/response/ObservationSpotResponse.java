@@ -1,5 +1,6 @@
 package xyz.ncookie.stargazer.domain.spot.dto.response;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -7,6 +8,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
+import xyz.ncookie.stargazer.domain.spot.entity.OvernightPolicy;
+import xyz.ncookie.stargazer.domain.spot.entity.RestroomStatus;
 
 @Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -57,14 +60,8 @@ public record ObservationSpotResponse(
 	@Schema(description = "보틀 등급 (1-9, 낮을수록 좋음)", example = "3")
 	Integer bortleScale,
 
-	@Schema(description = "주차 가능 여부", example = "true")
-	Boolean isParkingAvailable,
-	
-	@Schema(description = "화장실 이용 가능 여부", example = "true")
-	Boolean isRestroomAvailable,
-	
-	@Schema(description = "차량 접근 가능 여부", example = "true")
-	Boolean isCarAccess,
+	@Schema(description = "화장실, 주차, 밤샘. 확인한 항목만 실린다. 하나도 확인하지 못한 명소에서는 빠진다")
+	Amenities amenities,
 
 	@Schema(description = "썸네일 이미지 URL", example = "https://example.com/image.jpg")
 	String thumbnailImage
@@ -91,12 +88,35 @@ public record ObservationSpotResponse(
 					video.getTitle(), video.getChannel(), video.getUrl(), video.getThumbnailUrl(), video.isShortForm()))
 				.toList())
 			.bortleScale(spot.getLightPollutionLevel())
-			.isParkingAvailable(spot.getIsParkingAvailable())
-			.isRestroomAvailable(spot.getIsRestroomAvailable())
-			.isCarAccess(spot.getIsCarAccess())
+			.amenities(amenitiesOf(spot))
 			.thumbnailImage(spot.getThumbnailImage())
 			.build();
 	}
+
+	/** 세 항목이 모두 확인 못 함이면 편의 정보 자체를 싣지 않는다 */
+	private static Amenities amenitiesOf(ObservationSpot spot) {
+		String restroom = spot.getRestroomStatus() != RestroomStatus.UNKNOWN ? spot.getRestroomStatus().name() : null;
+		String parking = spot.getParkingNote();
+		String overnight = spot.getOvernightPolicy() != OvernightPolicy.UNKNOWN ? spot.getOvernightPolicy().name() : null;
+		if (restroom == null && (parking == null || parking.isBlank()) && overnight == null) {
+			return null;
+		}
+		LocalDate checkedOn = spot.getAmenitiesCheckedOn();
+		return new Amenities(restroom, parking, overnight, checkedOn != null ? checkedOn.toString() : null);
+	}
+
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	@Schema(description = "화장실, 주차, 밤샘")
+	public record Amenities(
+		@Schema(description = "화장실. AVAILABLE 있음, LOCKED_AT_NIGHT 밤에는 잠김, NONE 없음. 확인하지 못했으면 빠진다")
+		String restroom,
+		@Schema(description = "주차 규모와 요금을 적은 짧은 글. 확인하지 못했으면 빠진다", example = "40면쯤, 무료")
+		String parking,
+		@Schema(description = "밤샘. CAR_CAMPING_OK 차박 가능, NO_CAMPING_COOKING 야영과 취사 금지. 확인하지 못했으면 빠진다")
+		String overnight,
+		@Schema(description = "세 항목을 마지막으로 확인한 날(yyyy-MM-dd)", example = "2026-11-26")
+		String checkedOn
+	) {}
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	@Schema(description = "참고 링크")

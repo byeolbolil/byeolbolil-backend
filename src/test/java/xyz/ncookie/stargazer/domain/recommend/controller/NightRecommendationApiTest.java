@@ -288,7 +288,22 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 				.containsEntry("shortForm", false);
 
 			assertThat(placeNamed(body, "호명호수"))
-				.doesNotContainKeys("viewpoint", "description", "guide", "caution", "links", "videos");
+				.doesNotContainKeys("viewpoint", "description", "guide", "caution", "links", "videos", "amenities");
+		}
+
+		@Test
+		@DisplayName("명소에는 확인한 편의 정보가 실리고, 확인하지 못한 항목은 빠진다")
+		void placeAmenities() {
+			String body = bodyOf(tonight(true));
+
+			List<Map<String, Object>> amenities =
+				JsonPath.read(body, "$.data.places[?(@.name == '강릉 안반데기')].amenities");
+			assertThat(amenities).hasSize(1);
+			assertThat(amenities.get(0))
+				.containsEntry("restroom", "AVAILABLE")
+				.containsEntry("parking", "멍에전망대 주차장, 무료")
+				.containsEntry("overnight", "NO_CAMPING_COOKING")
+				.containsEntry("checkedOn", "2026-11-25");
 		}
 
 		@Test

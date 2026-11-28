@@ -351,6 +351,7 @@ GET /api/v1/recommendations/nights/{date}
 | `links` | array | 참고 링크. 항목은 `title`, `url`, `imageUrl`이다. 7장 관측지의 `links`와 같다. 명소가 아니거나 링크가 없으면 빠진다 |
 | `points` | array | 이 명소 안에서 서서 보는 자리들. 항목은 `name`, `access`(어떻게 가는지와 어떤 자리인지), `latitude`, `longitude`다. 첫 항목이 차를 대는 곳이고 나머지는 거기서 차로 조금 가거나 30분 안쪽으로 걸어가는 곳이다. 좌표는 아는 자리에만 있다. 자리가 하나뿐인 명소에서는 빠진다 |
 | `videos` | array | 이 명소에서 별을 본 유튜브 영상. 항목은 `title`(영상 제목), `channel`(올린 채널), `url`(여는 주소), `thumbnailUrl`(320×180 미리보기 그림), `shortForm`(쇼츠인지)이다. 골라 둔 순서대로 최대 4개가 오고, 영상을 찾지 못한 명소와 시설에서는 빠진다 |
+| `amenities` | object | 화장실, 주차, 밤샘. 7장 관측지의 `amenities`와 같다. 하나도 확인하지 못한 명소와 직접 찍은 내 장소에서는 빠진다 |
 | `level` | string | 추천 등급. 아래 표 |
 | `pattern` | string | 그 밤의 날씨 흐름. 아래 표 |
 | `notes` | string[] | 주의할 점. 없으면 빈 배열 |
@@ -471,6 +472,11 @@ GET /api/v1/recommendations/tonight?lat=37.5563&lon=126.9236&maxTravelMinutes=18
             "url": "https://gall.dcinside.com/board/view/?id=dcbest&no=6620"
           }
         ],
+        "amenities": {
+          "parking": "성문 앞 도로변 주차장",
+          "overnight": "NO_CAMPING_COOKING",
+          "checkedOn": "2026-11-29"
+        },
         "level": "GOOD",
         "pattern": "CLEAR_ALL_NIGHT",
         "notes": ["BRIGHT_MOON", "DEW"],
@@ -927,7 +933,11 @@ GET /api/v1/spots
 | `points` | array | 이 명소 안에서 서서 보는 자리들. 항목은 `name`, `access`(어떻게 가는지와 어떤 자리인지), `latitude`, `longitude`다. 첫 항목이 차를 대는 곳이고 나머지는 거기서 차로 조금 가거나 30분 안쪽으로 걸어가는 곳이다. 좌표는 아는 자리에만 있다. 자리가 하나뿐인 명소에서는 빠진다 |
 | `videos` | array | 이 명소에서 별을 본 유튜브 영상. 항목은 `title`(영상 제목), `channel`(올린 채널), `url`(여는 주소), `thumbnailUrl`(320×180 미리보기 그림), `shortForm`(쇼츠인지)이다. 골라 둔 순서대로 최대 4개가 오고, 영상을 찾지 못한 명소와 시설에서는 빠진다 |
 | `bortleScale` | integer | 지금은 모든 명소에서 빠져 있다. 하늘이 얼마나 어두운지는 밤 추천의 `skyBrightness`를 본다 |
-| `isParkingAvailable`, `isRestroomAvailable`, `isCarAccess` | boolean | 주차, 화장실, 차량 접근. 확인하지 못한 값은 빠진다 |
+| `amenities` | object | 화장실, 주차, 밤샘. 확인한 항목만 있고, 셋 다 확인하지 못한 명소와 `FACILITY`에서는 객체째 빠진다 |
+| `amenities.restroom` | string | `AVAILABLE` 있음, `LOCKED_AT_NIGHT` 밤에는 잠김, `NONE` 없음. 확인하지 못했으면 빠진다. `AVAILABLE`은 있다는 근거가 있다는 뜻이고 밤 개방까지 확인한 것은 아니다 |
+| `amenities.parking` | string | 주차 규모와 요금을 적은 짧은 글(예: `40면쯤, 무료`). 확인하지 못했으면 빠진다 |
+| `amenities.overnight` | string | `CAR_CAMPING_OK` 차박 가능, `NO_CAMPING_COOKING` 야영과 취사 금지. 확인하지 못했으면 빠진다. 국립공원, 도립공원, 군립공원 안의 명소는 자연공원법에 따라 지정된 장소 밖의 야영과 취사가 금지라 `NO_CAMPING_COOKING`이다. 공원 밖이라도 지자체나 관리 주체가 야영(차박)과 취사를 모두 금지한다고 알린 곳도 같은 값이다. 차박 금지만 확인된 곳은 빠진다 |
+| `amenities.checkedOn` | string | 세 항목을 마지막으로 확인한 날(`yyyy-MM-dd`). 화장실 개방과 주차 요금은 바뀌는 값이라 화면에서 이 날짜를 함께 보여 줄 수 있다 |
 | `thumbnailImage` | string | 사진 주소. 지금은 모든 명소에서 빠져 있다 |
 
 ```
@@ -972,9 +982,12 @@ GET /api/v1/spots?kind=OPEN_SITE
           "shortForm": false
         }
       ],
-      "isParkingAvailable": true,
-      "isRestroomAvailable": true,
-      "isCarAccess": true
+      "amenities": {
+        "restroom": "AVAILABLE",
+        "parking": "40면쯤, 무료",
+        "overnight": "NO_CAMPING_COOKING",
+        "checkedOn": "2026-11-25"
+      }
     }
   ]
 }
