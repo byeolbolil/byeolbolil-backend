@@ -113,6 +113,53 @@ class AlertApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
+		@DisplayName("한 사람의 구독은 10개까지다. 넘으면 가장 오래 갱신하지 않은 것부터 지운다")
+		void capsSubscriptionsPerMember() {
+			java.time.Instant start = java.time.Instant.parse("2026-12-10T00:00:00Z");
+			for (int i = 0; i < 12; i++) {
+				clock.setTo(start.plusSeconds(60L * i));
+				assertThat(register(member, device(i).subscriptionJson())).hasStatusOk();
+			}
+			clock.setTo(start.plusSeconds(60L * 12));
+			register(member, device(2).subscriptionJson());
+			clock.setTo(start.plusSeconds(60L * 13));
+			register(member, device(12).subscriptionJson());
+
+			assertThat(pushSubscriptionRepository.findAllByMember_Id(member.getId()))
+				.extracting(s -> s.getEndpoint())
+				.containsExactlyInAnyOrder(java.util.stream.IntStream.of(2, 5, 6, 7, 8, 9, 10, 11, 12, 4)
+					.mapToObj(i -> device(i).endpoint()).toArray(String[]::new));
+		}
+
+		@Test
+		@DisplayName("알림이 이미 켜진 사람이 새 기기를 등록하면 그 기기에만 확인 알림을 보낸다. 다시 등록하면 보내지 않는다")
+		void confirmationToNewDeviceWhenAlreadyOn() {
+			TestPushDevice tablet = device(100);
+			List<MockClientHttpRequest> phonePushes = externalApi.pushServiceAccepts(PHONE.endpoint());
+			List<MockClientHttpRequest> tabletPushes = externalApi.pushServiceAccepts(tablet.endpoint());
+			register(member, PHONE.subscriptionJson());
+			putSettings(member, "{ \"enabled\": true }");
+			assertThat(phonePushes).hasSize(1);
+
+			assertThat(register(member, tablet.subscriptionJson())).hasStatusOk();
+			assertThat(putSettings(member, "{ \"enabled\": true }")).hasStatusOk();
+			assertThat(tabletPushes).hasSize(1);
+			assertThat((String) JsonPath.read(tablet.read(tabletPushes.get(0)), "$.title")).isEqualTo("별볼일 알림을 켰어요");
+			assertThat(phonePushes).hasSize(1);
+
+			register(member, tablet.subscriptionJson());
+			assertThat(tabletPushes).hasSize(1);
+		}
+
+		@Test
+		@DisplayName("알림이 꺼져 있으면 기기를 등록해도 확인 알림을 보내지 않는다")
+		void noConfirmationWhenOff() {
+			List<MockClientHttpRequest> pushes = externalApi.pushServiceAccepts(PHONE.endpoint());
+			register(member, PHONE.subscriptionJson());
+			assertThat(pushes).isEmpty();
+		}
+
+		@Test
 		@DisplayName("알려진 푸시 서비스가 아닌 주소는 400이다. 서버가 아무 주소로나 요청을 보내지 않게 한다")
 		void rejectsUnknownHost() {
 			for (String endpoint : List.of("https://evil.example.com/push", "http://fcm.googleapis.com/fcm/send/x",
@@ -246,6 +293,10 @@ class AlertApiTest extends IntegrationTestSupport {
 
 		assertThat(pushSubscriptionRepository.count()).isZero();
 		assertThat(alertSettingRepository.count()).isZero();
+	}
+
+	private static TestPushDevice device(int n) {
+		return new TestPushDevice("https://fcm.googleapis.com/fcm/send/device-" + n + ":APA91b");
 	}
 
 	private MvcTestResult register(Member who, String body) {

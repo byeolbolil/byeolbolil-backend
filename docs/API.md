@@ -1711,6 +1711,10 @@ PUT /api/v1/push/subscriptions
 
 성공하면 `data` 없이 200이다. 같은 `endpoint`가 이미 있으면 키를 고쳐 쓴다. 다른 사람이 그 기기에서 등록해 두었으면 지금 로그인한 사람의 것으로 옮긴다.
 
+한 사람의 구독은 10개까지다. 넘으면 가장 오래 등록하거나 고쳐 쓰지 않은 구독부터 지운다. 지워진 기기는 다음에 켜기를 누를 때 다시 등록된다.
+
+알림이 이미 켜져 있는데 이 사람에게 처음 생긴 구독이면(새 기기이거나 다른 사람에게서 옮겨 왔으면) 그 기기에만 확인 알림을 한 건 보낸다. 다른 기기로 먼저 켜 둔 사람이 새 기기에서 켤 때 확인 알림을 받게 하려는 것이다. 같은 기기를 다시 등록하면 보내지 않는다.
+
 | 상태 | 경우 |
 |---|---|
 | 400 | `endpoint`나 `keys`가 없다. `endpoint`가 `https`인 FCM(`fcm.googleapis.com`), Mozilla(`*.push.services.mozilla.com`), Apple(`*.push.apple.com`), WNS(`*.notify.windows.com`) 주소가 아니다 |
@@ -1750,7 +1754,7 @@ PUT /api/v1/alerts/settings
 { "success": true, "status": 200, "message": "요청이 성공적으로 처리되었습니다.", "data": { "enabled": false, "minLevel": "GOOD", "minClearHours": 3, "preferBefore": "02:00", "devices": 0 } }
 ```
 
-`PUT`에서 빠진 값은 기본값으로 채운다. 꺼져 있다가 켜면 등록한 모든 기기에 확인 알림을 한 건 보낸다. 그러니 구독을 먼저 등록하고 설정을 켠다. `minLevel`이 `GOOD`, `STRONG`이 아니거나 값이 범위 밖이면 400이다.
+`PUT`에서 빠진 값은 기본값으로 채운다. 꺼져 있다가 켜면 등록한 모든 기기에 확인 알림을 한 건 보낸다. 이미 켜져 있으면 보내지 않는다(새 기기의 확인 알림은 구독 등록이 보낸다). 그러니 구독을 먼저 등록하고 설정을 켠다. `minLevel`이 `GOOD`, `STRONG`이 아니거나 값이 범위 밖이면 400이다.
 
 ### 알림 본문
 

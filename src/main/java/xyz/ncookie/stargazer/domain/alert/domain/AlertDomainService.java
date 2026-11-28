@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -40,6 +41,11 @@ public class AlertDomainService {
 	private static final List<String> PUSH_SERVICE_HOSTS = List.of(
 		"fcm.googleapis.com", ".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com");
 	private static final int AUTH_SECRET_LENGTH = 16;
+	/**
+	 * 한 사람이 둘 수 있는 기기 구독의 수. 알림 한 건을 기기마다 따로 보내므로 이 수가 실행 한 번과 요청 한 번의
+	 * 바깥 호출 수를 묶는다. 휴대폰, 태블릿, 컴퓨터의 브라우저 몇 개면 충분하다. 정책값(docs/decisions.md 2026-11-29)
+	 */
+	public static final int MAX_SUBSCRIPTIONS_PER_MEMBER = 10;
 
 	private final PushSubscriptionRepository pushSubscriptionRepository;
 	private final AlertSettingRepository alertSettingRepository;
@@ -72,16 +78,40 @@ public class AlertDomainService {
 		return pushSubscriptionRepository.findAllByMember_Id(memberId);
 	}
 
-	/** 같은 주소가 이미 있으면 그 줄을 고쳐 쓴다. 다른 사람이 그 기기에서 등록하면 그 사람의 구독이 된다 */
-	public PushSubscription register(Member member, String endpoint, String p256dh, String auth, Instant now) {
+	/**
+	 * 같은 주소가 이미 있으면 그 줄을 고쳐 쓴다. 다른 사람이 그 기기에서 등록하면 그 사람의 구독이 된다.
+	 * 한 사람의 구독이 {@link #MAX_SUBSCRIPTIONS_PER_MEMBER}개를 넘으면 가장 오래 갱신하지 않은 것부터 지운다.
+	 */
+	public Registration register(Member member, String endpoint, String p256dh, String auth, Instant now) {
 		validateEndpoint(endpoint);
 		validateKeys(p256dh, auth);
-		return pushSubscriptionRepository.findByEndpoint(endpoint)
+		Optional<PushSubscription> found = pushSubscriptionRepository.findByEndpoint(endpoint);
+		boolean newForMember = found.map(existing -> !existing.isOwnedBy(member.getId())).orElse(true);
+		PushSubscription subscription = found
 			.map(existing -> {
 				existing.renew(member, p256dh, auth, now);
 				return existing;
 			})
 			.orElseGet(() -> pushSubscriptionRepository.save(new PushSubscription(member, endpoint, p256dh, auth, now)));
+		dropOldest(member.getId(), subscription.getId());
+		return new Registration(subscription, newForMember);
+	}
+
+	private void dropOldest(Long memberId, Long keepId) {
+		List<PushSubscription> others = pushSubscriptionRepository.findAllByMember_Id(memberId).stream()
+			.filter(s -> !s.getId().equals(keepId))
+			.sorted(Comparator.comparing(PushSubscription::getUpdatedAt).thenComparing(PushSubscription::getId))
+			.toList();
+		int excess = others.size() + 1 - MAX_SUBSCRIPTIONS_PER_MEMBER;
+		if (excess > 0) {
+			pushSubscriptionRepository.deleteAll(others.subList(0, excess));
+		}
+	}
+
+	/**
+	 * @param newForMember 이 사람에게 처음 생긴 구독인지(새 기기이거나 다른 사람의 기기를 넘겨받았거나)
+	 */
+	public record Registration(PushSubscription subscription, boolean newForMember) {
 	}
 
 	/** 없는 구독이면 지운 것으로 본다. 로그아웃할 때 여러 번 불러도 되게 하려는 것이다 */

@@ -150,7 +150,7 @@ public class NightAlertApplicationService {
 		for (AlertSetting setting : alertDomainService.findEnabledSettings()) {
 			Long memberId = setting.getMember().getId();
 			List<AlertDelivery.Target> targets = alertDomainService.findSubscriptions(memberId).stream()
-				.map(s -> new AlertDelivery.Target(s.getId(), s.getEndpoint(), s.getP256dh(), s.getAuth()))
+				.map(AlertDelivery.Target::of)
 				.toList();
 			List<Placed> places = bookmarkDomainService.findAllByMemberId(memberId).stream()
 				.filter(bookmark -> bookmark.getLatitude() != null && bookmark.getLongitude() != null)

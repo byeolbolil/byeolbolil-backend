@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.ObjectMapper;
 import xyz.ncookie.stargazer.domain.alert.domain.AlertDomainService;
 import xyz.ncookie.stargazer.domain.alert.entity.NightAlertKind;
+import xyz.ncookie.stargazer.domain.alert.entity.PushSubscription;
 import xyz.ncookie.stargazer.domain.alert.model.AlertMessage;
 import xyz.ncookie.stargazer.domain.alert.webpush.WebPushClient;
 import xyz.ncookie.stargazer.domain.alert.webpush.WebPushClient.Delivery;
@@ -83,5 +84,10 @@ class AlertDelivery {
 
 	/** 트랜잭션 밖에서 쓰려고 엔티티에서 옮겨 둔 구독 */
 	record Target(Long subscriptionId, String endpoint, String p256dh, String auth) {
+
+		static Target of(PushSubscription subscription) {
+			return new Target(subscription.getId(), subscription.getEndpoint(), subscription.getP256dh(),
+				subscription.getAuth());
+		}
 	}
 }
