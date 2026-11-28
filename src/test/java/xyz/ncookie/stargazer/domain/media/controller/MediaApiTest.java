@@ -23,13 +23,14 @@ import xyz.ncookie.stargazer.domain.bookmark.repository.BookmarkRepository;
 import xyz.ncookie.stargazer.domain.gear.repository.GearSetRepository;
 import xyz.ncookie.stargazer.domain.media.application.MediaApplicationService;
 import xyz.ncookie.stargazer.domain.media.entity.MediaKind;
+import xyz.ncookie.stargazer.domain.media.entity.MediaUploadGrant;
 import xyz.ncookie.stargazer.domain.media.entity.ReportMedia;
+import xyz.ncookie.stargazer.domain.media.repository.MediaUploadGrantRepository;
 import xyz.ncookie.stargazer.domain.media.repository.ReportMediaFlagRepository;
 import xyz.ncookie.stargazer.domain.media.repository.ReportMediaRepository;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
 import xyz.ncookie.stargazer.domain.member.entity.Role;
 import xyz.ncookie.stargazer.domain.member.repository.MemberRepository;
-import xyz.ncookie.stargazer.domain.report.entity.ObservationReport;
 import xyz.ncookie.stargazer.domain.report.repository.ObservationReportRepository;
 import xyz.ncookie.stargazer.global.security.jwt.JwtTokenProvider;
 import xyz.ncookie.stargazer.support.FakeMediaStorage;
@@ -68,6 +69,9 @@ class MediaApiTest extends IntegrationTestSupport {
 	private GearSetRepository gearSetRepository;
 
 	@Autowired
+	private MediaUploadGrantRepository grantRepository;
+
+	@Autowired
 	private MediaApplicationService mediaApplicationService;
 
 	@Autowired
@@ -96,6 +100,7 @@ class MediaApiTest extends IntegrationTestSupport {
 	private void clearTables() {
 		flagRepository.deleteAllInBatch();
 		mediaRepository.deleteAllInBatch();
+		grantRepository.deleteAllInBatch();
 		gearSetRepository.deleteAllInBatch();
 		reportRepository.deleteAllInBatch();
 		bookmarkRepository.deleteAllInBatch();
@@ -177,9 +182,8 @@ class MediaApiTest extends IntegrationTestSupport {
 		@Test
 		@DisplayName("한 사람이 오늘(한국 시간 자정부터) 사진 20장을 올렸으면 429다. 어제 올린 것은 세지 않는다")
 		void dailyPhotoLimit() {
-			ObservationReport report = reportOf(putReport(member, null));
-			saveMedia(report, MediaKind.PHOTO, 5, Instant.parse("2026-11-27T14:59:59Z"));
-			saveMedia(report, MediaKind.PHOTO, 19, Instant.parse("2026-11-27T15:00:00Z"));
+			saveGrants(member, MediaKind.PHOTO, 5, Instant.parse("2026-11-27T14:59:59Z"));
+			saveGrants(member, MediaKind.PHOTO, 19, Instant.parse("2026-11-27T15:00:00Z"));
 			putReport(member, "2026-11-26", null);
 
 			assertThat(upload(member, "2026-11-26", photo(null))).hasStatusOk();
@@ -190,10 +194,21 @@ class MediaApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
+		@DisplayName("지운 사진도 하루 개수에 든다. 올렸다 지우기를 되풀이해 한도를 넘기지 못한다")
+		void deletedCountsTowardDailyLimit() {
+			saveGrants(member, MediaKind.PHOTO, 19, clock.instant());
+			putReport(member, null);
+			long id = mediaIdOf(upload(member, photo(null)));
+			assertThat(mvc.delete().uri("/api/v1/media/" + id).header("Authorization", bearer(member)).exchange())
+				.hasStatusOk();
+
+			assertThat(upload(member, photo(null))).hasStatus(429);
+		}
+
+		@Test
 		@DisplayName("영상은 하루 다섯 개까지다")
 		void dailyVideoLimit() {
-			ObservationReport report = reportOf(putReport(member, null));
-			saveMedia(report, MediaKind.VIDEO, 5, clock.instant());
+			saveGrants(member, MediaKind.VIDEO, 5, clock.instant());
 			putReport(member, "2026-11-26", null);
 
 			assertThat(upload(member, "2026-11-26", video("video/mp4", 5.0))).hasStatus(429).bodyJson()
@@ -441,6 +456,57 @@ class MediaApiTest extends IntegrationTestSupport {
 	}
 
 	@Nested
+	@DisplayName("지운 뒤 남은 업로드 주소")
+	class OrphanUploads {
+
+		@Test
+		@DisplayName("지운 사진의 주소로 나중에 올린 파일은 주소가 끝난 뒤 정리 작업이 지운다. 남은 사진의 파일은 둔다")
+		void sweepsFilesUploadedAfterDelete() {
+			putReport(member, null);
+			MvcTestResult deletedUpload = upload(member, photo(null));
+			long deleted = mediaIdOf(deletedUpload);
+			long kept = uploadAndComplete(member, photo(null));
+			ReportMedia keptMedia = mediaRepository.findById(kept).orElseThrow();
+			assertThat(mvc.delete().uri("/api/v1/media/" + deleted).header("Authorization", bearer(member))
+				.exchange()).hasStatusOk();
+			// 지운 뒤 아직 살아 있는 주소로 올린다
+			String orphan = FakeMediaStorage.keyOf(read(deletedUpload, "$.data.uploadUrl"));
+			String orphanThumb = FakeMediaStorage.keyOf(read(deletedUpload, "$.data.thumbUploadUrl"));
+			mediaStorage.put(orphan, PHOTO_SIZE, "image/jpeg");
+			mediaStorage.put(orphanThumb, THUMB_SIZE, "image/jpeg");
+
+			// 주소가 끝나기 전에는 건드리지 않는다
+			clock.setTo(clock.instant().plus(Duration.ofMinutes(14)));
+			assertThat(mediaApplicationService.sweepExpiredGrants()).isZero();
+			assertThat(mediaStorage.contains(orphan)).isTrue();
+
+			clock.setTo(clock.instant().plus(Duration.ofMinutes(2)));
+			assertThat(mediaApplicationService.sweepExpiredGrants()).isEqualTo(1);
+			assertThat(mediaStorage.contains(orphan)).isFalse();
+			assertThat(mediaStorage.contains(orphanThumb)).isFalse();
+			assertThat(mediaStorage.contains(keptMedia.getObjectKey())).isTrue();
+			assertThat(mediaStorage.contains(keptMedia.getThumbKey())).isTrue();
+			// 한 번 확인한 기록은 다시 보지 않는다
+			assertThat(mediaApplicationService.sweepExpiredGrants()).isZero();
+			assertThat(grantRepository.findAll()).allMatch(MediaUploadGrant::isSwept);
+		}
+
+		@Test
+		@DisplayName("하루가 지난 기록은 지운다")
+		void dropsGrantsAfterADay() {
+			putReport(member, null);
+			upload(member, photo(null));
+			clock.setTo(clock.instant().plus(Duration.ofHours(23)));
+			upload(member, photo(null));
+			clock.setTo(clock.instant().plus(Duration.ofHours(1).plusSeconds(1)));
+
+			mediaApplicationService.sweepExpiredGrants();
+
+			assertThat(grantRepository.count()).isEqualTo(1);
+		}
+	}
+
+	@Nested
 	@DisplayName("신고와 관리")
 	class Flags {
 
@@ -617,19 +683,12 @@ class MediaApiTest extends IntegrationTestSupport {
 		return ((Number) JsonPath.read(bodyOf(result), "$.data.gearSetId")).longValue();
 	}
 
-	private void saveMedia(ObservationReport report, MediaKind kind, int count, Instant createdAt) {
-		Instant now = clock.instant();
-		clock.setTo(createdAt);
+	/** 그 시각에 업로드 주소를 받은 것처럼 기록만 둔다. 사진 줄은 지웠다고 친다 */
+	private void saveGrants(Member who, MediaKind kind, int count, Instant issuedAt) {
 		for (int i = 0; i < count; i++) {
-			mediaRepository.save(new ReportMedia(report, report.getMember(), kind, "k" + i, "t" + i,
-				kind == MediaKind.PHOTO ? "image/jpeg" : "video/mp4", 1, 1, 1, 1, null,
-				ReportMedia.ShotInfo.EMPTY, ReportMedia.GearSnapshot.NONE, createdAt));
+			grantRepository.save(new MediaUploadGrant(who.getId(), kind, "k" + i, "t" + i, issuedAt,
+				issuedAt.plus(Duration.ofMinutes(15))));
 		}
-		clock.setTo(now);
-	}
-
-	private ObservationReport reportOf(MvcTestResult result) {
-		return reportRepository.findById(reportIdOf(result)).orElseThrow();
 	}
 
 	private long reportIdOf(MvcTestResult result) {

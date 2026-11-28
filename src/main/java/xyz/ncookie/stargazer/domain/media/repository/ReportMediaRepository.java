@@ -10,7 +10,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import xyz.ncookie.stargazer.domain.media.entity.MediaKind;
 import xyz.ncookie.stargazer.domain.media.entity.MediaStatus;
 import xyz.ncookie.stargazer.domain.media.entity.ReportMedia;
 
@@ -28,8 +27,8 @@ public interface ReportMediaRepository extends JpaRepository<ReportMedia, Long> 
 	/** 한 후기에 붙었거나 붙는 중인 것의 수. 완료되지 않은 것도 자리를 차지한다 */
 	long countByReport_Id(Long reportId);
 
-	/** 한 사람이 그 시각 뒤로 올리기 시작한 수 */
-	long countByMember_IdAndKindAndCreatedAtGreaterThanEqual(Long memberId, MediaKind kind, Instant since);
+	/** 그 열쇠의 사진 줄이 아직 있는지. 업로드 주소가 끝난 뒤 남은 파일을 지울지 정할 때 쓴다 */
+	boolean existsByObjectKey(String objectKey);
 
 	List<ReportMedia> findAllByStatusAndCreatedAtBefore(MediaStatus status, Instant before);
 

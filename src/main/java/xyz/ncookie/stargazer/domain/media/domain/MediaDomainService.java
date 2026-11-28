@@ -22,12 +22,14 @@ import lombok.extern.slf4j.Slf4j;
 import xyz.ncookie.stargazer.domain.media.entity.FlagReason;
 import xyz.ncookie.stargazer.domain.media.entity.MediaKind;
 import xyz.ncookie.stargazer.domain.media.entity.MediaStatus;
+import xyz.ncookie.stargazer.domain.media.entity.MediaUploadGrant;
 import xyz.ncookie.stargazer.domain.media.entity.ReportMedia;
 import xyz.ncookie.stargazer.domain.media.entity.ReportMedia.GearSnapshot;
 import xyz.ncookie.stargazer.domain.media.entity.ReportMedia.ShotInfo;
 import xyz.ncookie.stargazer.domain.media.entity.ReportMediaFlag;
 import xyz.ncookie.stargazer.domain.media.exception.MediaErrorCode;
 import xyz.ncookie.stargazer.domain.media.exception.MediaException;
+import xyz.ncookie.stargazer.domain.media.repository.MediaUploadGrantRepository;
 import xyz.ncookie.stargazer.domain.media.repository.ReportMediaFlagRepository;
 import xyz.ncookie.stargazer.domain.media.repository.ReportMediaRepository;
 import xyz.ncookie.stargazer.domain.media.storage.MediaStorage;
@@ -71,6 +73,7 @@ public class MediaDomainService {
 
 	private final ReportMediaRepository mediaRepository;
 	private final ReportMediaFlagRepository flagRepository;
+	private final MediaUploadGrantRepository grantRepository;
 	private final MediaStorage storage;
 	private final Clock clock;
 
@@ -104,10 +107,13 @@ public class MediaDomainService {
 		}
 	}
 
-	/** 한국 시간 오늘 자정부터 올리기 시작한 수로 센다 */
+	/**
+	 * 한국 시간 오늘 자정부터 받은 업로드 주소의 수로 센다. 지운 사진의 주소도 센다. 올렸다 지우기를 되풀이해 한도를
+	 * 넘기지 못하게 하려는 것이다.
+	 */
 	public void validateDailyLimit(Long memberId, MediaKind kind) {
 		Instant midnight = LocalDate.now(clock.withZone(NightDates.ZONE)).atStartOfDay(NightDates.ZONE).toInstant();
-		long today = mediaRepository.countByMember_IdAndKindAndCreatedAtGreaterThanEqual(memberId, kind, midnight);
+		long today = grantRepository.countByMemberIdAndKindAndIssuedAtGreaterThanEqual(memberId, kind, midnight);
 		if (kind == MediaKind.PHOTO && today >= DAILY_PHOTOS) {
 			throw new MediaException(MediaErrorCode.DAILY_PHOTO_LIMIT, "memberId=" + memberId);
 		}
@@ -122,9 +128,13 @@ public class MediaDomainService {
 		String type = contentType.toLowerCase();
 		String base = "reports/" + report.getId() + "/" + UUID.randomUUID();
 		String extension = (kind == MediaKind.PHOTO) ? "jpg" : VIDEO_EXTENSIONS.get(type);
-		return mediaRepository.save(new ReportMedia(report, member, kind, base + "." + extension, base + "-s.jpg",
-			type, size, thumbSize, width, height, kind == MediaKind.VIDEO ? durationSeconds : null,
-			shot, gear, clock.instant()));
+		Instant now = clock.instant();
+		ReportMedia media = mediaRepository.save(new ReportMedia(report, member, kind, base + "." + extension,
+			base + "-s.jpg", type, size, thumbSize, width, height, kind == MediaKind.VIDEO ? durationSeconds : null,
+			shot, gear, now));
+		grantRepository.save(new MediaUploadGrant(member.getId(), kind, media.getObjectKey(), media.getThumbKey(), now,
+			now.plus(UPLOAD_URL_TTL)));
+		return media;
 	}
 
 	public PresignedUpload presignMain(ReportMedia media) {
@@ -258,6 +268,26 @@ public class MediaDomainService {
 			MediaStatus.PENDING, clock.instant().minus(PENDING_TTL));
 		deleteAll(stale);
 		return stale.size();
+	}
+
+	/**
+	 * 업로드 주소가 끝났는데 사진 줄이 없는 열쇠의 파일을 한 번 더 지운다. 사진을 지운 뒤 아직 살아 있던 주소로 올린
+	 * 파일을 치우는 것이다. 주소가 끝난 뒤에는 아무도 올리지 못하므로 한 번 확인하면 된다. 하루가 지난 기록은 하루
+	 * 개수에 더는 들지 않으므로 지운다. 지운 파일 수를 돌려준다.
+	 */
+	public int sweepExpiredGrants() {
+		Instant now = clock.instant();
+		List<String> orphanKeys = new java.util.ArrayList<>();
+		for (MediaUploadGrant grant : grantRepository.findAllBySweptFalseAndExpiresAtBefore(now)) {
+			if (!mediaRepository.existsByObjectKey(grant.getObjectKey())) {
+				orphanKeys.add(grant.getObjectKey());
+				orphanKeys.add(grant.getThumbKey());
+			}
+			grant.markSwept();
+		}
+		grantRepository.deleteAllIssuedBefore(now.minus(PENDING_TTL));
+		deleteObjectsAfterCommit(orphanKeys);
+		return orphanKeys.size() / 2;
 	}
 
 	/** 줄과 신고를 지우고, 저장소의 파일은 트랜잭션이 커밋된 뒤에 지운다. 되돌려진 삭제가 파일만 지우는 일을 막는다 */

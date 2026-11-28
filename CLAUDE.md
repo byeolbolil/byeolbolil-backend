@@ -151,7 +151,9 @@ Cross-domain communication always goes through Application-layer orchestration â
   Cloudflare R2 (`storage/R2MediaStorage`, AWS SDK v2), the browser uploads directly, and `complete` checks size
   and type with HEAD. Storage sits behind `storage/MediaStorage`; tests use `support/FakeMediaStorage`.
   `MediaCleanupScheduler` deletes uploads left unfinished for a day. Three flags hide an item; admins restore or
-  delete it via `/api/v1/admin/media`.
+  delete it via `/api/v1/admin/media`. Every issued upload URL is also recorded in `media_upload_grant`, which
+  outlives a deleted item: the daily limit counts these rows, and once a URL has expired the scheduler deletes the
+  files of any key whose row is gone.
 - `gear/` â€” a member's saved gear sets (`/api/v1/members/me/gear-sets`). An upload copies the chosen set's values
   onto the photo, so editing or deleting a set never changes photos already posted.
 

@@ -21,7 +21,7 @@ class MediaDomainServiceTest {
 	private static final long MB = 1024 * 1024;
 	private static final long KB = 1024;
 
-	private final MediaDomainService service = new MediaDomainService(null, null, null, Clock.systemUTC());
+	private final MediaDomainService service = new MediaDomainService(null, null, null, null, Clock.systemUTC());
 
 	@Nested
 	@DisplayName("사진")

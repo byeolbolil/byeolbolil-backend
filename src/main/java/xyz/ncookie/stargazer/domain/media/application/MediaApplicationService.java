@@ -173,4 +173,14 @@ public class MediaApplicationService {
 		}
 		return deleted;
 	}
+
+	/** 업로드 주소가 끝났는데 사진 줄이 없는 열쇠의 파일을 지운다 */
+	@Transactional
+	public int sweepExpiredGrants() {
+		int orphans = mediaDomainService.sweepExpiredGrants();
+		if (orphans > 0) {
+			log.warn("지운 사진의 업로드 주소로 올라온 것을 포함해 줄 없는 열쇠 {}개의 파일을 지웠다", orphans);
+		}
+		return orphans;
+	}
 }
