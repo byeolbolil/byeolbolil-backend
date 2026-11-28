@@ -2613,3 +2613,40 @@ Resend에 `byeolbolil.com`(도쿄 지역)을 인증하고 GitHub secret `RESEND_
   고지를 둔다. `docs/MOBILE_DEVELOPER_GUIDE.md`에 적었다.
 - 서버: `member` 테이블에 `terms_version`, `terms_agreed_at` 열이 생긴다(`ddl-auto: update`가 만든다).
 - 약관을 바꾸면 페이지 시행일과 `Member.TERMS_VERSION`을 같이 고치고, 이미 가입한 회원에게 다시 동의를 받을지 그때 정한다.
+
+## 2026-11-29 명소 편의 정보를 적용하며 정한 것
+
+2026-11-27 "명소 편의 정보: 세 가지만, 확인한 날짜와 함께"(#32)를 적용하면서 정한 세부다. 명소별 값과 근거는
+`docs/issues/spots-amenities.md`에 있다.
+
+### 선택
+
+- 응답은 `amenities` 객체 하나에 `restroom`, `parking`, `overnight`, `checkedOn`을 담는다. 확인하지 못한 항목은 그 키가
+  빠지고, 셋 다 확인하지 못한 명소는 `amenities` 자체가 없다. 화면은 있는 줄만 보여 준다. 밤 추천(`places[]`)과 명소 목록
+  (`/api/v1/spots`)이 같은 모양이다. 직접 찍은 내 장소에는 없다.
+- 컬럼은 `restroom_status`(`AVAILABLE`, `LOCKED_AT_NIGHT`, `NONE`, 비면 확인 못 함), `parking_note`(100자 이내 글),
+  `overnight_policy`(`CAR_CAMPING_OK`, `NO_CAMPING_COOKING`, 비면 확인 못 함), `amenities_checked_on`이다. 확인 못 함은
+  별도 값을 두지 않고 비워 둔다. 엔티티의 getter가 비어 있으면 `UNKNOWN`으로 돌려준다.
+- 국립공원, 도립공원, 군립공원 안의 명소는 밤샘을 `NO_CAMPING_COOKING`으로 적는다. 자연공원법 제2조는 자연공원을 이 셋으로
+  정의하고, 제27조 제1항은 자연공원에서 지정된 장소 밖의 야영행위(제6호), 주차행위(제7호), 취사행위(제8호)를 금지한다. 어기면
+  제86조 제2항에 따른 과태료다. 읽은 조문은 2010년 개정본(위키문헌 제10001호)이라 현행 조번호와 과태료 액수는 법령정보센터에서
+  다시 봐야 한다. 그래서 화면에는 조문 번호를 쓰지 않는다. 공원 구역임을 확인한 곳만 이렇게 적었고, 공원 안의 지정된 야영장이
+  있어도 명소의 자리(주차장, 전망대)는 지정된 장소가 아니다.
+- 차박이 된다는 근거를 찾지 못해 `CAR_CAMPING_OK`는 한 곳에도 쓰지 않았다. 값만 열어 두었다.
+- 확인한 날은 근거를 마지막으로 읽은 날이다. 값을 고치면 같이 고친다.
+- 예전 컬럼 `is_parking_available`, `is_restroom_available`, `is_car_access`는 `data.sql`이 `information_schema`를 확인해
+  있을 때만 지운다(MySQL의 `DROP COLUMN`에는 `IF EXISTS`가 없고, 이 파일은 시작할 때마다 다시 실행된다).
+
+### 버린 대안
+
+- 명소 표 옆에 편의 정보 테이블 따로 두기: 명소마다 한 줄이고 항상 함께 읽는다. 조인만 늘어난다.
+- 화장실, 주차, 밤샘을 응답의 최상위 필드 세 개로 두기: 확인한 날짜가 어느 항목의 것인지 흐려지고 `amenities`가 없는 명소와
+  구분되지 않는다.
+- 근거가 약한 곳을 "있음"으로 채우기: 목록의 목적이 출발 전에 믿고 볼 수 있는 값이라, 근거 글에서 확인하지 못한 항목은
+  비워 둔다. 46곳 가운데 화장실을 확인한 곳은 절반이 안 된다.
+
+### 영향
+
+- 클라이언트: `isParkingAvailable`, `isRestroomAvailable`, `isCarAccess`가 응답에서 없어졌다. 대신 `amenities` 객체가 생겼다.
+  `docs/API.md`에 적었고, 프론트의 안내 탭이 이 값을 보여 준다.
+- 서버: 열린 관측지 46곳에 값이 들어간다. 체험 시설 17곳은 비어 있다(프로그램에 참여하는 곳이라 같은 질문이 맞지 않는다).
