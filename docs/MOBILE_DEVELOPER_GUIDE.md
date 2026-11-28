@@ -94,6 +94,8 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 | 내 장소 | `GET`, `POST`, `PATCH`, `DELETE /api/v1/bookmarks` |
 | 탈퇴 | 이메일 회원은 `DELETE /api/v1/members/me`. 소셜 회원은 웹에서만 된다(5장) |
 | 관측 후기 | 장소 화면에서 `GET /api/v1/spots/{spotId}/reports`, 남기기와 지우기는 `PUT`, `DELETE /api/v1/spots/{spotId}/reports/{nightDate}`. 명소(`spotId`가 있는 장소)에만 있고, 체험 시설은 400이라 버튼을 두지 않는다 |
+| 후기 사진과 영상 | 후기를 `PUT`으로 남긴 뒤 `POST /api/v1/spots/{spotId}/reports/{nightDate}/media`로 주소 둘을 받아 저장소에 바로 `PUT` 하고 `POST /api/v1/media/{mediaId}/complete`로 알린다. 지우기는 `DELETE /api/v1/media/{mediaId}`, 신고는 `POST /api/v1/media/{mediaId}/flags`. 순서와 규칙은 [API.md 7장](./API.md#사진과-영상-붙이기) |
+| 장비 묶음 | 내 정보 화면에서 `GET`, `POST /api/v1/members/me/gear-sets`, `PUT`, `DELETE /api/v1/members/me/gear-sets/{gearSetId}` |
 | 설정의 추천 기준 | 값을 앱에 저장해 두고 추천을 부를 때 `minClearHours`, `preferBefore`, `maxTravelMinutes`로 보낸다 |
 
 - 위치 권한이 없어도 추천은 동작한다. 좌표를 빼고 부르면 이동 시간 없이 날씨와 어두움만으로 순서를 매긴다.
@@ -131,6 +133,10 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 - [ ] 없을 수 있는 필드(`bestWindow`, `travel`, `spotId`, `forecastIssuedAt`, `memo`)를 선택 값으로 받는다.
 - [ ] 추천 화면에 예보 출처를 적는다.
 - [ ] 관측 후기의 밤은 `tonight` 응답의 `date`부터 7일 전까지다. 기기 날짜로 세면 새벽에 하루가 어긋난다.
+- [ ] 후기 객체에 새로 생긴 `text`와 `media`를 받는다. 후기를 다시 `PUT` 할 때 `text`를 빼면 글이 지워지므로, 글 칸이 없는 화면에서 고쳐 쓸 때는 `mine`에서 받은 `text`를 그대로 실어 보낸다.
+- [ ] 사진은 앱에서 긴 변 2048px JPEG(3MB까지)와 긴 변 480px 작은 사진으로 다시 저장해 올린다. 다시 저장할 때 위치 정보(EXIF GPS)를 버리고, 촬영 정보(기종, 렌즈, ISO, 셔터, 조리개, 초점 거리)는 줄이기 전에 읽어 `shot`으로 보낸다.
+- [ ] 영상(MP4, MOV, 50MB, 30초까지)은 원본 그대로 올린다. 서버가 변환하지 않으므로 웹 브라우저에서 재생되지 않는 형식(아이폰의 HEVC 같은 것)이면 호환 형식으로 다시 저장하라고 안내한다. 첫 화면을 JPEG로 떠서 작은 사진으로 함께 올린다.
+- [ ] 저장소에 올릴 때는 `Content-Type` 하나만 붙이고 알린 크기 그대로 올린다. 다르면 저장소가 403을 준다. 올리다 그만두면 `DELETE /api/v1/media/{mediaId}`로 자리를 비운다.
 
 ## 9. 클라이언트 코드 생성
 

@@ -48,6 +48,9 @@ Optional: `MET_NORWAY_USER_AGENT` (the fallback forecast source is skipped while
 `MAIL_FROM`, `OPEN_METEO_BASE_URL`,
 `OPEN_METEO_MODEL`, `PHOTON_BASE_URL`, `KAKAO_REST_API_KEY` (place search uses Photon alone while it is empty; the
 key also has a caller-IP allowlist in the Kakao console, so a new server IP must be added there).
+`R2_ENDPOINT`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (Cloudflare R2 for
+report photos and videos; while any of them is empty, uploads are off and the upload-URL API answers 503. The two
+keys are GitHub secrets, the other three GitHub variables).
 
 ### Tests
 
@@ -143,6 +146,14 @@ Cross-domain communication always goes through Application-layer orchestration �
   (`src/main/resources/skyglow/skyglow_korea.bin.gz`), and `lights_in_view`, a per-spot index of distant lights not
   hidden by terrain, stored in `data.sql`. `scripts/lightpollution/` computes all of them from VIIRS night lights and
   the Copernicus DEM; the raw data lives outside the repo. Re-run `terrain.py` when a spot's coordinates change.
+- `media/` — photos and short videos attached to an observation report (table `observation_report_photo`, flags
+  in `observation_report_photo_flag`). The server never receives bytes: it hands out presigned PUT URLs for
+  Cloudflare R2 (`storage/R2MediaStorage`, AWS SDK v2), the browser uploads directly, and `complete` checks size
+  and type with HEAD. Storage sits behind `storage/MediaStorage`; tests use `support/FakeMediaStorage`.
+  `MediaCleanupScheduler` deletes uploads left unfinished for a day. Three flags hide an item; admins restore or
+  delete it via `/api/v1/admin/media`.
+- `gear/` — a member's saved gear sets (`/api/v1/members/me/gear-sets`). An upload copies the chosen set's values
+  onto the photo, so editing or deleting a set never changes photos already posted.
 
 ### Global layer (`global/`)
 

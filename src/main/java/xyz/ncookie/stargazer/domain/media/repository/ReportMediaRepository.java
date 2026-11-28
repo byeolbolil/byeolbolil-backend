@@ -1,0 +1,51 @@
+package xyz.ncookie.stargazer.domain.media.repository;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import xyz.ncookie.stargazer.domain.media.entity.MediaKind;
+import xyz.ncookie.stargazer.domain.media.entity.MediaStatus;
+import xyz.ncookie.stargazer.domain.media.entity.ReportMedia;
+
+public interface ReportMediaRepository extends JpaRepository<ReportMedia, Long> {
+
+	/** 후기 여럿에 붙은 완료된 것. 올린 순서대로 */
+	@Query("select m from ReportMedia m where m.report.id in :reportIds and m.status = :status order by m.id")
+	List<ReportMedia> findAllByReportIdsAndStatus(@Param("reportIds") Collection<Long> reportIds,
+		@Param("status") MediaStatus status);
+
+	List<ReportMedia> findAllByReport_Id(Long reportId);
+
+	List<ReportMedia> findAllByMember_Id(Long memberId);
+
+	/** 한 후기에 붙었거나 붙는 중인 것의 수. 완료되지 않은 것도 자리를 차지한다 */
+	long countByReport_Id(Long reportId);
+
+	/** 한 사람이 그 시각 뒤로 올리기 시작한 수 */
+	long countByMember_IdAndKindAndCreatedAtGreaterThanEqual(Long memberId, MediaKind kind, Instant since);
+
+	List<ReportMedia> findAllByStatusAndCreatedAtBefore(MediaStatus status, Instant before);
+
+	/** 신고 하나를 더한다. 두 사람이 동시에 신고해도 수를 잃지 않게 DB에서 더한다 */
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("update ReportMedia m set m.flagCount = m.flagCount + 1 where m.id = :mediaId")
+	void incrementFlagCount(@Param("mediaId") Long mediaId);
+
+	/** 쌓인 신고가 기준에 닿았으면 가린다. 가렸으면 1이다 */
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("update ReportMedia m set m.hidden = true "
+		+ "where m.id = :mediaId and m.hidden = false and m.flagCount >= :threshold")
+	int hideIfFlagged(@Param("mediaId") Long mediaId, @Param("threshold") int threshold);
+
+	/** 관리자가 볼 가려진 것. 늦게 올린 것부터, 후기와 명소와 작성자를 함께 읽는다 */
+	@EntityGraph(attributePaths = {"report", "report.spot", "member"})
+	@Query("select m from ReportMedia m where m.hidden = true order by m.id desc")
+	List<ReportMedia> findAllHidden();
+}

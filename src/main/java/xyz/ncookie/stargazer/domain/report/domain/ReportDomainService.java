@@ -54,25 +54,28 @@ public class ReportDomainService {
 	}
 
 	/** 같은 사람이 같은 밤에 이미 남겼으면 그 후기를 고쳐 쓴다. id는 그대로다 */
-	public ObservationReport save(
-		Member member, ObservationSpot spot, LocalDate nightDate, ReportOutcome outcome, Set<ReportCondition> conditions
-	) {
+	public ObservationReport save(Member member, ObservationSpot spot, LocalDate nightDate, ReportOutcome outcome,
+		Set<ReportCondition> conditions, String text) {
 		return observationReportRepository
 			.findByMember_IdAndSpot_IdAndNightDate(member.getId(), spot.getId(), nightDate)
 			.map(report -> {
-				report.rewrite(outcome, conditions, clock.instant());
+				report.rewrite(outcome, conditions, text, clock.instant());
 				return report;
 			})
 			.orElseGet(() -> observationReportRepository.save(
-				new ObservationReport(member, spot, nightDate, outcome, conditions, clock.instant())));
+				new ObservationReport(member, spot, nightDate, outcome, conditions, text, clock.instant())));
 	}
 
-	/** 내 후기를 지운다. 지난 밤의 범위와 상관없이 지울 수 있다 */
-	public void delete(Long memberId, Long spotId, LocalDate nightDate) {
-		ObservationReport report = observationReportRepository
+	/** 그 밤에 내가 남긴 후기. 없으면 404다 */
+	public ObservationReport findOwn(Long memberId, Long spotId, LocalDate nightDate) {
+		return observationReportRepository
 			.findByMember_IdAndSpot_IdAndNightDate(memberId, spotId, nightDate)
 			.orElseThrow(() -> new ReportException(ReportErrorCode.REPORT_NOT_FOUND,
 				"spotId=" + spotId + ", nightDate=" + nightDate));
+	}
+
+	/** 내 후기를 지운다. 지난 밤의 범위와 상관없이 지울 수 있다. 붙은 사진은 먼저 지워 두어야 한다 */
+	public void delete(ObservationReport report) {
 		observationReportRepository.delete(report);
 	}
 

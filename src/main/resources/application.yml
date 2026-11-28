@@ -105,6 +105,16 @@ mail:
         base-url: ${RESEND_BASE_URL:https://api.resend.com}
         api-key: ${RESEND_API_KEY:}
 
+# 후기 사진과 영상의 저장소(Cloudflare R2). 다섯 값 중 하나라도 비어 있으면 올리기를 끈다(로컬 개발).
+# 키 둘은 GitHub secrets, 나머지는 GitHub variables에서 온다.
+media:
+    public-base-url: ${R2_PUBLIC_BASE_URL:}
+    r2:
+        endpoint: ${R2_ENDPOINT:}
+        bucket: ${R2_BUCKET:}
+        access-key-id: ${R2_ACCESS_KEY_ID:}
+        secret-access-key: ${R2_SECRET_ACCESS_KEY:}
+
 springdoc:
     api-docs:
         path: /v3/api-docs

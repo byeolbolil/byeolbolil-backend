@@ -162,29 +162,42 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 400 | 닉네임은 2~16자의 한글, 영문, 숫자, 밑줄로 쓰고 낱말 사이에는 공백을 하나만 둘 수 있습니다. | 회원가입, 닉네임 수정, 닉네임 중복 검사 |
 | 400 | 후기는 오늘 밤부터 7일 전 밤까지 남길 수 있습니다. | 관측 후기 남기기 |
 | 400 | 후기는 열린 관측지에만 남길 수 있습니다. | 관측 후기. 체험 시설이나 목록에서 뺀 명소일 때 |
+| 400 | 사진은 JPEG, 영상은 MP4나 MOV만 올릴 수 있습니다. | 사진 업로드 주소 받기 |
+| 400 | 사진은 한 장 3MB, 영상은 50MB까지 올릴 수 있습니다. | 사진 업로드 주소 받기. 작은 사진이 512KB를 넘을 때도 |
+| 400 | 영상은 30초까지 올릴 수 있습니다. | 사진 업로드 주소 받기. 영상에 `durationSeconds`가 없을 때도 |
+| 400 | 후기 하나에 사진과 영상을 합쳐 세 개까지 붙일 수 있습니다. | 사진 업로드 주소 받기 |
+| 400 | 파일이 아직 올라가지 않았습니다. | 올렸다고 알리기. 다시 알릴 수 있다 |
+| 400 | 올라간 파일이 알려 준 크기나 형식과 다릅니다. | 올렸다고 알리기. 그 자리는 지워진다 |
+| 400 | 내가 올린 사진은 신고할 수 없습니다. | 신고 |
 | 400 | 장비 묶음은 20개까지 저장할 수 있습니다. | 장비 묶음 만들기 |
 | 401 | 인증이 필요합니다. | 로그인이 필요한 모든 API |
 | 401 | 이메일 또는 비밀번호가 일치하지 않습니다. | 로그인 |
 | 401 | 유효하지 않은 Refresh Token 입니다. | 재발급 |
 | 403 | 해당 북마크를 수정 또는 삭제할 권한이 없습니다. | 북마크 수정, 삭제 |
-| 403 | 관리자만 할 수 있습니다. | 닉네임 초기화 |
-| 403 | 다른 사람의 장비 묶음입니다. | 장비 묶음 고치기와 지우기 |
+| 403 | 관리자만 할 수 있습니다. | 닉네임 초기화, 가려진 사진 관리 |
+| 403 | 다른 사람이 올린 사진입니다. | 올렸다고 알리기, 사진 지우기 |
+| 403 | 다른 사람의 장비 묶음입니다. | 장비 묶음 고치기와 지우기, 사진 업로드 주소 받기 |
 | 404 | 요청한 경로를 찾을 수 없습니다. | 없는 경로 |
 | 404 | 해당 ID의 북마크 데이터를 찾을 수 없습니다. | 북마크 수정, 삭제 |
 | 404 | 해당 ID의 명소 데이터를 찾을 수 없습니다. | 북마크 추가, 한 장소의 이번 주 밤, 관측 후기. 목록에서 뺀 명소도 같다 |
-| 404 | 그 밤에 남긴 후기가 없습니다. | 관측 후기 지우기 |
-| 404 | 장비 묶음을 찾을 수 없습니다. | 장비 묶음 고치기와 지우기 |
+| 404 | 그 밤에 남긴 후기가 없습니다. | 관측 후기 지우기, 사진 업로드 주소 받기 |
+| 404 | 사진이나 영상을 찾을 수 없습니다. | 올렸다고 알리기, 사진 지우기, 신고(이미 가려졌거나 아직 올리는 중일 때도) |
+| 404 | 장비 묶음을 찾을 수 없습니다. | 장비 묶음 고치기와 지우기, 사진 업로드 주소 받기 |
 | 404 | 사용자를 찾을 수 없습니다 | 토큰의 회원이 지워졌을 때 |
 | 409 | 이미 사용 중인 이메일입니다. | 회원가입 |
 | 409 | 이미 쓰는 닉네임입니다. | 회원가입, 닉네임 수정 |
 | 409 | 이미 해당 명소는 북마크 되어있습니다. | 북마크 추가 |
+| 409 | 이미 신고한 사진입니다. | 신고 |
 | 429 | 지명 검색 요청이 많습니다. 잠시 후 다시 시도해 주세요. | 지명 검색 |
 | 429 | 인증 코드는 1분에 한 번 받을 수 있습니다. | 가입 인증 코드 받기 |
 | 429 | 오늘은 인증 코드를 더 받을 수 없습니다. 내일 다시 시도해 주세요. | 가입 인증 코드 받기, 비밀번호 재설정 코드 받기 |
 | 429 | 로그인을 여러 번 실패했습니다. 15분 뒤에 다시 시도해 주세요. | 로그인 |
+| 429 | 사진은 하루 20장까지 올릴 수 있습니다. | 사진 업로드 주소 받기 |
+| 429 | 영상은 하루 다섯 개까지 올릴 수 있습니다. | 사진 업로드 주소 받기 |
 | 503 | 날씨 예보를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요. | 예보를 쓰는 API |
 | 503 | 인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요. | 가입 인증 코드 받기 |
 | 503 | 지명 검색을 지금 쓸 수 없습니다. 잠시 후 다시 시도해 주세요. | 지명 검색 |
+| 503 | 사진 올리기를 지금 쓸 수 없습니다. | 사진 업로드 주소 받기. 서버에 저장소 설정이 없을 때 |
 
 ## 4. 인증
 
@@ -275,6 +288,10 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | GET | `/api/v1/spots/{spotId}/reports` | 선택 | 명소의 관측 후기 |
 | PUT | `/api/v1/spots/{spotId}/reports/{nightDate}` | 필요 | 관측 후기 남기기와 고쳐 쓰기 |
 | DELETE | `/api/v1/spots/{spotId}/reports/{nightDate}` | 필요 | 내 관측 후기 지우기 |
+| POST | `/api/v1/spots/{spotId}/reports/{nightDate}/media` | 필요 | 후기에 붙일 사진이나 영상의 업로드 주소 받기 |
+| POST | `/api/v1/media/{mediaId}/complete` | 필요 | 올렸다고 알리기 |
+| DELETE | `/api/v1/media/{mediaId}` | 필요 | 내 사진이나 영상 지우기 |
+| POST | `/api/v1/media/{mediaId}/flags` | 필요 | 사진이나 영상 신고 |
 | GET | `/api/v1/geocode/search` | 없음 | 이름으로 장소 찾기 |
 | GET | `/api/v1/geocode/reverse` | 없음 | 좌표의 지역 이름 |
 | GET | `/api/v1/clouds/nights/{date}` | 없음 | 하룻밤의 구름 격자 |
@@ -294,6 +311,9 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | GET | `/api/v1/members/exists/email` | 없음 | 이메일 중복 검사 |
 | GET | `/api/v1/members/exists/nickname` | 선택 | 닉네임 중복 검사 |
 | POST | `/api/v1/admin/members/{memberId}/nickname/reset` | 관리자 | 닉네임 초기화 |
+| GET | `/api/v1/admin/media/hidden` | 관리자 | 신고로 가려진 사진과 영상 |
+| POST | `/api/v1/admin/media/{mediaId}/restore` | 관리자 | 가려진 것 되살리기 |
+| DELETE | `/api/v1/admin/media/{mediaId}` | 관리자 | 사진이나 영상 지우기 |
 | POST | `/api/v1/auth/email-code` | 없음 | 가입 인증 코드 받기 |
 | POST | `/api/v1/auth/register` | 없음 | 회원가입 |
 | POST | `/api/v1/auth/login` | 없음 | 로그인 |
@@ -1018,7 +1038,8 @@ GET /api/v1/spots?kind=OPEN_SITE
 
 ### 관측 후기
 
-다녀온 사람이 그 밤이 어땠는지 고르는 것만으로 남긴다. 글과 사진은 받지 않는다. 열린 관측지(`OPEN_SITE`)에만
+다녀온 사람이 그 밤이 어땠는지 고르는 것으로 남기고, 원하면 그 밤에 찍은 사진과 영상을 세 개까지 붙이며 글을 함께
+적는다([사진과 영상 붙이기](#사진과-영상-붙이기)). 열린 관측지(`OPEN_SITE`)에만
 남길 수 있고, 한 사람이 한 명소의 한 밤에 하나를 남긴다. 밤은 그 밤이 시작한 날짜로 부르고, 오늘 밤부터 7일 전 밤까지다.
 새벽 4시 전에는 지난 저녁에 시작한 밤이 오늘 밤이라, 11월 29일 새벽 2시에 남기는 어젯밤은 `2026-11-28`이다.
 
@@ -1045,6 +1066,8 @@ GET /api/v1/spots?kind=OPEN_SITE
 | `nickname` | string | 남긴 사람의 지금 닉네임. 닉네임을 바꾸면 지난 후기에도 새 닉네임이 보인다 |
 | `outcome` | string | 위의 넷 가운데 하나 |
 | `conditions` | array | 위의 값들. 표의 순서로 오고, 없으면 빈 배열이다 |
+| `text` | string \| null | 사진과 함께 적은 글. `recent`에서는 보이는 사진이 하나 이상 있고 가려진 사진이 없을 때만 오고, 아니면 `null`이다. `mine`과 남기기의 응답에는 늘 온다 |
+| `media` | array | 붙은 사진과 영상 객체. 올린 순서대로. `recent`에는 보이는 것만, `mine`과 남기기의 응답에는 가려진 것도 온다. 올리는 중인 것은 어디에도 없다 |
 
 #### 남기기와 고쳐 쓰기
 
@@ -1053,16 +1076,17 @@ PUT /api/v1/spots/{spotId}/reports/{nightDate}
 ```
 
 ```json
-{ "outcome": "PARTLY", "conditions": ["STREETLIGHTS", "ICY_ROAD"] }
+{ "outcome": "PARTLY", "conditions": ["STREETLIGHTS", "ICY_ROAD"], "text": "주차장 왼쪽 끝이 가장 어두웠어요" }
 ```
 
-`conditions`는 빼도 된다. 같은 값을 두 번 보내면 한 번으로 친다. 같은 밤에 이미 남겼으면 보낸 값으로 통째로 바꾼다.
+`conditions`와 `text`는 빼도 된다. `text`는 2000자까지이고 앞뒤 공백을 떼며, 빼거나 비우면 글이 없어진다(고쳐 쓸 때도
+그렇다). 붙은 사진은 고쳐 써도 그대로다. 같은 값을 두 번 보내면 한 번으로 친다. 같은 밤에 이미 남겼으면 보낸 값으로 통째로 바꾼다.
 같은 요청을 동시에 여러 번 보내도(재시도, 두 기기) 모두 성공하고 후기는 하나만 남는다.
 성공하면 `data`에 후기 객체가 온다.
 
 | 상태 | 경우 |
 |---|---|
-| 400 | `outcome`이 없다. `outcome`이나 `conditions`에 없는 값을 보냈다. 날짜 형식이 틀렸다 |
+| 400 | `outcome`이 없다. `outcome`이나 `conditions`에 없는 값을 보냈다. 날짜 형식이 틀렸다. `text`가 2000자를 넘는다 |
 | 400 | 날짜가 오늘 밤보다 뒤이거나 7일 전 밤보다 앞이다 |
 | 400 | 체험 시설이나 목록에서 뺀 명소다 |
 | 401 | 로그인하지 않았다 |
@@ -1075,7 +1099,8 @@ DELETE /api/v1/spots/{spotId}/reports/{nightDate}
 ```
 
 그 밤에 내가 남긴 후기를 지운다. 날짜 범위와 상관없이 지울 수 있다. 성공하면 `data` 없이 200이다. 그 밤에 내가 남긴
-후기가 없으면 404다. 남의 후기는 가리킬 방법이 없으므로 지울 수 없다. 탈퇴하면 그 회원의 후기도 모두 지워진다.
+후기가 없으면 404다. 남의 후기는 가리킬 방법이 없으므로 지울 수 없다. 붙은 사진과 영상, 그 신고도 함께 지워진다.
+탈퇴하면 그 회원의 후기, 사진과 영상, 장비 묶음, 그 회원이 한 신고가 모두 지워진다.
 
 #### 명소의 후기
 
@@ -1103,9 +1128,28 @@ GET /api/v1/spots/{spotId}/reports
     "total": 3,
     "counts": { "CLEAR": 2, "PARTLY": 0, "CLOUDED": 0, "NO_ACCESS": 1 },
     "recent": [
-      { "reportId": 14, "nightDate": "2026-11-27", "nickname": "별지기", "outcome": "CLEAR", "conditions": [] },
-      { "reportId": 13, "nightDate": "2026-11-27", "nickname": "지나가는 사람", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"] },
-      { "reportId": 12, "nightDate": "2026-11-25", "nickname": "별지기", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"] }
+      {
+        "reportId": 14, "nightDate": "2026-11-27", "nickname": "별지기", "outcome": "CLEAR", "conditions": [],
+        "text": "주차장 왼쪽 끝이 가장 어두웠어요",
+        "media": [
+          {
+            "mediaId": 41,
+            "kind": "PHOTO",
+            "url": "https://img.byeolbolil.com/reports/14/0f6c2d1e-5b7a-4c1e-9d0b-6f1f6a1f2c3d.jpg",
+            "thumbUrl": "https://img.byeolbolil.com/reports/14/0f6c2d1e-5b7a-4c1e-9d0b-6f1f6a1f2c3d-s.jpg",
+            "contentType": "image/jpeg",
+            "width": 2048,
+            "height": 1365,
+            "durationSeconds": null,
+            "shot": { "camera": "SONY ILCE-7M4", "lens": "FE 14mm F1.8 GM", "iso": 3200,
+                      "exposureSeconds": 15.0, "fNumber": 1.8, "focalLengthMm": 14.0 },
+            "gear": { "name": "A7M4 + 14mm", "body": "Sony A7M4", "lens": "14mm f/1.8", "extras": "삼각대" },
+            "hidden": false
+          }
+        ]
+      },
+      { "reportId": 13, "nightDate": "2026-11-27", "nickname": "지나가는 사람", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
+      { "reportId": 12, "nightDate": "2026-11-25", "nickname": "별지기", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
     ],
     "mine": []
   }
@@ -1113,6 +1157,107 @@ GET /api/v1/spots/{spotId}/reports
 ```
 
 없는 명소는 404, 체험 시설이나 목록에서 뺀 명소는 400이다.
+
+#### 사진과 영상 붙이기
+
+그 밤의 후기를 먼저 남긴 사람이 그 후기에 붙인다. 후기 없이 사진만 올리지는 않는다. 서버는 파일을 받지 않는다.
+업로드 주소를 받아 클라이언트가 저장소(Cloudflare R2)에 바로 올리고, 다 올린 뒤 서버에 알린다.
+
+1. `POST /api/v1/spots/{spotId}/reports/{nightDate}/media`로 업로드 주소 둘을 받는다.
+2. `uploadUrl`에 본 파일을, `thumbUploadUrl`에 작은 사진을 `PUT` 한다. 헤더는 `Content-Type` 하나만 붙인다.
+   본 파일은 응답의 `contentType`, 작은 사진은 `image/jpeg`이다. 크기와 형식이 서명에 들어 있어서, 알려 준 것과
+   다른 파일은 저장소가 403으로 거절한다. 주소는 15분 뒤 만료된다.
+3. `POST /api/v1/media/{mediaId}/complete`로 알린다. 서버가 두 파일의 크기와 형식을 확인하고 후기에 붙인다.
+
+알리지 않은 자리는 하루 뒤 파일과 함께 지워진다. 올리다 그만둘 때는 `DELETE /api/v1/media/{mediaId}`로 바로
+지우면 자리가 비워진다.
+
+| 규칙 | 값 |
+|---|---|
+| 개수 | 후기 하나에 사진과 영상을 합쳐 셋. 올리는 중인 것도 센다 |
+| 하루 | 한 사람이 한국 시간 자정부터 사진 20장, 영상 다섯 개. 지운 것은 세지 않는다 |
+| 사진 | `image/jpeg`, 3MB까지. 클라이언트가 긴 변 2048px로 줄여 다시 저장한다. 다시 저장하면서 위치 정보가 빠진다 |
+| 작은 사진 | `image/jpeg`, 512KB까지. 사진은 긴 변 480px로 줄인 것, 영상은 클라이언트가 뜬 첫 화면 |
+| 영상 | `video/mp4`나 `video/quicktime`, 50MB, 30초까지. 서버는 변환하지 않고 원본을 그대로 둔다 |
+
+요청 본문:
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `kind` | string | 필수. `PHOTO`나 `VIDEO` |
+| `contentType` | string | 필수. 본 파일의 형식 |
+| `size` | integer | 필수. 본 파일의 바이트 수 |
+| `thumbSize` | integer | 필수. 작은 사진의 바이트 수 |
+| `width`, `height` | integer | 필수. 본 파일의 픽셀 |
+| `durationSeconds` | number | 영상이면 필수. 30.5초까지는 반올림 오차로 본다 |
+| `shot` | object | 선택. 사진 파일에서 읽은 촬영 정보. `camera`, `lens`(각 40자까지), `iso`, `exposureSeconds`(초), `fNumber`, `focalLengthMm`. 모르는 칸은 뺀다. 위치는 받지 않는다 |
+| `gearSetId` | integer | 선택. 고른 장비 묶음. 그 묶음의 지금 값이 사진에 옮겨 적힌다 |
+
+```json
+{
+  "kind": "PHOTO", "contentType": "image/jpeg", "size": 1843200, "thumbSize": 61440, "width": 2048, "height": 1365,
+  "shot": { "camera": "SONY ILCE-7M4", "lens": "FE 14mm F1.8 GM", "iso": 3200, "exposureSeconds": 15, "fNumber": 1.8, "focalLengthMm": 14 },
+  "gearSetId": 3
+}
+```
+
+응답 `data`:
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `mediaId` | integer | 완료를 알릴 때 쓴다 |
+| `uploadUrl` | string | 본 파일을 `PUT` 할 주소 |
+| `contentType` | string | 본 파일을 올릴 때 보낼 `Content-Type` |
+| `thumbUploadUrl` | string | 작은 사진을 `PUT` 할 주소 |
+| `expiresAt` | string | 두 주소가 만료되는 시각(UTC) |
+
+`complete`는 붙은 사진이나 영상 객체를 돌려준다. 이미 붙었으면 그대로 돌려준다. 파일이 아직 없으면 400이고 자리는 남아
+다시 알릴 수 있다. 올라간 크기나 형식이 다르면 400이고 자리와 파일이 지워진다.
+
+사진이나 영상 객체:
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `mediaId` | integer | |
+| `kind` | string | `PHOTO`나 `VIDEO` |
+| `url` | string | 본 파일의 공개 주소 |
+| `thumbUrl` | string | 작은 사진의 공개 주소. 영상이면 첫 화면 |
+| `contentType` | string | 본 파일의 형식 |
+| `width`, `height` | integer | 본 파일의 픽셀 |
+| `durationSeconds` | number \| null | 영상의 길이. 사진이면 `null` |
+| `shot` | object \| null | 촬영 정보. 사진 파일에 없었으면 `null`. 안의 칸도 모르면 `null` |
+| `gear` | object \| null | 올릴 때 고른 장비 묶음의 그때 값(`name`, `body`, `lens`, `extras`). 묶음을 고치거나 지워도 바뀌지 않는다. 고르지 않았으면 `null` |
+| `hidden` | boolean | 신고가 쌓여 가려졌는지. `mine`에서만 `true`일 수 있다 |
+
+#### 신고
+
+```
+POST /api/v1/media/{mediaId}/flags
+```
+
+```json
+{ "reason": "AD" }
+```
+
+| `reason` | 화면 문구 |
+|---|---|
+| `UNRELATED` | 관계없는 사진 |
+| `AD` | 광고 |
+| `ABUSE` | 욕설 |
+| `OFFENSIVE` | 불쾌한 사진 |
+
+내용 자체가 부적절할 때만 받는다. 장비나 글이 실제와 다르다는 것으로는 받지 않는다. 한 사람이 한 장에 한 번, 남이 올린
+것만 신고한다. 세 건이 쌓이면 가려져 `recent`에서 빠지고, 그 후기의 글도 남에게 보이지 않는다. 글은 따로 신고하지 않고
+사진과 함께 신고된 것으로 본다. 성공하면 `data` 없이 200이다.
+
+#### 가려진 사진 (관리자)
+
+관리자 화면은 따로 없고 이 API를 직접 부른다. 관리자가 아니면 403이다.
+
+- `GET /api/v1/admin/media/hidden`: 가려진 것을 늦게 올린 것부터 준다. 항목마다 `media`(위의 객체), `reportId`,
+  `spotId`, `spotName`, `nightDate`, `memberId`, `nickname`, `text`, `flags`(사유별 신고 수)가 온다.
+- `POST /api/v1/admin/media/{mediaId}/restore`: 다시 보이게 하고 쌓인 신고를 비운다.
+- `DELETE /api/v1/admin/media/{mediaId}`: 자리와 파일을 지운다.
 
 ## 8. 지명 검색
 
@@ -1660,6 +1805,8 @@ POST /api/v1/auth/logout
 - 닉네임 변경, 비밀번호 변경, 회원 탈퇴 API가 없다.
 - 밤 추천은 등록된 명소와 북마크만 평가한다. 임의의 좌표를 평가하는 API는 없다.
 - 이동 시간은 직선거리로 어림한 값이다.
+- 영상의 길이(`durationSeconds`)는 클라이언트가 읽어 보낸 값이다. 서버는 영상을 열어 보지 않으므로 길이를 확인하지 못한다.
+- 사진의 위치 정보를 지우는 것은 클라이언트가 다시 저장하는 데 기대고 있다. 서버는 파일을 열어 보지 않는다.
 - 운영 서버가 `dev` 브랜치를 그대로 따라간다. 깨지는 변경은 [decisions.md](./decisions.md)에 날짜와 함께 적는다.
 
 ## 14. 문서를 고칠 때

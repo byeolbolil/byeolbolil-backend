@@ -3,6 +3,7 @@ package xyz.ncookie.stargazer.domain.report.dto.response;
 import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import xyz.ncookie.stargazer.domain.media.dto.response.MediaResponse;
 import xyz.ncookie.stargazer.domain.report.entity.ObservationReport;
 import xyz.ncookie.stargazer.domain.report.entity.ReportCondition;
 import xyz.ncookie.stargazer.domain.report.entity.ReportOutcome;
@@ -23,15 +24,24 @@ public record ReportResponse(
 	ReportOutcome outcome,
 
 	@Schema(description = "현장 사정. 없으면 빈 배열", example = "[\"STREETLIGHTS\"]")
-	List<ReportCondition> conditions
+	List<ReportCondition> conditions,
+
+	@Schema(description = "사진과 함께 적은 글. 없거나, 보이는 사진이 없거나, 가려진 사진이 있으면 null. "
+		+ "내 후기(mine)에는 늘 온다", example = "주차장 왼쪽 끝이 가장 어두웠어요")
+	String text,
+
+	@Schema(description = "붙은 사진과 영상. 올린 순서대로. 최근 후기(recent)에는 보이는 것만, 내 후기(mine)에는 가려진 것도 온다")
+	List<MediaResponse> media
 ) {
 
-	public static ReportResponse from(ObservationReport report) {
+	public static ReportResponse from(ObservationReport report, String text, List<MediaResponse> media) {
 		return new ReportResponse(
 			report.getId(),
 			report.getNightDate().toString(),
 			report.getMember().getNickname(),
 			report.getOutcome(),
-			List.copyOf(report.getConditions()));
+			List.copyOf(report.getConditions()),
+			text,
+			media);
 	}
 }
