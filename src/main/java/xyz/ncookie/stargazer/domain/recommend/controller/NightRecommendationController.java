@@ -86,9 +86,10 @@ public class NightRecommendationController {
 	}
 
 	@Operation(
-		summary = "한 위치의 이번 주 밤",
-		description = "lat, lon으로 고른 위치의 오늘 밤부터 7일을 밤마다 평가해 돌려준다. 명소가 아니어도 된다. "
-			+ "이동 시간은 보지 않는다. 인증 없이 쓸 수 있다."
+		summary = "한 장소의 이번 주 밤",
+		description = "spotId로 고른 명소나 lat, lon으로 고른 위치의 오늘 밤부터 7일을 밤마다 평가해 돌려준다. "
+			+ "둘 가운데 하나만 보낸다. 명소로 물으면 이름과 종류가 실리고 길이 막혀 있는 밤은 빠진다. "
+			+ "없는 명소면 404다. 이동 시간은 보지 않는다. 인증 없이 쓸 수 있다."
 	)
 	@GetMapping("/week")
 	public WeekOutlookResponse getWeek(@Valid @ModelAttribute GetWeekOutlookRequest request) {

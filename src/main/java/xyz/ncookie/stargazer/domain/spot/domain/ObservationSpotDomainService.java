@@ -34,4 +34,13 @@ public class ObservationSpotDomainService {
 		return observationRepository.findById(spotId)
 			.orElseThrow(() -> new ObservationSpotException(ObservationSpotErrorCode.SPOT_NOT_FOUND, spotId.toString()));
 	}
+
+	/** 지금 보여 주는 명소. 목록에서 뺀(RETIRED) 명소는 없는 명소와 같게 404로 알린다 */
+	public ObservationSpot findActiveById(Long spotId) {
+		ObservationSpot spot = findById(spotId);
+		if (!spot.isActive()) {
+			throw new ObservationSpotException(ObservationSpotErrorCode.SPOT_NOT_FOUND, spotId.toString());
+		}
+		return spot;
+	}
 }

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.jayway.jsonpath.JsonPath;
@@ -55,6 +56,9 @@ class WeekOutlookApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	private JwtTokenProvider jwtTokenProvider;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 
 	@BeforeEach
 	void setUp() {
@@ -173,7 +177,7 @@ class WeekOutlookApiTest extends IntegrationTestSupport {
 		void locationRequired() {
 			assertThat(mvc.get().uri("/api/v1/recommendations/week").exchange())
 				.hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("볼 위치의 위도와 경도를 보내야 합니다.");
+				.extractingPath("$.message").isEqualTo("볼 명소의 ID나 위치의 위도와 경도를 보내야 합니다.");
 			assertThat(mvc.get().uri("/api/v1/recommendations/week").param("lat", LAT).exchange())
 				.hasStatus(400).bodyJson()
 				.extractingPath("$.data.locationComplete").isEqualTo("위치는 위도와 경도를 함께 보내야 합니다.");
@@ -187,6 +191,125 @@ class WeekOutlookApiTest extends IntegrationTestSupport {
 			externalApi.metNorwayFails();
 
 			assertThat(week(LAT, LON)).hasStatus(503);
+		}
+	}
+
+	@Nested
+	@DisplayName("명소 번호로 고른 한 곳")
+	class AtSpot {
+
+		@Test
+		@DisplayName("명소의 이름과 종류가 실리고, 일곱 밤은 좌표로 물었을 때와 같다")
+		void placeFields() {
+			stubWeek(WEEK_CLOUDS);
+			ObservationSpot anbandegi = spotNamed("강릉 안반데기");
+
+			String body = bodyOf(weekOfSpot(anbandegi.getId()));
+			Map<String, Object> place = JsonPath.read(body, "$.data.places[0]");
+
+			assertThat((List<?>) JsonPath.read(body, "$.data.places")).hasSize(1);
+			assertThat(place)
+				.containsEntry("type", "SPOT")
+				.containsEntry("id", anbandegi.getId().intValue())
+				.containsEntry("spotId", anbandegi.getId().intValue())
+				.containsEntry("name", "강릉 안반데기")
+				.containsEntry("kind", "OPEN_SITE")
+				.containsEntry("latitude", anbandegi.getLatitude())
+				.containsEntry("skyClass", "RURAL")
+				.containsKeys("address", "forecastIssuedAt")
+				.doesNotContainKeys("closedFrom", "closedUntil");
+			assertThat((List<String>) JsonPath.read(body, "$.data.places[0].nights[*].level"))
+				.containsExactly("STRONG", "NO", "STRONG", "NO", "NO", "STRONG", "STRONG");
+		}
+
+		@Test
+		@DisplayName("천문대 같은 체험 시설도 볼 수 있고 종류가 FACILITY다")
+		void facility() {
+			stubWeek(WEEK_CLOUDS);
+
+			String body = bodyOf(weekOfSpot(spotNamed("양평 중미산천문대").getId()));
+
+			assertThat((String) JsonPath.read(body, "$.data.places[0].kind")).isEqualTo("FACILITY");
+			assertThat((List<?>) JsonPath.read(body, "$.data.places[0].nights")).hasSize(7);
+		}
+
+		@Test
+		@DisplayName("직접 보이는 불빛은 밤 추천과 같게 들어가서, 같은 밤의 등급과 주의 사항이 오늘 밤 추천의 그 명소와 같다")
+		void lightsInViewSameAsRecommendation() {
+			stubWeek(WEEK_CLOUDS);
+			ObservationSpot seongheung = spotNamed("부여 성흥산성");
+			assertThat(seongheung.getLightsInView()).isEqualTo(2.36);
+
+			String week = bodyOf(weekOfSpot(seongheung.getId()));
+			String tonight = bodyOf(mvc.get().uri("/api/v1/recommendations/tonight").exchange());
+			String atCoordinates = bodyOf(week(
+				String.valueOf(seongheung.getLatitude()), String.valueOf(seongheung.getLongitude())));
+
+			List<Map<String, Object>> recommended =
+				JsonPath.read(tonight, "$.data.places[?(@.name == '부여 성흥산성')]");
+			assertThat(recommended).hasSize(1);
+			Map<String, Object> firstNight = JsonPath.read(week, "$.data.places[0].nights[0]");
+			assertThat(firstNight.get("level")).isEqualTo(recommended.get(0).get("level"));
+			assertThat(firstNight.get("notes")).isEqualTo(recommended.get(0).get("notes"));
+			assertThat((List<String>) firstNight.get("notes")).contains("LIGHTS_IN_VIEW");
+
+			// 좌표만으로 물으면 명소에 계산해 둔 불빛 값을 모르므로 주의 사항이 다르다
+			assertThat((List<String>) JsonPath.read(atCoordinates, "$.data.places[0].nights[0].notes"))
+				.doesNotContain("LIGHTS_IN_VIEW");
+		}
+
+		@Test
+		@DisplayName("겨울 통제가 시작되는 밤부터는 밤 추천에서 빠지듯 이번 주에서도 빠지고, 통제 기간이 실린다")
+		void winterClosure() {
+			clock.setTo(Instant.parse("2026-11-29T08:30:00Z")); // 육백마지기는 11월 30일부터 닫는다
+			externalApi.openMeteoModelMetaReturns("meta-ecmwf-ifs-20261123.json");
+			externalApi.openMeteoForecastReturnsBodyForOthers(
+				OpenMeteoNight.nights(LocalDate.of(2026, 11, 29), WEEK_CLOUDS));
+			ObservationSpot yukbaek = spotNamed("평창 육백마지기");
+
+			String body = bodyOf(weekOfSpot(yukbaek.getId()));
+
+			assertThat((List<String>) JsonPath.read(body, "$.data.places[0].nights[*].date"))
+				.containsExactly("2026-11-29");
+			assertThat((String) JsonPath.read(body, "$.data.places[0].closedFrom")).isEqualTo("2026-11-30");
+			assertThat((String) JsonPath.read(body, "$.data.places[0].closedUntil")).isEqualTo("2027-04-01");
+			assertThat((List<?>) JsonPath.read(body, "$.data.dates")).hasSize(7);
+		}
+
+		@Test
+		@DisplayName("명소 번호와 좌표를 함께 보내면 400이다")
+		void spotAndLocationTogether() {
+			assertThat(mvc.get().uri("/api/v1/recommendations/week")
+				.param("spotId", "1").param("lat", LAT).param("lon", LON).exchange())
+				.hasStatus(400).bodyJson()
+				.extractingPath("$.data.spotOrLocation").isEqualTo("명소 ID와 좌표는 함께 보낼 수 없습니다.");
+		}
+
+		@Test
+		@DisplayName("명소 번호가 숫자가 아니거나 1보다 작으면 400이다")
+		void invalidSpotId() {
+			assertThat(mvc.get().uri("/api/v1/recommendations/week").param("spotId", "abc").exchange())
+				.hasStatus(400);
+			assertThat(mvc.get().uri("/api/v1/recommendations/week").param("spotId", "0").exchange())
+				.hasStatus(400);
+		}
+
+		@Test
+		@DisplayName("없는 명소나 목록에서 뺀 명소면 404다")
+		void missingOrRetired() {
+			assertThat(weekOfSpot(999_999L)).hasStatus(404);
+
+			Long yukbaekId = spotNamed("평창 육백마지기").getId();
+			jdbcTemplate.update("UPDATE observation_spot SET status = 'RETIRED' WHERE id = ?", yukbaekId);
+			try {
+				assertThat(weekOfSpot(yukbaekId)).hasStatus(404);
+			} finally {
+				jdbcTemplate.update("UPDATE observation_spot SET status = 'ACTIVE' WHERE id = ?", yukbaekId);
+			}
+		}
+
+		private MvcTestResult weekOfSpot(Long spotId) {
+			return mvc.get().uri("/api/v1/recommendations/week").param("spotId", String.valueOf(spotId)).exchange();
 		}
 	}
 
@@ -279,6 +402,12 @@ class WeekOutlookApiTest extends IntegrationTestSupport {
 
 	private MvcTestResult week(String lat, String lon) {
 		return mvc.get().uri("/api/v1/recommendations/week").param("lat", lat).param("lon", lon).exchange();
+	}
+
+	private ObservationSpot spotNamed(String title) {
+		return observationRepository.findAll().stream()
+			.filter(spot -> title.equals(spot.getTitle()))
+			.findFirst().orElseThrow();
 	}
 
 	private static String bodyOf(MvcTestResult result) {
