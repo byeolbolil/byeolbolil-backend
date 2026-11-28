@@ -62,24 +62,33 @@ public class ObservationReport {
 	@Column(nullable = false, length = 100)
 	private Set<ReportCondition> conditions = EnumSet.noneOf(ReportCondition.class);
 
+	// 사진을 붙인 후기에 함께 적는 글. 사진이 보이지 않으면 남에게도 보이지 않는다
+	// (docs/decisions.md 2026-11-29 "사진과 영상 후기")
+	@Column(length = TEXT_MAX)
+	private String text;
+
 	@Column(nullable = false)
 	private Instant createdAt;
 
 	@Column(nullable = false)
 	private Instant updatedAt;
 
+	/** 글의 길이. 이슈 #39에서 정한 정책값이다 */
+	public static final int TEXT_MAX = 2000;
+
 	public ObservationReport(Member member, ObservationSpot spot, LocalDate nightDate,
-		ReportOutcome outcome, Set<ReportCondition> conditions, Instant now) {
+		ReportOutcome outcome, Set<ReportCondition> conditions, String text, Instant now) {
 		this.member = member;
 		this.spot = spot;
 		this.nightDate = nightDate;
 		this.createdAt = now;
-		rewrite(outcome, conditions, now);
+		rewrite(outcome, conditions, text, now);
 	}
 
-	/** 같은 밤의 후기를 다시 남기면 고른 것만 바꾼다 */
-	public void rewrite(ReportOutcome outcome, Set<ReportCondition> conditions, Instant now) {
+	/** 같은 밤의 후기를 다시 남기면 고른 것과 글을 바꾼다. 붙은 사진은 그대로다 */
+	public void rewrite(ReportOutcome outcome, Set<ReportCondition> conditions, String text, Instant now) {
 		this.outcome = outcome;
+		this.text = text;
 		this.conditions = (conditions == null || conditions.isEmpty())
 			? EnumSet.noneOf(ReportCondition.class)
 			: EnumSet.copyOf(conditions);

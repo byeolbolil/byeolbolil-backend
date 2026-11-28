@@ -109,7 +109,9 @@ class ReportApiTest extends IntegrationTestSupport {
 				    "nightDate": "2026-11-27",
 				    "nickname": "별지기",
 				    "outcome": "PARTLY",
-				    "conditions": ["STREETLIGHTS", "ICY_ROAD"]
+				    "conditions": ["STREETLIGHTS", "ICY_ROAD"],
+				    "text": null,
+				    "media": []
 				  }
 				}
 				""".formatted(idOf(result)));
@@ -293,9 +295,9 @@ class ReportApiTest extends IntegrationTestSupport {
 				    "total": 3,
 				    "counts": { "CLEAR": 2, "PARTLY": 0, "CLOUDED": 0, "NO_ACCESS": 1 },
 				    "recent": [
-				      { "reportId": %d, "nightDate": "2026-11-27", "nickname": "별지기", "outcome": "CLEAR", "conditions": [] },
-				      { "reportId": %d, "nightDate": "2026-11-27", "nickname": "지나가는 사람", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"] },
-				      { "reportId": %d, "nightDate": "2026-11-25", "nickname": "별지기", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"] }
+				      { "reportId": %d, "nightDate": "2026-11-27", "nickname": "별지기", "outcome": "CLEAR", "conditions": [], "text": null, "media": [] },
+				      { "reportId": %d, "nightDate": "2026-11-27", "nickname": "지나가는 사람", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
+				      { "reportId": %d, "nightDate": "2026-11-25", "nickname": "별지기", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
 				    ],
 				    "mine": []
 				  }

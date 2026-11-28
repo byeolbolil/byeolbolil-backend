@@ -94,6 +94,8 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 | 내 장소 | `GET`, `POST`, `PATCH`, `DELETE /api/v1/bookmarks` |
 | 탈퇴 | 이메일 회원은 `DELETE /api/v1/members/me`. 소셜 회원은 웹에서만 된다(5장) |
 | 관측 후기 | 장소 화면에서 `GET /api/v1/spots/{spotId}/reports`, 남기기와 지우기는 `PUT`, `DELETE /api/v1/spots/{spotId}/reports/{nightDate}`. 명소(`spotId`가 있는 장소)에만 있고, 체험 시설은 400이라 버튼을 두지 않는다 |
+| 후기 사진과 영상 | 후기를 `PUT`으로 남긴 뒤 `POST /api/v1/spots/{spotId}/reports/{nightDate}/media`로 주소 둘을 받아 저장소에 바로 `PUT` 하고 `POST /api/v1/media/{mediaId}/complete`로 알린다. 지우기는 `DELETE /api/v1/media/{mediaId}`, 신고는 `POST /api/v1/media/{mediaId}/flags`. 순서와 규칙은 [API.md 7장](./API.md#사진과-영상-붙이기) |
+| 장비 묶음 | 내 정보 화면에서 `GET`, `POST /api/v1/members/me/gear-sets`, `PUT`, `DELETE /api/v1/members/me/gear-sets/{gearSetId}` |
 | 설정의 추천 기준 | 값을 앱에 저장해 두고 추천을 부를 때 `minClearHours`, `preferBefore`, `maxTravelMinutes`로 보낸다 |
 | 좋은 밤 알림 | `GET /api/v1/push/key`로 받은 키로 구독하고 `PUT /api/v1/push/subscriptions`로 등록한 뒤 `PUT /api/v1/alerts/settings`로 켠다([API.md 15장](./API.md#15-좋은-밤-알림)). 웹 푸시만 있고 네이티브 앱의 푸시는 아직 없다 |
 
@@ -137,6 +139,10 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 - [ ] 한 계정의 기기 구독은 10개까지이고 넘으면 오래된 것부터 지워진다. 지워진 기기는 알림을 받지 못하니, 켜기를 다시 누르면 같은 구독을 다시 등록하게 둔다. 알림이 이미 켜진 계정에 새 기기를 등록하면 그 기기에 확인 알림이 간다.
 - [ ] 아이폰과 아이패드는 홈 화면에 추가해 연 웹 앱에서만 Web Push를 받는다(iOS 16.4부터, WebKit "Web Push for Web Apps on iOS and iPadOS"). 사파리 탭에서 켜려 하면 홈 화면에 추가하는 법을 먼저 알린다.
 - [ ] 알림 권한은 켜기를 눌렀을 때만 묻는다. 거절한 뒤에는 브라우저가 다시 묻지 않으므로 설정에서 허용하는 법을 알린다.
+- [ ] 후기 객체에 새로 생긴 `text`와 `media`를 받는다. 후기를 다시 `PUT` 할 때 `text`를 빼면 글이 지워지므로, 글 칸이 없는 화면에서 고쳐 쓸 때는 `mine`에서 받은 `text`를 그대로 실어 보낸다.
+- [ ] 사진은 앱에서 긴 변 2048px JPEG(3MB까지)와 긴 변 480px 작은 사진으로 다시 저장해 올린다. 다시 저장할 때 위치 정보(EXIF GPS)를 버리고, 촬영 정보(기종, 렌즈, ISO, 셔터, 조리개, 초점 거리)는 줄이기 전에 읽어 `shot`으로 보낸다.
+- [ ] 영상(MP4, MOV, 50MB, 30초까지)은 다시 인코딩하지 않고 올리되, 올리기 전에 파일 안의 촬영 위치 상자(`moov/udta/©xyz`, `loci`, `XMP_`, `moov/meta`의 `com.apple.quicktime.location.*` 키 값)를 지운다. 웹은 상자 이름을 `free`로 바꾸고 내용을 0으로 채워 크기를 그대로 둔다(`stco` 위치가 바뀌지 않게). 지우지 못하면 올리지 않는다. 길이를 읽지 못한 영상도 올리지 않는다(서버가 400을 준다). 서버가 변환하지 않으므로 웹 브라우저에서 재생되지 않는 형식(아이폰의 HEVC 같은 것)이면 호환 형식으로 다시 저장하라고 안내한다. 첫 화면을 JPEG로 떠서 작은 사진으로 함께 올린다.
+- [ ] 저장소에 올릴 때는 `Content-Type` 하나만 붙이고 알린 크기 그대로 올린다. 다르면 저장소가 403을 준다. 올리다 그만두면 `DELETE /api/v1/media/{mediaId}`로 자리를 비운다. 지워도 하루 개수(사진 20장, 영상 다섯 개)는 돌아오지 않으므로, 실패할 업로드는 주소를 받기 전에 걸러 낸다.
 
 ## 9. 클라이언트 코드 생성
 

@@ -13,6 +13,13 @@ MET_NORWAY_USER_AGENT: stargazer-test
 KAKAO_REST_API_KEY: test-kakao-rest-api-key
 RESEND_API_KEY: test-resend-key
 
+# 사진 저장소. 테스트는 FakeMediaStorage가 대신하므로 R2를 부르지 않는다
+R2_ENDPOINT: https://fake-account.r2.cloudflarestorage.test
+R2_BUCKET: test-bucket
+R2_PUBLIC_BASE_URL: https://img.test
+R2_ACCESS_KEY_ID: test-r2-key
+R2_SECRET_ACCESS_KEY: test-r2-secret
+
 GOOGLE_CLIENT_ID: test-google-id
 GOOGLE_CLIENT_SECRET: test-google-secret
 KAKAO_CLIENT_ID: test-kakao-id
@@ -36,3 +43,7 @@ VAPID_SUBJECT: mailto:test@example.com
 night-alert:
   preview-cron: "-"
   confirm-cron: "-"
+
+# 한 시간마다 도는 미완료 업로드 정리를 끈다. 테스트는 MediaApplicationService를 직접 부른다
+media-cleanup:
+  cron: "-"

@@ -22,6 +22,8 @@ import xyz.ncookie.stargazer.domain.member.exception.MemberErrorCode;
 import xyz.ncookie.stargazer.domain.member.exception.MemberException;
 import xyz.ncookie.stargazer.domain.member.repository.WithdrawalTicketRedisRepository;
 import xyz.ncookie.stargazer.domain.report.domain.ReportDomainService;
+import xyz.ncookie.stargazer.domain.gear.domain.GearDomainService;
+import xyz.ncookie.stargazer.domain.media.domain.MediaDomainService;
 import xyz.ncookie.stargazer.global.security.oauth.SocialUnlinkClient;
 import xyz.ncookie.stargazer.global.security.oauth.WithdrawalAuthorizationRequestResolver;
 import xyz.ncookie.stargazer.global.security.redis.RefreshTokenRedisRepository;
@@ -39,6 +41,8 @@ public class MemberApplicationService {
 	private final BookmarkDomainService bookmarkDomainService;
 	private final ReportDomainService reportDomainService;
 	private final AlertDomainService alertDomainService;
+	private final MediaDomainService mediaDomainService;
+	private final GearDomainService gearDomainService;
 	private final WithdrawalTicketRedisRepository withdrawalTicketRedisRepository;
 	private final RefreshTokenRedisRepository refreshTokenRedisRepository;
 	private final SocialUnlinkClient socialUnlinkClient;
@@ -141,10 +145,12 @@ public class MemberApplicationService {
 		return member.getId();
 	}
 
-	/** 북마크, 관측 후기, 알림 구독과 설정, 회원, 그 회원의 모든 기기의 리프레시 토큰을 지운다 */
+	/** 북마크, 후기 사진과 신고, 장비 묶음, 관측 후기, 알림 구독과 설정, 회원, 그 회원의 모든 기기의 리프레시 토큰을 지운다 */
 	private void delete(Member member) {
 
 		bookmarkDomainService.deleteAllByMemberId(member.getId());
+		mediaDomainService.deleteAllByMemberId(member.getId());
+		gearDomainService.deleteAllByMemberId(member.getId());
 		reportDomainService.deleteAllByMemberId(member.getId());
 		alertDomainService.deleteAllByMemberId(member.getId());
 		memberDomainService.delete(member);

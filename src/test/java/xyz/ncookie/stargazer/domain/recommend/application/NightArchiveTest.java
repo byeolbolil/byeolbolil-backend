@@ -154,9 +154,9 @@ class NightArchiveTest extends IntegrationTestSupport {
 		Member member = memberRepository.save(Member.local("archive@example.com", "password", "기록자"));
 		ObservationSpot anbandegi = observationRepository.findById(1L).orElseThrow();
 		reportRepository.save(new ObservationReport(member, anbandegi, NIGHT, ReportOutcome.CLEAR,
-			java.util.Set.of(ReportCondition.STREETLIGHTS), clock.instant()));
+			java.util.Set.of(ReportCondition.STREETLIGHTS), null, clock.instant()));
 		reportRepository.save(new ObservationReport(member, anbandegi, NIGHT.minusDays(1), ReportOutcome.CLOUDED,
-			java.util.Set.of(), clock.instant()));
+			java.util.Set.of(), null, clock.instant()));
 
 		List<Map<String, Object>> rows = jdbcTemplate.queryForList(REPORTS_WITH_ARCHIVE);
 
