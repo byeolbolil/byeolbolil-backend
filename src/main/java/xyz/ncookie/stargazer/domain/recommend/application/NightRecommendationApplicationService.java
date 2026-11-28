@@ -3,7 +3,6 @@ package xyz.ncookie.stargazer.domain.recommend.application;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -59,6 +58,7 @@ import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
 import xyz.ncookie.stargazer.domain.weather.domain.WeatherDomainService;
 import xyz.ncookie.stargazer.domain.weather.exception.WeatherException;
 import xyz.ncookie.stargazer.domain.weather.model.WeatherForecast;
+import xyz.ncookie.stargazer.global.time.NightDates;
 
 /**
  * 하룻밤의 장소별 추천을 만든다. 후보는 기본 추천 명소와, 로그인했다면 내 장소다.
@@ -67,11 +67,8 @@ import xyz.ncookie.stargazer.domain.weather.model.WeatherForecast;
 @Service
 public class NightRecommendationApplicationService {
 
-	// 지금은 국내 장소만 다루므로 날짜와 시각을 모두 한국 시간으로 읽는다.
-	private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
-
-	// 정책: 새벽 4시 전에는 아직 지난 저녁에 시작한 밤을 "오늘 밤"으로 본다. 그 뒤로는 다가오는 밤이다.
-	private static final int NIGHT_ROLLOVER_HOUR = 4;
+	// 지금은 국내 장소만 다루므로 날짜와 시각을 모두 한국 시간으로 읽는다. 새벽 4시 경계는 NightDates에 있다
+	private static final ZoneId ZONE = NightDates.ZONE;
 
 	// 오늘 밤을 포함해 7일. 예보를 168시간 받으므로 그 안에서만 날짜를 고를 수 있다.
 	private static final int SELECTABLE_DAYS = 7;
@@ -327,8 +324,7 @@ public class NightRecommendationApplicationService {
 	}
 
 	private LocalDate tonight() {
-		ZonedDateTime now = clock.instant().atZone(ZONE);
-		return (now.getHour() < NIGHT_ROLLOVER_HOUR) ? now.toLocalDate().minusDays(1) : now.toLocalDate();
+		return NightDates.tonight(clock);
 	}
 
 	/**
