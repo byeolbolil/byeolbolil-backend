@@ -20,7 +20,7 @@ import xyz.ncookie.stargazer.support.IntegrationTestSupport;
 
 /**
  * 지원 좌표 범위. 하늘 밝기 격자가 덮는 범위(위도 32.904~38.696, 경도 124.504~130.996) 밖의 좌표는
- * 좌표를 받는 모든 API가 같은 400으로 막는다. 막히는 쪽에서는 예보를 부르지 않으므로 외부 API 대체 응답을 등록하지 않는다.
+ * 좌표를 받는 API가 같은 400으로 막는다. 출발지(밤 추천, 밤마다 등급)와 천문 현상의 선택 위치는 막지 않고 없는 것으로 본다. 막히는 쪽에서는 예보를 부르지 않으므로 외부 API 대체 응답을 등록하지 않는다.
  */
 class UnsupportedAreaApiTest extends IntegrationTestSupport {
 
@@ -101,20 +101,25 @@ class UnsupportedAreaApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
-		@DisplayName("천문 현상은 위치를 보냈을 때만 막는다")
+		@DisplayName("천문 현상은 범위 밖 위치를 보내지 않은 것으로 본다")
 		void events() {
-			assertThat(get("/api/v1/recommendations/events?" + TOKYO)).hasStatus(400).bodyJson()
-				.isLenientlyEqualTo(unsupported());
-			assertThat(get("/api/v1/recommendations/events")).hasStatusOk();
+			MvcTestResult abroad = get("/api/v1/recommendations/events?" + TOKYO);
+			assertThat(abroad).hasStatusOk();
+			// 위치를 정하지 않은 목록에는 이 자리에서 보이는 구간이 없다
+			assertThat(abroad).bodyJson().extractingPath("$.data.events[0].event").asMap().doesNotContainKey("visible");
 		}
 
 		@Test
-		@DisplayName("밤 추천과 밤마다 등급의 출발지")
+		@DisplayName("밤 추천과 밤마다 등급은 범위 밖 출발지를 보내지 않은 것으로 본다")
 		void origin() {
-			assertThat(get("/api/v1/recommendations/tonight?" + TOKYO)).hasStatus(400).bodyJson()
-				.isLenientlyEqualTo(unsupported());
-			assertThat(get("/api/v1/recommendations/nights?" + TOKYO)).hasStatus(400).bodyJson()
-				.isLenientlyEqualTo(unsupported());
+			externalApi.openMeteoModelMetaFails();
+			externalApi.openMeteoForecastFails();
+			externalApi.metNorwayFails();
+
+			MvcTestResult tonight = get("/api/v1/recommendations/tonight?" + TOKYO);
+			assertThat(tonight).hasStatusOk();
+			assertThat(tonight).bodyJson().extractingPath("$.data.candidateCount").asNumber().isNotEqualTo(0);
+			assertThat(get("/api/v1/recommendations/nights?" + TOKYO)).hasStatusOk();
 		}
 
 		@Test

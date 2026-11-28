@@ -112,8 +112,8 @@ public class NightRecommendationApplicationService {
 	}
 
 	@Transactional(readOnly = true)
-	public NightRecommendationResponse recommend(GetNightRecommendationCommand command) {
-		requireSupportedOrigin(command);
+	public NightRecommendationResponse recommend(GetNightRecommendationCommand requested) {
+		GetNightRecommendationCommand command = withSupportedOrigin(requested);
 		LocalDate tonight = tonight();
 		LocalDate date = (command.date() != null) ? command.date() : tonight;
 		if (date.isBefore(tonight) || !date.isBefore(tonight.plusDays(SELECTABLE_DAYS))) {
@@ -168,8 +168,8 @@ public class NightRecommendationApplicationService {
 	 * 예보를 받지 못한 장소는 빼고, 평가한 장소가 하나도 없는 밤은 등급 없이 돌려준다.
 	 */
 	@Transactional(readOnly = true)
-	public NightSummaryResponse summarize(GetNightRecommendationCommand command) {
-		requireSupportedOrigin(command);
+	public NightSummaryResponse summarize(GetNightRecommendationCommand requested) {
+		GetNightRecommendationCommand command = withSupportedOrigin(requested);
 		LocalDate tonight = tonight();
 
 		// 이동 시간은 날짜와 상관없으므로, 한도를 넘는 곳은 예보를 받기 전에 뺀다.
@@ -248,10 +248,11 @@ public class NightRecommendationApplicationService {
 	 * 오늘 밤부터 다가오는 천문 현상. 위치를 보내면 그 자리에서 복사점이나 월식이 보이는 구간과 그 밤의 달을 함께 준다.
 	 * 예보를 보지 않으므로 날씨가 닿지 않는 날의 현상도 미리 볼 수 있다.
 	 */
-	public SkyEventsResponse eventsAt(GetSkyEventsCommand command) {
-		if (command.hasLocation()) {
-			skyLightDomainService.requireSupported(command.latitude(), command.longitude());
-		}
+	public SkyEventsResponse eventsAt(GetSkyEventsCommand requested) {
+		// 지원 범위 밖의 위치는 보내지 않은 것으로 본다. 해외 GPS가 와도 현상 목록은 그대로 줄 수 있다
+		GetSkyEventsCommand command = (requested.hasLocation()
+			&& !skyLightDomainService.isSupported(requested.latitude(), requested.longitude()))
+			? new GetSkyEventsCommand(null, null) : requested;
 		LocalDate tonight = tonight();
 		LocalDate forecastEnd = tonight.plusDays(SELECTABLE_DAYS);
 		List<SkyEventsResponse.Item> items = skyEventDomainService.findFrom(tonight).stream()
@@ -327,11 +328,17 @@ public class NightRecommendationApplicationService {
 	 * 장소의 불빛 조건. 하늘 밝기와 둘레의 불빛은 좌표로 찾고, 직접 보이는 먼 불빛은 명소에 계산해 둔 값을 쓴다.
 	 * 자료가 있는 범위 밖의 좌표는 모르는 채로 둔다.
 	 */
-	/** 출발지는 있을 때만 본다. 한국 밖 출발지는 직선거리 이동 시간이 의미 없다 */
-	private void requireSupportedOrigin(GetNightRecommendationCommand command) {
-		if (command.originLatitude() != null && command.originLongitude() != null) {
-			skyLightDomainService.requireSupported(command.originLatitude(), command.originLongitude());
+	/**
+	 * 지원 범위 밖의 출발지는 없는 것으로 본다. 해외에서 앱을 연 사람의 GPS가 출발지로 오는데, 그걸 400으로 막으면
+	 * 추천 화면 전체가 열리지 않는다. 한국 안의 명소를 추천하는 일은 출발지와 상관없으므로 이동 시간만 뺀다.
+	 */
+	private GetNightRecommendationCommand withSupportedOrigin(GetNightRecommendationCommand command) {
+		if (!command.hasOrigin()
+			|| skyLightDomainService.isSupported(command.originLatitude(), command.originLongitude())) {
+			return command;
 		}
+		return new GetNightRecommendationCommand(
+			command.memberId(), command.date(), null, null, command.policy(), command.maxTravelMinutes());
 	}
 
 	private LightCondition lightOf(CandidatePlace place) {
