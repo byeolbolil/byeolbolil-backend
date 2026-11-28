@@ -83,6 +83,9 @@ jobs:
                   NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
                   NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
                   RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+                  VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+                  VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+                  VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
               run: |
                   umask 077
                   : > deploy.env
@@ -112,6 +115,9 @@ jobs:
                   put NAVER_CLIENT_ID "$NAVER_CLIENT_ID"
                   put NAVER_CLIENT_SECRET "$NAVER_CLIENT_SECRET"
                   put RESEND_API_KEY "$RESEND_API_KEY"
+                  put VAPID_PUBLIC_KEY "$VAPID_PUBLIC_KEY"
+                  put VAPID_PRIVATE_KEY "$VAPID_PRIVATE_KEY"
+                  put VAPID_SUBJECT "${VAPID_SUBJECT:-mailto:contact@byeolbolil.com}"
 
             - name: Upload compose files
               env:
