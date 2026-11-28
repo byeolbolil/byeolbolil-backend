@@ -50,10 +50,20 @@ public class ObservationSpot {
 
 	private Integer lightPollutionLevel; // 광해 등급 (Bortle Scale 1~9, 낮을수록 좋음) -> 수동 입력 시 유용
 
-	// --- 편의 시설 ---
-	private Boolean isParkingAvailable; 	// 주차 가능 여부
-	private Boolean isRestroomAvailable; 	// 화장실 유무
-	private Boolean isCarAccess;        	// 차량 진입 가능 여부 (차박 가능 여부)
+	// --- 편의 정보 (2026-11-27 결정, docs/decisions.md "명소 편의 정보") ---
+	// 조사한 근거는 docs/issues/spots-amenities.md에 있고, 값은 data.sql이 원본이다
+	@Enumerated(EnumType.STRING)
+	@Column(length = 20)
+	private RestroomStatus restroomStatus;   // 화장실
+
+	@Column(length = 100)
+	private String parkingNote;              // 주차 규모와 요금을 적은 짧은 글. 확인하지 못했으면 비어 있다
+
+	@Enumerated(EnumType.STRING)
+	@Column(length = 20)
+	private OvernightPolicy overnightPolicy; // 차박과 야영, 취사
+
+	private LocalDate amenitiesCheckedOn;    // 위 세 가지를 마지막으로 확인한 날
 
 	private String thumbnailImage;  // 썸네일 이미지 URL
 
@@ -103,6 +113,14 @@ public class ObservationSpot {
 	@OrderColumn(name = "position")
 	@BatchSize(size = 100)
 	private List<SpotVideo> videos = new ArrayList<>();
+
+	public RestroomStatus getRestroomStatus() {
+		return restroomStatus != null ? restroomStatus : RestroomStatus.UNKNOWN;
+	}
+
+	public OvernightPolicy getOvernightPolicy() {
+		return overnightPolicy != null ? overnightPolicy : OvernightPolicy.UNKNOWN;
+	}
 
 	/** 컬럼을 더하기 전에 들어간 행은 값이 비어 있다. 비어 있으면 열린 관측지로 본다 */
 	public SpotKind getKind() {

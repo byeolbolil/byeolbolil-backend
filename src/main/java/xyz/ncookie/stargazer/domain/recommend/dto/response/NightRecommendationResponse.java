@@ -91,6 +91,8 @@ public record NightRecommendationResponse(
 		@Schema(description = "이 명소에서 별을 본 유튜브 영상. 찾지 못한 곳에서는 빠진다")
 		@JsonInclude(JsonInclude.Include.NON_EMPTY)
 		List<Video> videos,
+		@Schema(description = "화장실, 주차, 밤샘. 확인한 항목만 실린다. 하나도 확인하지 못한 명소와 북마크에서는 빠진다")
+		Amenities amenities,
 
 		@Schema(description = "추천 등급. STRONG 별 보기 아주 좋아요, GOOD 별 보기 좋아요, MAYBE 별 보기 아쉬워요, NO 별 보기 어려워요")
 		String level,
@@ -157,6 +159,10 @@ public record NightRecommendationResponse(
 							video.title(), video.channel(), video.url(), video.thumbnailUrl(), video.shortForm()))
 						.toList()
 					: null,
+				guide != null && guide.amenities() != null
+					? new Amenities(guide.amenities().restroom(), guide.amenities().parking(),
+						guide.amenities().overnight(), guide.amenities().checkedOn())
+					: null,
 				night.level().name(),
 				night.pattern().name(),
 				night.notes().stream().map(Enum::name).toList(),
@@ -207,6 +213,19 @@ public record NightRecommendationResponse(
 		@Schema(description = "좌표를 아는 자리에만 있다")
 		Double latitude,
 		Double longitude
+	) {}
+
+	@Schema(description = "명소의 편의 정보. 화장실, 주차, 밤샘 가운데 확인한 것만 실린다. 하나도 확인하지 못한 명소에서는 빠진다")
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record Amenities(
+		@Schema(description = "화장실. AVAILABLE 있음, LOCKED_AT_NIGHT 밤에는 잠김, NONE 없음. 확인하지 못했으면 빠진다")
+		String restroom,
+		@Schema(description = "주차 규모와 요금을 적은 짧은 글", example = "40면쯤, 무료")
+		String parking,
+		@Schema(description = "밤샘. CAR_CAMPING_OK 차박 가능, NO_CAMPING_COOKING 야영과 취사 금지. 확인하지 못했으면 빠진다")
+		String overnight,
+		@Schema(description = "세 항목을 마지막으로 확인한 날(yyyy-MM-dd)", example = "2026-11-26")
+		String checkedOn
 	) {}
 
 	@Schema(description = "명소에서 별을 본 유튜브 영상")

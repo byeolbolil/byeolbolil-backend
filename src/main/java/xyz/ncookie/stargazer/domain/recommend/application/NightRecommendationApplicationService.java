@@ -42,6 +42,7 @@ import xyz.ncookie.stargazer.domain.recommend.model.LightCondition;
 import xyz.ncookie.stargazer.domain.recommend.model.MoonNight;
 import xyz.ncookie.stargazer.domain.recommend.model.NightAssessment;
 import xyz.ncookie.stargazer.domain.recommend.model.NightSky;
+import xyz.ncookie.stargazer.domain.recommend.model.PlaceAmenities;
 import xyz.ncookie.stargazer.domain.recommend.model.PlaceGuide;
 import xyz.ncookie.stargazer.domain.recommend.model.PlaceLink;
 import xyz.ncookie.stargazer.domain.recommend.model.PlacePoint;
@@ -55,6 +56,8 @@ import xyz.ncookie.stargazer.domain.skyevent.domain.SkyEventDomainService;
 import xyz.ncookie.stargazer.domain.skyevent.model.SkyEvent;
 import xyz.ncookie.stargazer.domain.spot.domain.ObservationSpotDomainService;
 import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
+import xyz.ncookie.stargazer.domain.spot.entity.OvernightPolicy;
+import xyz.ncookie.stargazer.domain.spot.entity.RestroomStatus;
 import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
 import xyz.ncookie.stargazer.domain.weather.domain.WeatherDomainService;
 import xyz.ncookie.stargazer.domain.weather.exception.WeatherException;
@@ -396,7 +399,20 @@ public class NightRecommendationApplicationService {
 				video.getTitle(), video.getChannel(), video.getUrl(), video.getThumbnailUrl(), video.isShortForm()))
 			.toList();
 		return new PlaceGuide(
-			spot.getViewpoint(), spot.getDescription(), spot.getGuide(), spot.getCaution(), links, points, videos);
+			spot.getViewpoint(), spot.getDescription(), spot.getGuide(), spot.getCaution(), links, points, videos,
+			amenitiesOf(spot));
+	}
+
+	/** 세 항목이 모두 확인 못 함이면 편의 정보 자체를 싣지 않는다 */
+	private static PlaceAmenities amenitiesOf(ObservationSpot spot) {
+		String restroom = spot.getRestroomStatus() != RestroomStatus.UNKNOWN ? spot.getRestroomStatus().name() : null;
+		String parking = spot.getParkingNote();
+		String overnight = spot.getOvernightPolicy() != OvernightPolicy.UNKNOWN ? spot.getOvernightPolicy().name() : null;
+		if (restroom == null && (parking == null || parking.isBlank()) && overnight == null) {
+			return null;
+		}
+		LocalDate checkedOn = spot.getAmenitiesCheckedOn();
+		return new PlaceAmenities(restroom, parking, overnight, checkedOn != null ? checkedOn.toString() : null);
 	}
 
 	/**

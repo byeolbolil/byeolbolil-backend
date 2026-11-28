@@ -63,8 +63,7 @@ class ObservationSpotApiTest extends IntegrationTestSupport {
 			.containsEntry("viewpoint", "멍에전망대 주차장")
 			.containsEntry("latitude", 37.62633)
 			.containsEntry("longitude", 128.73942)
-			.containsEntry("isParkingAvailable", true)
-			.doesNotContainKey("bortleScale");
+			.doesNotContainKeys("bortleScale", "isParkingAvailable", "isRestroomAvailable", "isCarAccess");
 		assertThat((String) anbandegi.get("description")).contains("고랭지 배추밭");
 		assertThat((String) anbandegi.get("guide")).contains("멍에전망대 주차장");
 		assertThat((String) anbandegi.get("caution")).contains("농로");
@@ -79,7 +78,6 @@ class ObservationSpotApiTest extends IntegrationTestSupport {
 
 		assertThat(byeolmaro)
 			.containsEntry("kind", "FACILITY")
-			.containsEntry("isCarAccess", false)
 			.doesNotContainKeys("viewpoint", "caution");
 		assertThat((String) byeolmaro.get("guide")).contains("셔틀버스");
 		assertThat(spotNamed(body, "송암스페이스센터")).containsKey("caution");
@@ -143,6 +141,45 @@ class ObservationSpotApiTest extends IntegrationTestSupport {
 		assertThat((String) misiryeong.get(1).get("imageUrl")).startsWith("https://cdn.visitkorea.or.kr/");
 		assertThat(spotNamed(body, "대전 시민천문대")).containsKey("links");
 		assertThat(spotNamed(body, "영월 별마로천문대")).doesNotContainKey("links");
+	}
+
+	@Test
+	@DisplayName("편의 정보는 확인한 항목만 실린다. 화장실이 없거나 밤에 잠기는 곳, 야영이 금지된 곳이 구분되고 확인 못 한 항목은 빠진다")
+	@SuppressWarnings("unchecked")
+	void amenities() {
+		String body = bodyOf(mvc.get().uri("/api/v1/spots").param("kind", "OPEN_SITE").exchange());
+
+		assertThat((Map<String, Object>) spotNamed(body, "강릉 안반데기").get("amenities"))
+			.containsEntry("restroom", "AVAILABLE")
+			.containsEntry("parking", "40면쯤, 무료")
+			.containsEntry("overnight", "NO_CAMPING_COOKING")
+			.containsEntry("checkedOn", "2026-11-25");
+		assertThat((Map<String, Object>) spotNamed(body, "정선 타임캡슐공원").get("amenities"))
+			.containsEntry("restroom", "LOCKED_AT_NIGHT")
+			.doesNotContainKey("overnight");
+		assertThat((Map<String, Object>) spotNamed(body, "고성 미시령 옛길").get("amenities"))
+			.containsEntry("restroom", "NONE");
+		// 군립공원 안이라 지정된 곳 밖의 야영과 취사가 금지다. 주차 규모는 확인하지 못해 빠진다
+		assertThat((Map<String, Object>) spotNamed(body, "고성 상족암군립공원").get("amenities"))
+			.containsEntry("overnight", "NO_CAMPING_COOKING")
+			.doesNotContainKeys("restroom", "parking");
+		// 셋 다 확인하지 못한 곳은 항목 자체가 없다
+		assertThat(spotNamed(body, "철원 노동당사")).doesNotContainKey("amenities");
+	}
+
+	@Test
+	@DisplayName("열린 관측지는 모두 편의 정보를 확인한 날이 적혀 있고, 예전 불리언 컬럼은 없다")
+	void everyOpenSiteHasCheckedDate() {
+		Integer missing = jdbcTemplate.queryForObject(
+			"SELECT COUNT(*) FROM observation_spot WHERE kind = 'OPEN_SITE' AND status = 'ACTIVE' AND amenities_checked_on IS NULL",
+			Integer.class);
+		Integer oldColumns = jdbcTemplate.queryForObject(
+			"SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'observation_spot'"
+				+ " AND COLUMN_NAME IN ('is_parking_available', 'is_restroom_available', 'is_car_access')",
+			Integer.class);
+
+		assertThat(missing).isZero();
+		assertThat(oldColumns).isZero();
 	}
 
 	@Test
