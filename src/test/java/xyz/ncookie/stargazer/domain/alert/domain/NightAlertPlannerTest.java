@@ -179,6 +179,23 @@ class NightAlertPlannerTest {
 		}
 
 		@Test
+		@DisplayName("예고한 곳의 예보만 받지 못하면 다른 곳이 나빠도 취소하지 않는다. 예고한 곳이 나빠졌는지 모른다")
+		void noCancelWhenPreviewedPlaceMissing() {
+			assertThat(plan(AlertRun.AFTERNOON, GOOD, List.of(night(BACKYARD, TONIGHT, MAYBE, 30)),
+				List.of(sent(TONIGHT, NightAlertKind.PREVIEW)))).isEmpty();
+		}
+
+		@Test
+		@DisplayName("예고한 곳의 예보를 받지 못해도 다른 곳이 좋으면 확정을 보낸다")
+		void confirmsOtherPlaceWhenPreviewedPlaceMissing() {
+			AlertMessage message = plan(AlertRun.AFTERNOON, GOOD, List.of(night(BACKYARD, TONIGHT, GOOD, 50)),
+				List.of(sent(TONIGHT, NightAlertKind.PREVIEW))).orElseThrow();
+
+			assertThat(message.kind()).isEqualTo(NightAlertKind.CONFIRM);
+			assertThat(message.placeName()).isEqualTo("우리 집 옥상");
+		}
+
+		@Test
 		@DisplayName("예고한 곳이 통제 기간에 들면 남은 곳으로 판단한다")
 		void closedSpotLeavesOthers() {
 			assertThat(plan(AlertRun.AFTERNOON, GOOD, List.of(

@@ -24,7 +24,8 @@ import xyz.ncookie.stargazer.global.time.NightDates;
  * - 20:00(EVENING): 내일 밤부터 모레 밤까지, 기준 등급 이상인 곳이 있고 아직 예고하지 않은 첫 밤을 예고한다.
  *   한 번에 한 건만 보내므로 두 밤이 다 좋으면 내일 밤만 보내고, 모레 밤은 다음 날 저녁에 내일 밤으로 다시 본다.
  * - 15:00(AFTERNOON): 오늘 밤에 기준 등급 이상인 곳이 있으면 확정을 보낸다. 예고했는지는 보지 않는다.
- *   하나도 없고 예고를 보냈으면 취소를 보낸다. 평가한 곳이 하나도 없으면(예보를 받지 못했으면) 아무것도 보내지 않는다.
+ *   하나도 없고 예고를 보냈으면 취소를 보낸다. 다만 예고에 적은 장소를 오늘 평가하지 못했으면(예보를 받지 못했으면)
+ *   나빠졌는지 모르므로 보내지 않는다. 장소는 예고의 주소로 맞춘다.
  * - 같은 밤에 같은 종류는 한 번만 보낸다. 겨울 통제 기간인 명소의 그 밤은 없는 것으로 본다.
  */
 @Component
@@ -80,10 +81,6 @@ public class NightAlertPlanner {
 	private Optional<AlertMessage> confirmOrCancel(
 		LocalDate tonight, RecommendationLevel threshold, List<PlaceNight> nights, Collection<SentAlert> sent
 	) {
-		boolean evaluated = nights.stream().anyMatch(night -> night.date().equals(tonight));
-		if (!evaluated) {
-			return Optional.empty();
-		}
 		List<PlaceNight> good = goodOn(tonight, threshold, nights);
 		if (!good.isEmpty()) {
 			if (find(sent, tonight, NightAlertKind.CONFIRM).isPresent()) {
@@ -96,6 +93,11 @@ public class NightAlertPlanner {
 			return Optional.empty();
 		}
 		SentAlert previewed = preview.get();
+		boolean previewedPlaceEvaluated = nights.stream()
+			.anyMatch(night -> night.date().equals(tonight) && night.place().urlFor(tonight).equals(previewed.url()));
+		if (!previewedPlaceEvaluated) {
+			return Optional.empty();
+		}
 		return Optional.of(new AlertMessage(
 			NightAlertKind.CANCEL, tonight,
 			"오늘 밤은 별 보기 어려워졌어요",
