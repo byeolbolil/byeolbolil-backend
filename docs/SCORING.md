@@ -115,6 +115,29 @@ Falchi et al. 2016은 산의 차폐를 넣지 않았고 그 영향이 대체로 
   정령치휴게소는 가림이 없다고 치면 지수가 3.5인데 주차장에서는 능선에 가려 0.08만 남는다.
 - 이전 값의 결함: 이전 격자는 레이디언스가 0.1 이하인 칸을 빼고 만들어서, 가장 어두운 곳(육백마지기, 보현산, 용눈이오름)이
   "자료 없음"이 되어 기본값 4등급을 받고 있었다.
+- 관측 후기: 다녀온 사람이 고른 것(`observation_report`)을 그 밤에 엔진이 매긴 평가(`night_archive`, 매일 18:00에 열린
+  관측지마다 기본 추천 기준으로 적는다)와 견준다. 아래 쿼리로 뽑고, 평가를 적기 전의 밤이나 예보를 받지 못한 밤은 평가 칸이 비어
+  있다. 첫 쿼리는 `NightArchiveTest`가 실제 테이블에 돌려 본다.
+
+  ```sql
+  -- 후기마다 그 밤의 평가를 나란히
+  SELECT r.night_date, s.title, r.outcome, r.conditions,
+         a.level, a.pattern, a.best_start, a.best_end, a.forecast_issued_at, a.closed
+  FROM observation_report r
+  JOIN observation_spot s ON s.id = r.spot_id
+  LEFT JOIN night_archive a ON a.spot_id = r.spot_id AND a.night_date = r.night_date
+  ORDER BY r.night_date DESC, s.title;
+
+  -- 등급별로 다녀온 사람이 무엇을 골랐는지. 들어가지 못한 밤은 하늘과 상관없으므로 뺀다
+  SELECT a.level, r.outcome, COUNT(*) AS reports
+  FROM observation_report r
+  JOIN night_archive a ON a.spot_id = r.spot_id AND a.night_date = r.night_date
+  WHERE r.outcome <> 'NO_ACCESS'
+  GROUP BY a.level, r.outcome
+  ORDER BY FIELD(a.level, 'STRONG', 'GOOD', 'MAYBE', 'NO'), FIELD(r.outcome, 'CLEAR', 'PARTLY', 'CLOUDED');
+  ```
+
+  `conditions`에 `STREETLIGHTS`가 쌓이는 명소는 직접 보이는 불빛(`lights_in_view`)이나 주의 사항을 다시 본다.
 
 ### 넣지 못한 것
 

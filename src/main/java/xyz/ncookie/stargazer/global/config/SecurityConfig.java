@@ -65,6 +65,9 @@ public class SecurityConfig {
 				// Swagger UI 경로 허용
 				.requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
 
+				// 관측 후기를 남기고 지우는 것은 로그인해야 한다. 아래의 관측지 허용보다 먼저 맞춰야 한다
+				.requestMatchers(HttpMethod.PUT, "/api/v1/spots/*/reports/**").authenticated()
+				.requestMatchers(HttpMethod.DELETE, "/api/v1/spots/*/reports/**").authenticated()
 				.requestMatchers("/api/v1/spots/**").permitAll()	// 관측지 조회
 				.requestMatchers("/api/v1/recommendations/**").permitAll()	// 밤 추천은 로그인하지 않아도 기본 명소로 볼 수 있다
 				.requestMatchers(HttpMethod.GET, "/api/v1/clouds/**").permitAll()	// 지도의 구름 레이어

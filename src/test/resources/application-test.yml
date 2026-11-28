@@ -22,3 +22,7 @@ NAVER_CLIENT_SECRET: test-naver-secret
 
 SERVER_BASE_URL: http://localhost:8080
 CLIENT_REDIRECT_BASE_URL: http://localhost:3000
+
+# 매일 18:00의 밤 평가 기록을 끈다. 테스트는 NightArchiveApplicationService를 직접 부른다
+night-archive:
+  cron: "-"

@@ -162,6 +162,8 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 400 | 인증 코드가 맞지 않습니다. | 회원가입 |
 | 400 | 인증 코드를 다시 받아 주세요. | 회원가입. 코드가 없거나 지났거나 다섯 번 틀렸을 때 |
 | 400 | 닉네임은 2~16자의 한글, 영문, 숫자, 밑줄로 쓰고 낱말 사이에는 공백을 하나만 둘 수 있습니다. | 회원가입, 닉네임 수정, 닉네임 중복 검사 |
+| 400 | 후기는 오늘 밤부터 7일 전 밤까지 남길 수 있습니다. | 관측 후기 남기기 |
+| 400 | 후기는 열린 관측지에만 남길 수 있습니다. | 관측 후기. 체험 시설이나 목록에서 뺀 명소일 때 |
 | 401 | 인증이 필요합니다. | 로그인이 필요한 모든 API |
 | 401 | 이메일 또는 비밀번호가 일치하지 않습니다. | 로그인 |
 | 401 | 유효하지 않은 Refresh Token 입니다. | 재발급 |
@@ -170,6 +172,9 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 404 | 요청한 경로를 찾을 수 없습니다. | 없는 경로 |
 | 404 | 해당 ID의 북마크 데이터를 찾을 수 없습니다. | 북마크 수정, 삭제 |
 | 404 | 해당 ID의 명소 데이터를 찾을 수 없습니다. | 북마크 추가, 한 장소의 이번 주 밤. 목록에서 뺀 명소도 같다 |
+
+| 404 | 해당 ID의 명소 데이터를 찾을 수 없습니다. | 북마크 추가, 관측 후기 |
+| 404 | 그 밤에 남긴 후기가 없습니다. | 관측 후기 지우기 |
 | 404 | 사용자를 찾을 수 없습니다 | 토큰의 회원이 지워졌을 때 |
 | 409 | 이미 사용 중인 이메일입니다. | 회원가입 |
 | 409 | 이미 쓰는 닉네임입니다. | 회원가입, 닉네임 수정 |
@@ -268,6 +273,9 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | GET | `/api/v1/recommendations/moon` | 없음 | 한 좌표의 6주 달력 |
 | GET | `/api/v1/recommendations/events` | 없음 | 다가오는 유성우와 월식 |
 | GET | `/api/v1/spots` | 없음 | 관측지와 천문대 목록 |
+| GET | `/api/v1/spots/{spotId}/reports` | 선택 | 명소의 관측 후기 |
+| PUT | `/api/v1/spots/{spotId}/reports/{nightDate}` | 필요 | 관측 후기 남기기와 고쳐 쓰기 |
+| DELETE | `/api/v1/spots/{spotId}/reports/{nightDate}` | 필요 | 내 관측 후기 지우기 |
 | GET | `/api/v1/geocode/search` | 없음 | 이름으로 장소 찾기 |
 | GET | `/api/v1/geocode/reverse` | 없음 | 좌표의 지역 이름 |
 | GET | `/api/v1/clouds/nights/{date}` | 없음 | 하룻밤의 구름 격자 |
@@ -1005,6 +1013,104 @@ GET /api/v1/spots?kind=OPEN_SITE
 
 같은 장소의 이름이 여기서는 `title`, 밤 추천과 북마크에서는 `name`이다.
 
+### 관측 후기
+
+다녀온 사람이 그 밤이 어땠는지 고르는 것만으로 남긴다. 글과 사진은 받지 않는다. 열린 관측지(`OPEN_SITE`)에만
+남길 수 있고, 한 사람이 한 명소의 한 밤에 하나를 남긴다. 밤은 그 밤이 시작한 날짜로 부르고, 오늘 밤부터 7일 전 밤까지다.
+새벽 4시 전에는 지난 저녁에 시작한 밤이 오늘 밤이라, 11월 29일 새벽 2시에 남기는 어젯밤은 `2026-11-28`이다.
+
+| `outcome` | 화면 문구 |
+|---|---|
+| `CLEAR` | 잘 보였어요 |
+| `PARTLY` | 그럭저럭 보였어요 |
+| `CLOUDED` | 구름에 가렸어요 |
+| `NO_ACCESS` | 들어가지 못했어요 |
+
+| `conditions`의 값 | 화면 문구 |
+|---|---|
+| `STREETLIGHTS` | 가로등이 켜져 있었어요 |
+| `MANY_CARS` | 차가 많았어요 |
+| `ICY_ROAD` | 길이 얼었어요 |
+| `RESTROOM_LOCKED` | 화장실이 잠겨 있었어요 |
+
+후기 객체는 다음과 같다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `reportId` | integer | 같은 밤에 고쳐 써도 바뀌지 않는다. 지웠다가 다시 남기면 새 번호다 |
+| `nightDate` | string | 밤이 시작한 날짜(`YYYY-MM-DD`) |
+| `nickname` | string | 남긴 사람의 지금 닉네임. 닉네임을 바꾸면 지난 후기에도 새 닉네임이 보인다 |
+| `outcome` | string | 위의 넷 가운데 하나 |
+| `conditions` | array | 위의 값들. 표의 순서로 오고, 없으면 빈 배열이다 |
+
+#### 남기기와 고쳐 쓰기
+
+```
+PUT /api/v1/spots/{spotId}/reports/{nightDate}
+```
+
+```json
+{ "outcome": "PARTLY", "conditions": ["STREETLIGHTS", "ICY_ROAD"] }
+```
+
+`conditions`는 빼도 된다. 같은 값을 두 번 보내면 한 번으로 친다. 같은 밤에 이미 남겼으면 보낸 값으로 통째로 바꾼다.
+같은 요청을 동시에 여러 번 보내도(재시도, 두 기기) 모두 성공하고 후기는 하나만 남는다.
+성공하면 `data`에 후기 객체가 온다.
+
+| 상태 | 경우 |
+|---|---|
+| 400 | `outcome`이 없다. `outcome`이나 `conditions`에 없는 값을 보냈다. 날짜 형식이 틀렸다 |
+| 400 | 날짜가 오늘 밤보다 뒤이거나 7일 전 밤보다 앞이다 |
+| 400 | 체험 시설이나 목록에서 뺀 명소다 |
+| 401 | 로그인하지 않았다 |
+| 404 | 없는 명소다 |
+
+#### 지우기
+
+```
+DELETE /api/v1/spots/{spotId}/reports/{nightDate}
+```
+
+그 밤에 내가 남긴 후기를 지운다. 날짜 범위와 상관없이 지울 수 있다. 성공하면 `data` 없이 200이다. 그 밤에 내가 남긴
+후기가 없으면 404다. 남의 후기는 가리킬 방법이 없으므로 지울 수 없다. 탈퇴하면 그 회원의 후기도 모두 지워진다.
+
+#### 명소의 후기
+
+```
+GET /api/v1/spots/{spotId}/reports
+```
+
+로그인하지 않아도 볼 수 있다. 로그인하면 내가 이 명소에 남긴 후기가 `mine`에 함께 온다([4.4](#44-로그인이-선택인-api)의 방식).
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `spotId` | integer | |
+| `total` | integer | 이 명소에 남은 후기의 수 |
+| `counts` | object | `outcome`별 후기 수. 네 값이 늘 들어 있다 |
+| `recent` | array | 최근 후기 객체. 늦은 밤부터, 같은 밤이면 나중에 고친 것부터 20개까지 |
+| `mine` | array | 내가 남긴 후기 객체. 늦은 밤부터. 로그인하지 않았으면 빈 배열 |
+
+```json
+{
+  "success": true,
+  "status": 200,
+  "message": "요청이 성공적으로 처리되었습니다.",
+  "data": {
+    "spotId": 1,
+    "total": 3,
+    "counts": { "CLEAR": 2, "PARTLY": 0, "CLOUDED": 0, "NO_ACCESS": 1 },
+    "recent": [
+      { "reportId": 14, "nightDate": "2026-11-27", "nickname": "별지기", "outcome": "CLEAR", "conditions": [] },
+      { "reportId": 13, "nightDate": "2026-11-27", "nickname": "지나가는 사람", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"] },
+      { "reportId": 12, "nightDate": "2026-11-25", "nickname": "별지기", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"] }
+    ],
+    "mine": []
+  }
+}
+```
+
+없는 명소는 404, 체험 시설이나 목록에서 뺀 명소는 400이다.
+
 ## 8. 지명 검색
 
 이름으로 좌표를 찾거나 좌표가 어느 지역인지 알아낸다. 웹은 지도의 검색창, 출발 위치 정하기, 지도에서 고른 위치에
@@ -1536,6 +1642,7 @@ POST /api/v1/auth/logout
 | 회원 | [`MemberApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/member/controller/MemberApiTest.java) |
 | 북마크 | [`BookmarkApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/bookmark/controller/BookmarkApiTest.java) |
 | 관측지 | [`ObservationSpotApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/spot/controller/ObservationSpotApiTest.java) |
+| 관측 후기 | [`ReportApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/report/controller/ReportApiTest.java) |
 | 구름 지도 | [`CloudMapApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/weather/controller/CloudMapApiTest.java) |
 | 지명 검색 | [`GeocodeApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/geocode/controller/GeocodeApiTest.java) |
 | 밤 추천 | [`NightRecommendationApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/recommend/controller/NightRecommendationApiTest.java) |
