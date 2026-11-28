@@ -95,6 +95,7 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 | 탈퇴 | 이메일 회원은 `DELETE /api/v1/members/me`. 소셜 회원은 웹에서만 된다(5장) |
 | 관측 후기 | 장소 화면에서 `GET /api/v1/spots/{spotId}/reports`, 남기기와 지우기는 `PUT`, `DELETE /api/v1/spots/{spotId}/reports/{nightDate}`. 명소(`spotId`가 있는 장소)에만 있고, 체험 시설은 400이라 버튼을 두지 않는다 |
 | 설정의 추천 기준 | 값을 앱에 저장해 두고 추천을 부를 때 `minClearHours`, `preferBefore`, `maxTravelMinutes`로 보낸다 |
+| 좋은 밤 알림 | `GET /api/v1/push/key`로 받은 키로 구독하고 `PUT /api/v1/push/subscriptions`로 등록한 뒤 `PUT /api/v1/alerts/settings`로 켠다([API.md 15장](./API.md#15-좋은-밤-알림)). 웹 푸시만 있고 네이티브 앱의 푸시는 아직 없다 |
 
 - 위치 권한이 없어도 추천은 동작한다. 좌표를 빼고 부르면 이동 시간 없이 날씨와 어두움만으로 순서를 매긴다.
 - 정밀한 좌표는 필요 없다. 소수 둘째 자리(1km쯤)로 줄여 보내도 이동 시간이 1~2분 달라질 뿐이다.
@@ -131,6 +132,10 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 - [ ] 없을 수 있는 필드(`bestWindow`, `travel`, `spotId`, `forecastIssuedAt`, `memo`)를 선택 값으로 받는다.
 - [ ] 추천 화면에 예보 출처를 적는다.
 - [ ] 관측 후기의 밤은 `tonight` 응답의 `date`부터 7일 전까지다. 기기 날짜로 세면 새벽에 하루가 어긋난다.
+- [ ] 알림을 켤 때 화면 설정의 `minClearHours`, `preferBefore`를 알림 설정에 같이 싣고, 화면 설정을 바꾸면 알림 설정도 다시 보낸다. 서버는 저장한 값으로 등급을 매긴다.
+- [ ] 로그아웃할 때 그 기기의 구독을 `DELETE /api/v1/push/subscriptions`로 지운다. 남겨 두면 다음 사람이 그 기기로 로그인하기 전까지 앞사람의 알림이 간다.
+- [ ] 아이폰과 아이패드는 홈 화면에 추가해 연 웹 앱에서만 Web Push를 받는다(iOS 16.4부터, WebKit "Web Push for Web Apps on iOS and iPadOS"). 사파리 탭에서 켜려 하면 홈 화면에 추가하는 법을 먼저 알린다.
+- [ ] 알림 권한은 켜기를 눌렀을 때만 묻는다. 거절한 뒤에는 브라우저가 다시 묻지 않으므로 설정에서 허용하는 법을 알린다.
 
 ## 9. 클라이언트 코드 생성
 

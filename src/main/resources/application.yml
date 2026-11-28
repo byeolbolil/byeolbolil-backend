@@ -105,6 +105,13 @@ mail:
         base-url: ${RESEND_BASE_URL:https://api.resend.com}
         api-key: ${RESEND_API_KEY:}
 
+# 좋은 밤 알림(Web Push). 키가 비어 있으면 알림 스케줄과 구독 API가 꺼진다
+push:
+    vapid:
+        public-key: ${VAPID_PUBLIC_KEY:}
+        private-key: ${VAPID_PRIVATE_KEY:}
+        subject: ${VAPID_SUBJECT:mailto:contact@byeolbolil.com}
+
 springdoc:
     api-docs:
         path: /v3/api-docs

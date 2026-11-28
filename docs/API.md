@@ -33,6 +33,7 @@
 12. [인증 엔드포인트](#12-인증-엔드포인트)
 13. [알려진 한계](#13-알려진-한계)
 14. [문서를 고칠 때](#14-문서를-고칠-때)
+15. [좋은 밤 알림](#15-좋은-밤-알림)
 
 ## 1. 기본 규칙
 
@@ -162,11 +163,15 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 400 | 닉네임은 2~16자의 한글, 영문, 숫자, 밑줄로 쓰고 낱말 사이에는 공백을 하나만 둘 수 있습니다. | 회원가입, 닉네임 수정, 닉네임 중복 검사 |
 | 400 | 후기는 오늘 밤부터 7일 전 밤까지 남길 수 있습니다. | 관측 후기 남기기 |
 | 400 | 후기는 열린 관측지에만 남길 수 있습니다. | 관측 후기. 체험 시설이나 목록에서 뺀 명소일 때 |
+| 400 | 지원하지 않는 푸시 서비스입니다. | 푸시 구독 등록. `endpoint`가 FCM, Mozilla, Apple, WNS의 `https` 주소가 아닐 때 |
+| 400 | 구독 키가 올바르지 않습니다. | 푸시 구독 등록. `p256dh`가 P-256 공개키가 아니거나 `auth`가 16바이트가 아닐 때 |
+| 400 | 알림 기준은 GOOD이나 STRONG이어야 합니다. | 알림 설정 바꾸기 |
 | 401 | 인증이 필요합니다. | 로그인이 필요한 모든 API |
 | 401 | 이메일 또는 비밀번호가 일치하지 않습니다. | 로그인 |
 | 401 | 유효하지 않은 Refresh Token 입니다. | 재발급 |
 | 403 | 해당 북마크를 수정 또는 삭제할 권한이 없습니다. | 북마크 수정, 삭제 |
 | 403 | 관리자만 할 수 있습니다. | 닉네임 초기화 |
+| 403 | 다른 사람의 구독입니다. | 푸시 구독 지우기 |
 | 404 | 요청한 경로를 찾을 수 없습니다. | 없는 경로 |
 | 404 | 해당 ID의 북마크 데이터를 찾을 수 없습니다. | 북마크 수정, 삭제 |
 | 404 | 해당 ID의 명소 데이터를 찾을 수 없습니다. | 북마크 추가, 한 장소의 이번 주 밤, 관측 후기. 목록에서 뺀 명소도 같다 |
@@ -182,6 +187,7 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 503 | 날씨 예보를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요. | 예보를 쓰는 API |
 | 503 | 인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요. | 가입 인증 코드 받기 |
 | 503 | 지명 검색을 지금 쓸 수 없습니다. 잠시 후 다시 시도해 주세요. | 지명 검색 |
+| 503 | 지금은 알림을 보낼 수 없습니다. | 푸시 공개키, 구독 등록과 지우기. 서버에 VAPID 키가 없을 때 |
 
 ## 4. 인증
 
@@ -294,6 +300,11 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | POST | `/api/v1/auth/password-reset` | 없음 | 비밀번호 재설정 |
 | POST | `/api/v1/auth/reissue` | 리프레시 토큰 | 토큰 재발급 |
 | POST | `/api/v1/auth/logout` | 리프레시 토큰 | 로그아웃 |
+| GET | `/api/v1/push/key` | 없음 | 푸시 구독에 쓰는 VAPID 공개키 |
+| PUT | `/api/v1/push/subscriptions` | 필요 | 이 기기의 푸시 구독 등록 |
+| DELETE | `/api/v1/push/subscriptions` | 필요 | 이 기기의 푸시 구독 지우기 |
+| GET | `/api/v1/alerts/settings` | 필요 | 좋은 밤 알림 설정 |
+| PUT | `/api/v1/alerts/settings` | 필요 | 좋은 밤 알림 설정 바꾸기 |
 
 ## 6. 밤 추천
 
@@ -1645,6 +1656,8 @@ POST /api/v1/auth/logout
 | 이번 주 밤 | [`WeekOutlookApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/recommend/controller/WeekOutlookApiTest.java) |
 | 한 좌표의 하늘 밝기 | [`SkyApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/recommend/controller/SkyApiTest.java) |
 | 없는 경로, 틀린 메서드 | [`FrameworkErrorStatusTest`](../src/test/java/xyz/ncookie/stargazer/global/exception/FrameworkErrorStatusTest.java) |
+| 푸시 구독, 알림 설정 | [`AlertApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/alert/controller/AlertApiTest.java) |
+| 알림 실행과 본문 | [`NightAlertRunTest`](../src/test/java/xyz/ncookie/stargazer/domain/alert/application/NightAlertRunTest.java) |
 
 관련 문서는 다음과 같다.
 
@@ -1652,3 +1665,103 @@ POST /api/v1/auth/logout
 - [SECURITY_AUTH_GUIDE.md](./SECURITY_AUTH_GUIDE.md): 인증 구조를 그렇게 잡은 이유
 - [SCORING.md](./SCORING.md): 등급과 점수의 기준, 자료 출처
 - [decisions.md](./decisions.md): API가 바뀐 이력과 이유
+
+## 15. 좋은 밤 알림
+
+저장한 장소에 별 보기 좋은 밤이 오면 Web Push로 알린다. 정한 내용과 버린 대안은
+[decisions.md](./decisions.md)의 2026-11-27 "좋은 밤 알림"에 있다.
+
+| 종류(`kind`) | 서버가 보는 때(한국 시간) | 보는 밤 | 보내는 조건 |
+|---|---|---|---|
+| `PREVIEW` | 매일 20:00 | 내일 밤, 모레 밤 | 저장한 장소 가운데 기준 등급 이상인 곳이 있고 그 밤을 아직 예고하지 않았다. 두 밤이 다 좋으면 내일 밤만 보낸다 |
+| `CONFIRM` | 매일 15:00 | 오늘 밤 | 기준 등급 이상인 곳이 있다. 예고했는지는 보지 않는다 |
+| `CANCEL` | 매일 15:00 | 오늘 밤 | 예고했는데 기준 등급 이상인 곳이 하나도 남지 않았다 |
+
+- 한 사람에게 한 번에 한 건이고, 같은 밤에 같은 종류는 한 번뿐이다.
+- 등급은 알림 설정에 저장한 `minClearHours`, `preferBefore`로 매긴다. 화면 설정과 같은 값을 넣어야 알림과 화면이 같은 등급을 말한다.
+- 겨울 통제 기간인 명소의 그 밤은 뺀다. 이번 주 화면과 달리 저장한 명소도 뺀다.
+- 서버에 VAPID 키가 없으면 알림이 돌지 않고 구독 API가 503이다. 설정 API는 그래도 동작한다.
+
+### 공개키
+
+```
+GET /api/v1/push/key
+```
+
+로그인 없이 부른다. `publicKey`를 base64url에서 바이트로 바꿔 `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })`에 넘긴다.
+
+```json
+{ "success": true, "status": 200, "message": "요청이 성공적으로 처리되었습니다.", "data": { "publicKey": "BDaFzzJ0iulXEi7ADj4bfzX2wNVniLr-v5qZv3gR3B41czBa_3UFjETDDnyqiexryMuMI6RoAtdDYlsU6bje-wI" } }
+```
+
+### 이 기기의 구독 등록
+
+```
+PUT /api/v1/push/subscriptions
+```
+
+본문은 브라우저의 `PushSubscription.toJSON()` 그대로다. `expirationTime`은 보내도 읽지 않는다.
+
+```json
+{
+  "endpoint": "https://fcm.googleapis.com/fcm/send/dQw4w9WgXcQ:APA91b",
+  "keys": { "p256dh": "BKVrFODU5O8JZke-...", "auth": "BTBZMqHH6r4Tts7J_aSIgg" }
+}
+```
+
+성공하면 `data` 없이 200이다. 같은 `endpoint`가 이미 있으면 키를 고쳐 쓴다. 다른 사람이 그 기기에서 등록해 두었으면 지금 로그인한 사람의 것으로 옮긴다.
+
+| 상태 | 경우 |
+|---|---|
+| 400 | `endpoint`나 `keys`가 없다. `endpoint`가 `https`인 FCM(`fcm.googleapis.com`), Mozilla(`*.push.services.mozilla.com`), Apple(`*.push.apple.com`), WNS(`*.notify.windows.com`) 주소가 아니다 |
+| 400 | `p256dh`가 P-256 곡선 위의 점(65바이트)이 아니거나 `auth`가 16바이트가 아니다 |
+| 503 | 서버에 VAPID 키가 없다 |
+
+### 이 기기의 구독 지우기
+
+```
+DELETE /api/v1/push/subscriptions
+```
+
+```json
+{ "endpoint": "https://fcm.googleapis.com/fcm/send/dQw4w9WgXcQ:APA91b" }
+```
+
+로그아웃할 때 부른다. 지우지 않으면 다음에 그 기기로 로그인한 사람이 등록하기 전까지 앞사람의 알림이 그 기기로 간다. 이미 없는 구독이어도 200이다. 다른 사람의 구독이면 403이다.
+
+### 알림 설정
+
+```
+GET /api/v1/alerts/settings
+PUT /api/v1/alerts/settings
+```
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `enabled` | boolean | 알림을 받는지. `PUT`에서 필수다 |
+| `minLevel` | string | 이 등급 이상인 밤만 알린다. `GOOD` 또는 `STRONG`. 기본 `GOOD` |
+| `minClearHours` | integer | 1~8. 기본 3. 화면 설정의 맑은 시간 기준 |
+| `preferBefore` | string | `HH:mm`. 기본 `02:00`. 화면 설정의 선호 시각 |
+| `devices` | integer | 응답에만 있다. 이 계정에 등록된 기기 수. 0이면 켜 두어도 받을 곳이 없다 |
+
+설정한 적이 없으면 `GET`은 꺼진 기본값을 준다.
+
+```json
+{ "success": true, "status": 200, "message": "요청이 성공적으로 처리되었습니다.", "data": { "enabled": false, "minLevel": "GOOD", "minClearHours": 3, "preferBefore": "02:00", "devices": 0 } }
+```
+
+`PUT`에서 빠진 값은 기본값으로 채운다. 꺼져 있다가 켜면 등록한 모든 기기에 확인 알림을 한 건 보낸다. 그러니 구독을 먼저 등록하고 설정을 켠다. `minLevel`이 `GOOD`, `STRONG`이 아니거나 값이 범위 밖이면 400이다.
+
+### 알림 본문
+
+서비스 워커의 `push` 이벤트에서 `event.data.json()`으로 읽는다.
+
+| 필드 | 설명 |
+|---|---|
+| `title`, `body` | 알림에 그대로 띄운다. 예: "내일 밤 별 보기 아주 좋아요", "강릉 안반데기 외 2곳. 21:00부터 맑아요." |
+| `url` | 누르면 여는 웹 경로. 명소는 `/s/{spotId}/{date}`, 직접 고른 자리는 `/at/{위도},{경도}/{date}`, 확인 알림은 `/` |
+| `tag` | `night-{date}`. 같은 밤의 확정이나 취소가 기기에 남은 예고를 대신하게 `showNotification`의 `tag`로 쓴다. 확인 알림은 `alert-enabled` |
+| `kind` | `PREVIEW`, `CONFIRM`, `CANCEL`, 켤 때의 확인 알림은 `ENABLED` |
+| `date` | 알리는 밤(`yyyy-MM-dd`). 확인 알림은 `null` |
+
+예고는 12시간, 확정과 취소는 6시간, 확인 알림은 1시간 동안 푸시 서비스가 기기를 기다린다. 그 안에 기기가 켜지지 않으면 버려진다.

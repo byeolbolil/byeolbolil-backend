@@ -74,6 +74,7 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/v1/geocode/**").permitAll()	// 출발 위치를 정할 때 쓰는 지명 검색
 				.requestMatchers("/api/v1/auth/**", "/login/**", "/oauth2/**").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/members/exists/**").permitAll()	// 가입 전에 부르는 중복 검사
+				.requestMatchers(HttpMethod.GET, "/api/v1/push/key").permitAll()	// 구독하기 전에 받는 VAPID 공개키
 
 				.anyRequest().authenticated() // 나머지는 인증 필요
 			)

@@ -26,3 +26,13 @@ CLIENT_REDIRECT_BASE_URL: http://localhost:3000
 # 매일 18:00의 밤 평가 기록을 끈다. 테스트는 NightArchiveApplicationService를 직접 부른다
 night-archive:
   cron: "-"
+
+# 테스트 전용 VAPID 키 쌍(P-256). 운영 키와 상관없다. 푸시 서비스는 ExternalApiStubs가 가로챈다
+VAPID_PUBLIC_KEY: BDaFzzJ0iulXEi7ADj4bfzX2wNVniLr-v5qZv3gR3B41czBa_3UFjETDDnyqiexryMuMI6RoAtdDYlsU6bje-wI
+VAPID_PRIVATE_KEY: ih0ZnpSEZJ-D7sFD6y1e2UHNMYIb2khY9ChnoiUhHQE
+VAPID_SUBJECT: mailto:test@example.com
+
+# 매일 20:00과 15:00의 좋은 밤 알림을 끈다. 테스트는 NightAlertApplicationService를 직접 부른다
+night-alert:
+  preview-cron: "-"
+  confirm-cron: "-"
