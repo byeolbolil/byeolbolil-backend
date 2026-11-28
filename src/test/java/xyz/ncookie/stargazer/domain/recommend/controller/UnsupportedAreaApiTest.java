@@ -1,0 +1,154 @@
+package xyz.ncookie.stargazer.domain.recommend.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+import xyz.ncookie.stargazer.domain.bookmark.repository.BookmarkRepository;
+import xyz.ncookie.stargazer.domain.member.entity.Member;
+import xyz.ncookie.stargazer.domain.member.repository.MemberRepository;
+import xyz.ncookie.stargazer.global.security.jwt.JwtTokenProvider;
+import xyz.ncookie.stargazer.support.IntegrationTestSupport;
+
+/**
+ * 지원 좌표 범위. 하늘 밝기 격자가 덮는 범위(위도 32.904~38.696, 경도 124.504~130.996) 밖의 좌표는
+ * 좌표를 받는 모든 API가 같은 400으로 막는다. 막히는 쪽에서는 예보를 부르지 않으므로 외부 API 대체 응답을 등록하지 않는다.
+ */
+class UnsupportedAreaApiTest extends IntegrationTestSupport {
+
+	private static final String MESSAGE = "지금은 한국 안의 위치만 볼 수 있습니다.";
+
+	@Autowired
+	private MemberRepository memberRepository;
+
+	@Autowired
+	private BookmarkRepository bookmarkRepository;
+
+	@Autowired
+	private JwtTokenProvider jwtTokenProvider;
+
+	private Member member;
+
+	@BeforeEach
+	void setUp() {
+		bookmarkRepository.deleteAllInBatch();
+		memberRepository.deleteAllInBatch();
+		member = memberRepository.save(Member.local("area@example.com", "password", "범위 확인"));
+	}
+
+	@Nested
+	@DisplayName("경계값")
+	class Boundary {
+
+		@ParameterizedTest(name = "{0}")
+		@ValueSource(strings = {
+			"lat=38.69&lon=128.0", "lat=32.91&lon=128.0", "lat=36.0&lon=124.51", "lat=36.0&lon=130.99",
+			"lat=33.11&lon=126.27", "lat=37.5&lon=130.9"
+		})
+		@DisplayName("범위 안의 모서리 가까운 좌표는 통과한다 (제주 남쪽, 울릉도 포함)")
+		void insideEdges(String query) {
+			assertThat(sky(query)).hasStatusOk();
+		}
+
+		@ParameterizedTest(name = "{0}")
+		@ValueSource(strings = {
+			"lat=38.70&lon=128.0", "lat=32.90&lon=128.0", "lat=36.0&lon=124.50", "lat=36.0&lon=131.0",
+			"lat=37.24&lon=131.87"
+		})
+		@DisplayName("모서리를 넘으면 막힌다 (독도는 아직 범위 밖이다)")
+		void outsideEdges(String query) {
+			assertThat(sky(query)).hasStatus(400).bodyJson().isLenientlyEqualTo(unsupported());
+		}
+
+		@Test
+		@DisplayName("위도와 경도 자체가 틀리면 원래대로 입력 검증 400이다")
+		void invalidCoordinate() {
+			MvcTestResult result = sky("lat=91&lon=128.0");
+
+			assertThat(result).hasStatus(400).bodyJson().isLenientlyEqualTo("""
+				{ "success": false, "status": 400, "message": "유효성 검사에 실패하였습니다.",
+				  "data": { "lat": "위도는 90.0 이하이어야 합니다." } }
+				""");
+		}
+	}
+
+	@Nested
+	@DisplayName("좌표를 받는 API")
+	class Endpoints {
+
+		private static final String TOKYO = "lat=35.68&lon=139.77";
+
+		@Test
+		@DisplayName("달력")
+		void moon() {
+			assertThat(get("/api/v1/recommendations/moon?" + TOKYO)).hasStatus(400).bodyJson()
+				.isLenientlyEqualTo(unsupported());
+		}
+
+		@Test
+		@DisplayName("한 위치의 이번 주 밤")
+		void week() {
+			assertThat(get("/api/v1/recommendations/week?" + TOKYO)).hasStatus(400).bodyJson()
+				.isLenientlyEqualTo(unsupported());
+		}
+
+		@Test
+		@DisplayName("천문 현상은 위치를 보냈을 때만 막는다")
+		void events() {
+			assertThat(get("/api/v1/recommendations/events?" + TOKYO)).hasStatus(400).bodyJson()
+				.isLenientlyEqualTo(unsupported());
+			assertThat(get("/api/v1/recommendations/events")).hasStatusOk();
+		}
+
+		@Test
+		@DisplayName("밤 추천과 밤마다 등급의 출발지")
+		void origin() {
+			assertThat(get("/api/v1/recommendations/tonight?" + TOKYO)).hasStatus(400).bodyJson()
+				.isLenientlyEqualTo(unsupported());
+			assertThat(get("/api/v1/recommendations/nights?" + TOKYO)).hasStatus(400).bodyJson()
+				.isLenientlyEqualTo(unsupported());
+		}
+
+		@Test
+		@DisplayName("좌표의 지역 이름")
+		void reverse() {
+			assertThat(get("/api/v1/geocode/reverse?" + TOKYO)).hasStatus(400).bodyJson()
+				.isLenientlyEqualTo(unsupported());
+		}
+
+		@Test
+		@DisplayName("CUSTOM 북마크는 저장하지 않는다")
+		void bookmark() {
+			MvcTestResult result = mvc.post().uri("/api/v1/bookmarks")
+				.header("Authorization", "Bearer " + jwtTokenProvider.createAccessToken(member.getId()))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{ "type": "CUSTOM", "name": "도쿄 옥상", "latitude": 35.68, "longitude": 139.77, "address": "도쿄" }
+					""")
+				.exchange();
+
+			assertThat(result).hasStatus(400).bodyJson().isLenientlyEqualTo(unsupported());
+			assertThat(bookmarkRepository.count()).isZero();
+		}
+	}
+
+	private MvcTestResult sky(String query) {
+		return get("/api/v1/recommendations/sky?" + query);
+	}
+
+	private MvcTestResult get(String uri) {
+		return mvc.get().uri(uri).exchange();
+	}
+
+	private static String unsupported() {
+		return "{ \"success\": false, \"status\": 400, \"message\": \"" + MESSAGE + "\" }";
+	}
+}

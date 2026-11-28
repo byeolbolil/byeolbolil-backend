@@ -113,6 +113,7 @@ public class NightRecommendationApplicationService {
 
 	@Transactional(readOnly = true)
 	public NightRecommendationResponse recommend(GetNightRecommendationCommand command) {
+		requireSupportedOrigin(command);
 		LocalDate tonight = tonight();
 		LocalDate date = (command.date() != null) ? command.date() : tonight;
 		if (date.isBefore(tonight) || !date.isBefore(tonight.plusDays(SELECTABLE_DAYS))) {
@@ -168,6 +169,7 @@ public class NightRecommendationApplicationService {
 	 */
 	@Transactional(readOnly = true)
 	public NightSummaryResponse summarize(GetNightRecommendationCommand command) {
+		requireSupportedOrigin(command);
 		LocalDate tonight = tonight();
 
 		// 이동 시간은 날짜와 상관없으므로, 한도를 넘는 곳은 예보를 받기 전에 뺀다.
@@ -209,6 +211,7 @@ public class NightRecommendationApplicationService {
 		if (command.latitude() == null || command.longitude() == null) {
 			throw new RecommendException(RecommendErrorCode.LOCATION_REQUIRED);
 		}
+		skyLightDomainService.requireSupported(command.latitude(), command.longitude());
 		LocalDate tonight = tonight();
 		CandidatePlace place = new CandidatePlace(null, null, null, null, null, command.latitude(), command.longitude());
 		WeatherForecast forecast = weatherDomainService.getHourlyForecast(place.latitude(), place.longitude());
@@ -221,6 +224,7 @@ public class NightRecommendationApplicationService {
 	 * 한 좌표의 하늘 밝기. 지도에서 고른 자리가 얼마나 어두운지 보여 줄 때 쓴다. 예보를 받지 않으므로 가볍다.
 	 */
 	public SkyResponse skyAt(GetSkyCommand command) {
+		skyLightDomainService.requireSupported(command.latitude(), command.longitude());
 		CandidatePlace place = new CandidatePlace(null, null, null, null, null, command.latitude(), command.longitude());
 		return SkyResponse.of(command.latitude(), command.longitude(), lightOf(place));
 	}
@@ -229,6 +233,7 @@ public class NightRecommendationApplicationService {
 	 * 한 좌표에서 본 앞으로 6주의 달. 예보를 보지 않으므로 날씨가 닿지 않는 날까지 계획할 수 있다.
 	 */
 	public MoonCalendarResponse moonCalendarAt(GetMoonCalendarCommand command) {
+		skyLightDomainService.requireSupported(command.latitude(), command.longitude());
 		LocalDate tonight = tonight();
 		List<MoonNight> nights = nightRecommendationDomainService.moonNights(
 			command.latitude(), command.longitude(), tonight, MOON_CALENDAR_DAYS, ZONE);
@@ -244,6 +249,9 @@ public class NightRecommendationApplicationService {
 	 * 예보를 보지 않으므로 날씨가 닿지 않는 날의 현상도 미리 볼 수 있다.
 	 */
 	public SkyEventsResponse eventsAt(GetSkyEventsCommand command) {
+		if (command.hasLocation()) {
+			skyLightDomainService.requireSupported(command.latitude(), command.longitude());
+		}
 		LocalDate tonight = tonight();
 		LocalDate forecastEnd = tonight.plusDays(SELECTABLE_DAYS);
 		List<SkyEventsResponse.Item> items = skyEventDomainService.findFrom(tonight).stream()
@@ -319,6 +327,13 @@ public class NightRecommendationApplicationService {
 	 * 장소의 불빛 조건. 하늘 밝기와 둘레의 불빛은 좌표로 찾고, 직접 보이는 먼 불빛은 명소에 계산해 둔 값을 쓴다.
 	 * 자료가 있는 범위 밖의 좌표는 모르는 채로 둔다.
 	 */
+	/** 출발지는 있을 때만 본다. 한국 밖 출발지는 직선거리 이동 시간이 의미 없다 */
+	private void requireSupportedOrigin(GetNightRecommendationCommand command) {
+		if (command.originLatitude() != null && command.originLongitude() != null) {
+			skyLightDomainService.requireSupported(command.originLatitude(), command.originLongitude());
+		}
+	}
+
 	private LightCondition lightOf(CandidatePlace place) {
 		return skyLightDomainService.findSkyLight(place.latitude(), place.longitude())
 			.map(sky -> new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), place.lightsInView(),
