@@ -4,7 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -119,6 +127,35 @@ class ReportApiTest extends IntegrationTestSupport {
 				{ "data": { "reportId": %d, "outcome": "CLOUDED", "conditions": [] } }
 				""".formatted(first));
 			assertThat(reportRepository.count()).isEqualTo(1);
+		}
+
+		@Test
+		@DisplayName("같은 밤의 후기가 동시에 여러 번 와도 모두 200이고 한 줄만 남는다")
+		void concurrentPuts() throws Exception {
+			int requests = 8;
+			ExecutorService pool = Executors.newFixedThreadPool(requests);
+			CountDownLatch start = new CountDownLatch(1);
+			try {
+				List<Future<MvcTestResult>> futures = new ArrayList<>();
+				for (int i = 0; i < requests; i++) {
+					futures.add(pool.submit(() -> {
+						start.await();
+						return put(member, ANBANDEGI, "2026-11-27", "{ \"outcome\": \"CLEAR\" }");
+					}));
+				}
+				start.countDown();
+
+				Set<Long> ids = new HashSet<>();
+				for (Future<MvcTestResult> future : futures) {
+					MvcTestResult result = future.get(30, TimeUnit.SECONDS);
+					assertThat(result).hasStatusOk();
+					ids.add(idOf(result));
+				}
+				assertThat(ids).hasSize(1);
+				assertThat(reportRepository.count()).isEqualTo(1);
+			} finally {
+				pool.shutdownNow();
+			}
 		}
 
 		@Test
