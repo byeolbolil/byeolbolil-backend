@@ -162,15 +162,18 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 400 | 닉네임은 2~16자의 한글, 영문, 숫자, 밑줄로 쓰고 낱말 사이에는 공백을 하나만 둘 수 있습니다. | 회원가입, 닉네임 수정, 닉네임 중복 검사 |
 | 400 | 후기는 오늘 밤부터 7일 전 밤까지 남길 수 있습니다. | 관측 후기 남기기 |
 | 400 | 후기는 열린 관측지에만 남길 수 있습니다. | 관측 후기. 체험 시설이나 목록에서 뺀 명소일 때 |
+| 400 | 장비 묶음은 20개까지 저장할 수 있습니다. | 장비 묶음 만들기 |
 | 401 | 인증이 필요합니다. | 로그인이 필요한 모든 API |
 | 401 | 이메일 또는 비밀번호가 일치하지 않습니다. | 로그인 |
 | 401 | 유효하지 않은 Refresh Token 입니다. | 재발급 |
 | 403 | 해당 북마크를 수정 또는 삭제할 권한이 없습니다. | 북마크 수정, 삭제 |
 | 403 | 관리자만 할 수 있습니다. | 닉네임 초기화 |
+| 403 | 다른 사람의 장비 묶음입니다. | 장비 묶음 고치기와 지우기 |
 | 404 | 요청한 경로를 찾을 수 없습니다. | 없는 경로 |
 | 404 | 해당 ID의 북마크 데이터를 찾을 수 없습니다. | 북마크 수정, 삭제 |
 | 404 | 해당 ID의 명소 데이터를 찾을 수 없습니다. | 북마크 추가, 한 장소의 이번 주 밤, 관측 후기. 목록에서 뺀 명소도 같다 |
 | 404 | 그 밤에 남긴 후기가 없습니다. | 관측 후기 지우기 |
+| 404 | 장비 묶음을 찾을 수 없습니다. | 장비 묶음 고치기와 지우기 |
 | 404 | 사용자를 찾을 수 없습니다 | 토큰의 회원이 지워졌을 때 |
 | 409 | 이미 사용 중인 이메일입니다. | 회원가입 |
 | 409 | 이미 쓰는 닉네임입니다. | 회원가입, 닉네임 수정 |
@@ -284,6 +287,10 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | PATCH | `/api/v1/members/me/password` | 필요 | 비밀번호 변경 (이메일 회원) |
 | DELETE | `/api/v1/members/me` | 필요 | 탈퇴 (이메일 회원) |
 | POST | `/api/v1/members/me/withdrawal-ticket` | 필요 | 탈퇴 주소 받기 (소셜 회원) |
+| GET | `/api/v1/members/me/gear-sets` | 필요 | 내 장비 묶음 |
+| POST | `/api/v1/members/me/gear-sets` | 필요 | 장비 묶음 만들기 |
+| PUT | `/api/v1/members/me/gear-sets/{gearSetId}` | 필요 | 장비 묶음 고치기 |
+| DELETE | `/api/v1/members/me/gear-sets/{gearSetId}` | 필요 | 장비 묶음 지우기 |
 | GET | `/api/v1/members/exists/email` | 없음 | 이메일 중복 검사 |
 | GET | `/api/v1/members/exists/nickname` | 선택 | 닉네임 중복 검사 |
 | POST | `/api/v1/admin/members/{memberId}/nickname/reset` | 관리자 | 닉네임 초기화 |
@@ -1450,6 +1457,34 @@ POST /api/v1/members/me/withdrawal-ticket
 
 다른 기기에 남은 로그인도 바로 끊긴다. 그 기기는 다음에 재발급할 때 401을 받는다. 만료되지 않은 액세스 토큰으로 내 정보를
 부르면 404다.
+
+### 장비 묶음
+
+사진을 올릴 때 고르는 내 장비 묶음이다. "S24 Ultra 맨손", "A7M4 + 14mm f/1.8 + 삼각대" 같은 것을 한 사람이 20개까지
+저장한다. 사진에는 고른 때의 값이 옮겨 적히므로, 묶음을 고치거나 지워도 이미 올린 사진의 장비 표시는 그대로다.
+
+```
+GET    /api/v1/members/me/gear-sets
+POST   /api/v1/members/me/gear-sets
+PUT    /api/v1/members/me/gear-sets/{gearSetId}
+DELETE /api/v1/members/me/gear-sets/{gearSetId}
+```
+
+```json
+{ "name": "A7M4 + 14mm", "body": "Sony A7M4", "lens": "14mm f/1.8", "extras": "삼각대" }
+```
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `gearSetId` | integer | 응답에만 온다 |
+| `name` | string | 필수. 묶음 이름 |
+| `body` | string \| null | 본체. 폰 기종이나 카메라 |
+| `lens` | string \| null | 렌즈 |
+| `extras` | string \| null | 그 밖의 장비. 삼각대, 적도의, 필터 같은 것 |
+
+칸마다 40자까지이고 앞뒤 공백을 떼며, 빈 칸은 `null`이 된다. 목록은 만든 순서대로 온다. `PUT`은 네 칸을 통째로
+바꾼다. 장비 이름은 사진과 함께 남에게 보이고 신고 대상이 된다. 이름이 비었거나 칸이 40자를 넘으면 400, 이미 20개면
+400, 남의 묶음은 403, 없는 묶음은 404다.
 
 ### 닉네임 중복 검사
 
