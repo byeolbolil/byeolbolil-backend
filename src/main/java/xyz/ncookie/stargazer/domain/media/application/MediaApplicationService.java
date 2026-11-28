@@ -60,10 +60,15 @@ public class MediaApplicationService {
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
 
-	/** 후기를 먼저 남긴 사람만 그 후기에 붙인다. 후기 없이 사진만 올리지 않는다 */
+	/**
+	 * 후기를 먼저 남긴 사람만 그 후기에 붙인다. 후기 없이 사진만 올리지 않는다.
+	 * 회원 줄을 먼저 잠근다. 세 칸과 하루 개수는 세고 나서 쓰므로, 같은 회원이 동시에 보낸 요청이 모두 세기를 통과해
+	 * 한도를 넘기지 않게 한 번에 하나씩 돌린다. 후기는 그 회원의 것이라 회원 잠금 하나로 두 규칙이 다 지켜진다.
+	 */
 	@Transactional
 	public MediaUploadResponse createUpload(CreateMediaUploadCommand command) {
 		mediaDomainService.validateStorageEnabled();
+		Member member = memberDomainService.findByIdForUpdate(command.memberId());
 		observationSpotDomainService.findById(command.spotId());
 		ObservationReport report = reportDomainService.findOwn(command.memberId(), command.spotId(),
 			command.nightDate());
@@ -72,7 +77,6 @@ public class MediaApplicationService {
 		mediaDomainService.validateReportSlots(report.getId());
 		mediaDomainService.validateDailyLimit(command.memberId(), command.kind());
 
-		Member member = memberDomainService.findById(command.memberId());
 		GearSnapshot gear = GearSnapshot.NONE;
 		if (command.gearSetId() != null) {
 			GearSet set = gearDomainService.findMineById(command.memberId(), command.gearSetId());

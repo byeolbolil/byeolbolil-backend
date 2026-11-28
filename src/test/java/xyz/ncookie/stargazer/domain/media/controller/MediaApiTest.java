@@ -5,7 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,8 +29,10 @@ import xyz.ncookie.stargazer.domain.bookmark.repository.BookmarkRepository;
 import xyz.ncookie.stargazer.domain.gear.repository.GearSetRepository;
 import xyz.ncookie.stargazer.domain.media.application.MediaApplicationService;
 import xyz.ncookie.stargazer.domain.media.entity.MediaKind;
+import xyz.ncookie.stargazer.domain.media.application.dto.CreateMediaUploadCommand;
 import xyz.ncookie.stargazer.domain.media.entity.MediaUploadGrant;
 import xyz.ncookie.stargazer.domain.media.entity.ReportMedia;
+import xyz.ncookie.stargazer.domain.media.exception.MediaException;
 import xyz.ncookie.stargazer.domain.media.repository.MediaUploadGrantRepository;
 import xyz.ncookie.stargazer.domain.media.repository.ReportMediaFlagRepository;
 import xyz.ncookie.stargazer.domain.media.repository.ReportMediaRepository;
@@ -203,6 +211,36 @@ class MediaApiTest extends IntegrationTestSupport {
 				.hasStatusOk();
 
 			assertThat(upload(member, photo(null))).hasStatus(429);
+		}
+
+		@Test
+		@DisplayName("같은 후기에 동시에 여섯 번 요청해도 세 개만 받는다. 회원 줄을 잠가 한 번에 하나씩 센다")
+		void concurrentRequestsKeepSlots() throws Exception {
+			putReport(member, null);
+			CreateMediaUploadCommand command = new CreateMediaUploadCommand(member.getId(), ANBANDEGI,
+				LocalDate.parse(NIGHT), MediaKind.PHOTO, "image/jpeg", PHOTO_SIZE, THUMB_SIZE, 2048, 1365, null,
+				ReportMedia.ShotInfo.EMPTY, null);
+			List<Callable<Boolean>> calls = IntStream.range(0, 6).<Callable<Boolean>>mapToObj(i -> () -> {
+				try {
+					mediaApplicationService.createUpload(command);
+					return true;
+				} catch (MediaException limited) {
+					return false;
+				}
+			}).toList();
+			ExecutorService pool = Executors.newFixedThreadPool(6);
+			try {
+				long accepted = 0;
+				for (Future<Boolean> result : pool.invokeAll(calls)) {
+					if (result.get()) {
+						accepted++;
+					}
+				}
+				assertThat(accepted).isEqualTo(3);
+				assertThat(mediaRepository.count()).isEqualTo(3);
+			} finally {
+				pool.shutdownNow();
+			}
 		}
 
 		@Test

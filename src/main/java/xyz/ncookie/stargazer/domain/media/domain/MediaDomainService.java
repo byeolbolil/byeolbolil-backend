@@ -100,7 +100,7 @@ public class MediaDomainService {
 		}
 	}
 
-	/** 후기 하나에 세 개까지. 올리는 중인 것도 센다 */
+	/** 후기 하나에 세 개까지. 올리는 중인 것도 센다. 하루 개수와 같이 회원 줄을 잠근 뒤 부른다 */
 	public void validateReportSlots(Long reportId) {
 		if (mediaRepository.countByReport_Id(reportId) >= MAX_PER_REPORT) {
 			throw new MediaException(MediaErrorCode.MEDIA_LIMIT_PER_REPORT, "reportId=" + reportId);
@@ -109,7 +109,8 @@ public class MediaDomainService {
 
 	/**
 	 * 한국 시간 오늘 자정부터 받은 업로드 주소의 수로 센다. 지운 사진의 주소도 센다. 올렸다 지우기를 되풀이해 한도를
-	 * 넘기지 못하게 하려는 것이다.
+	 * 넘기지 못하게 하려는 것이다. 같은 회원의 요청이 동시에 와도 세고 나서 쓰는 사이에 끼어들지 않게, 부르는 쪽이 회원
+	 * 줄을 잠근 뒤 불러야 한다.
 	 */
 	public void validateDailyLimit(Long memberId, MediaKind kind) {
 		Instant midnight = LocalDate.now(clock.withZone(NightDates.ZONE)).atStartOfDay(NightDates.ZONE).toInstant();

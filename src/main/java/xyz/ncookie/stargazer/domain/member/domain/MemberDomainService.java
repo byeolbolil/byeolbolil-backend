@@ -44,6 +44,15 @@ public class MemberDomainService {
 			.orElseThrow(() -> new MemberException(MemberErrorCode.MEMBER_NOT_FOUND));
 	}
 
+	/**
+	 * 회원 줄을 잠그고 읽는다. 같은 회원의 요청이 동시에 와도 세고 나서 쓰는 규칙(사진 개수 같은)이 한 번에 하나씩
+	 * 돌게 한다. 트랜잭션 안에서 부른다.
+	 */
+	public Member findByIdForUpdate(Long memberId) {
+		return memberRepository.findByIdForUpdate(memberId)
+			.orElseThrow(() -> new MemberException(MemberErrorCode.MEMBER_NOT_FOUND));
+	}
+
 	public Optional<Member> findByProvider(AuthProvider provider, String providerId) {
 		return memberRepository.findByAuthProviderAndProviderId(provider, providerId);
 	}

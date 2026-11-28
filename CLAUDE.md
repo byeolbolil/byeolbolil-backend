@@ -153,7 +153,8 @@ Cross-domain communication always goes through Application-layer orchestration â
   `MediaCleanupScheduler` deletes uploads left unfinished for a day. Three flags hide an item; admins restore or
   delete it via `/api/v1/admin/media`. Every issued upload URL is also recorded in `media_upload_grant`, which
   outlives a deleted item: the daily limit counts these rows, and once a URL has expired the scheduler deletes the
-  files of any key whose row is gone.
+  files of any key whose row is gone. `createUpload` locks the member row so concurrent requests cannot overrun
+  the limits.
 - `gear/` â€” a member's saved gear sets (`/api/v1/members/me/gear-sets`). An upload copies the chosen set's values
   onto the photo, so editing or deleting a set never changes photos already posted.
 

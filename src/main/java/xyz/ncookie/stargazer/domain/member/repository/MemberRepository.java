@@ -4,8 +4,12 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import jakarta.persistence.LockModeType;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
 import xyz.ncookie.stargazer.domain.member.entity.AuthProvider;
 
@@ -24,4 +28,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 	boolean existsByNickname(String nickname);
 
 	boolean existsByNicknameAndIdNot(String nickname, Long id);
+
+	/** 회원 줄을 쓰기 잠금으로 읽는다(SELECT ... FOR UPDATE). 트랜잭션이 끝날 때까지 같은 회원의 다른 잠금이 기다린다 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select m from Member m where m.id = :id")
+	Optional<Member> findByIdForUpdate(@Param("id") Long id);
 }
