@@ -292,6 +292,7 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | GET | `/api/v1/recommendations/events` | 없음 | 다가오는 유성우와 월식 |
 | GET | `/api/v1/spots` | 없음 | 관측지와 천문대 목록 |
 | GET | `/api/v1/spots/{spotId}/reports` | 선택 | 명소의 관측 후기 |
+| GET | `/api/v1/members/{memberId}/profile` | 없음 | 회원의 달, 다녀온 밤, 사진 수와 후기 한 쪽 |
 | PUT | `/api/v1/spots/{spotId}/reports/{nightDate}` | 필요 | 관측 후기 남기기와 고쳐 쓰기 |
 | DELETE | `/api/v1/spots/{spotId}/reports/{nightDate}` | 필요 | 내 관측 후기 지우기 |
 | POST | `/api/v1/spots/{spotId}/reports/{nightDate}/media` | 필요 | 후기에 붙일 사진이나 영상의 업로드 주소 받기 |
@@ -1074,7 +1075,11 @@ GET /api/v1/spots?kind=OPEN_SITE
 |---|---|---|
 | `reportId` | integer | 같은 밤에 고쳐 써도 바뀌지 않는다. 지웠다가 다시 남기면 새 번호다 |
 | `nightDate` | string | 밤이 시작한 날짜(`YYYY-MM-DD`) |
+| `spotId` | integer | 후기를 남긴 명소 |
+| `spotName` | string | 그 명소의 이름 |
+| `memberId` | integer | 남긴 사람의 회원 번호. [프로필](#회원의-프로필)을 여는 데 쓴다 |
 | `nickname` | string | 남긴 사람의 지금 닉네임. 닉네임을 바꾸면 지난 후기에도 새 닉네임이 보인다 |
+| `moon` | string | 남긴 사람의 달 단계. `NEW`, `CRESCENT`, `HALF`, `GIBBOUS`, `FULL` 가운데 하나다([회원의 프로필](#회원의-프로필)) |
 | `outcome` | string | 위의 넷 가운데 하나 |
 | `conditions` | array | 위의 값들. 표의 순서로 오고, 없으면 빈 배열이다 |
 | `text` | string \| null | 사진과 함께 적은 글. `recent`에서는 보이는 사진이 하나 이상 있고 가려진 사진이 없을 때만 오고, 아니면 `null`이다. `mine`과 남기기의 응답에는 늘 온다 |
@@ -1140,7 +1145,7 @@ GET /api/v1/spots/{spotId}/reports
     "counts": { "CLEAR": 2, "PARTLY": 0, "CLOUDED": 0, "NO_ACCESS": 1 },
     "recent": [
       {
-        "reportId": 14, "nightDate": "2026-11-27", "nickname": "별지기", "outcome": "CLEAR", "conditions": [],
+        "reportId": 14, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 7, "nickname": "별지기", "moon": "HALF", "outcome": "CLEAR", "conditions": [],
         "text": "주차장 왼쪽 끝이 가장 어두웠어요",
         "media": [
           {
@@ -1159,8 +1164,8 @@ GET /api/v1/spots/{spotId}/reports
           }
         ]
       },
-      { "reportId": 13, "nightDate": "2026-11-27", "nickname": "지나가는 사람", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
-      { "reportId": 12, "nightDate": "2026-11-25", "nickname": "별지기", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
+      { "reportId": 13, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 9, "nickname": "지나가는 사람", "moon": "CRESCENT", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
+      { "reportId": 12, "nightDate": "2026-11-25", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 7, "nickname": "별지기", "moon": "HALF", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
     ],
     "mine": []
   }
@@ -1168,6 +1173,55 @@ GET /api/v1/spots/{spotId}/reports
 ```
 
 없는 명소는 404, 체험 시설이나 목록에서 뺀 명소는 400이다.
+
+#### 회원의 프로필
+
+```
+GET /api/v1/members/{memberId}/profile?page=0&size=20
+```
+
+후기의 닉네임을 누르면 여는 화면이 쓴다. 로그인하지 않아도 볼 수 있다. 순위나 점수는 없고, 달 모양 하나로만 많이
+다녀온 사람을 알아본다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `memberId` | integer | |
+| `nickname` | string | 지금 닉네임 |
+| `moon` | string | 달 단계. 아래 표 |
+| `nights` | integer | 다녀온 밤의 수. 같은 밤에 여러 곳에 남겨도 한 밤이다. 7일이 지난 후기도 센다 |
+| `photos` | integer | 남에게 보이는 사진의 수. 가려진 것, 올리는 중인 것, 영상은 세지 않는다 |
+| `page`, `size` | integer | 이 쪽의 번호(0부터)와 크기 |
+| `hasNext` | boolean | 다음 쪽이 있는지 |
+| `reports` | array | 그 사람의 후기 객체. 늦은 밤부터, 같은 밤이면 나중에 고친 것부터. 남에게 보이는 모습이다(`text`와 `media`의 규칙은 `recent`와 같다) |
+
+| `moon` | 다녀온 밤 |
+|---|---|
+| `NEW` | 0 |
+| `CRESCENT` | 1~4 |
+| `HALF` | 5~14 |
+| `GIBBOUS` | 15~29 |
+| `FULL` | 30 이상 |
+
+`size`는 1~50이고 기본 20이다. 범위를 벗어난 `size`와 음수인 `page`는 오류 없이 기본값이나 가장자리 값으로 읽는다.
+다음 쪽은 같은 주소에 `page`만 올려 부른다. 합계는 부를 때마다 다시 세어 오므로 쪽마다 같은 값이다.
+`memberId`는 후기 객체에 실려 오는 값을 그대로 쓴다. 없거나 탈퇴한 회원은 404다. 탈퇴하면 후기와 사진이 모두
+지워지므로 프로필도 함께 사라진다.
+
+```json
+{
+  "success": true,
+  "status": 200,
+  "message": "요청이 성공적으로 처리되었습니다.",
+  "data": {
+    "memberId": 7, "nickname": "별지기", "moon": "HALF", "nights": 8, "photos": 12,
+    "page": 0, "size": 20, "hasNext": false,
+    "reports": [
+      { "reportId": 14, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 7,
+        "nickname": "별지기", "moon": "HALF", "outcome": "CLEAR", "conditions": [], "text": null, "media": [] }
+    ]
+  }
+}
+```
 
 #### 사진과 영상 붙이기
 
