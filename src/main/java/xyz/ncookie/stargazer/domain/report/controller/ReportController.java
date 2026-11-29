@@ -41,12 +41,12 @@ public class ReportController {
 	@Operation(
 		summary = "후기 남기기",
 		description = "그 밤의 후기를 남긴다. 같은 밤에 이미 남겼으면 고쳐 쓰고 reportId는 그대로다. "
-			+ "열린 관측지의 오늘 밤부터 7일 전 밤까지만 남길 수 있다. 새벽 4시 전에는 지난 저녁에 시작한 밤이 오늘 밤이다."
+			+ "열린 관측지에 남길 수 있고, 아직 오지 않은 밤은 안 된다. 새벽 4시 전에는 지난 저녁에 시작한 밤이 오늘 밤이다."
 	)
 	@ApiResponses({
 		@ApiResponse(responseCode = "200", description = "저장한 후기",
 			content = @Content(schema = @Schema(implementation = ReportResponse.class))),
-		@ApiResponse(responseCode = "400", description = "outcome이 없거나 없는 값이다. 날짜가 범위 밖이다. 체험 시설이나 뺀 명소다"),
+		@ApiResponse(responseCode = "400", description = "outcome이 없거나 없는 값이다. 아직 오지 않은 밤이다. 체험 시설이나 뺀 명소다"),
 		@ApiResponse(responseCode = "401", description = "로그인하지 않았다"),
 		@ApiResponse(responseCode = "404", description = "없는 명소다")
 	})

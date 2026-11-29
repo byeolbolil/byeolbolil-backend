@@ -10,9 +10,13 @@ import xyz.ncookie.stargazer.global.exception.ErrorCode;
 @RequiredArgsConstructor
 public enum ReportErrorCode implements ErrorCode {
 
-	NIGHT_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "후기는 오늘 밤부터 7일 전 밤까지 남길 수 있습니다."),
+	NIGHT_IN_FUTURE(HttpStatus.BAD_REQUEST, "아직 오지 않은 밤에는 후기를 남길 수 없습니다."),
 	SPOT_NOT_REPORTABLE(HttpStatus.BAD_REQUEST, "후기는 열린 관측지에만 남길 수 있습니다."),
+	REPORT_LOCATION_FIXED(HttpStatus.BAD_REQUEST, "명소 후기의 위치는 바꿀 수 없습니다."),
+	NEARBY_CENTER_REQUIRED(HttpStatus.BAD_REQUEST, "spotId나 lat, lon 가운데 하나로 중심을 정해 주세요."),
+	REPORT_FORBIDDEN(HttpStatus.FORBIDDEN, "다른 사람의 후기입니다."),
 	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "그 밤에 남긴 후기가 없습니다."),
+	REPORT_ID_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 후기입니다."),
 	;
 
 	private final HttpStatus status;

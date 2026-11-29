@@ -94,6 +94,7 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 | 내 장소 | `GET`, `POST`, `PATCH`, `DELETE /api/v1/bookmarks` |
 | 탈퇴 | 이메일 회원은 `DELETE /api/v1/members/me`. 소셜 회원은 웹에서만 된다(5장) |
 | 관측 후기 | 장소 화면에서 `GET /api/v1/spots/{spotId}/reports`, 남기기와 지우기는 `PUT`, `DELETE /api/v1/spots/{spotId}/reports/{nightDate}`. 명소(`spotId`가 있는 장소)에만 있고, 체험 시설은 400이라 버튼을 두지 않는다 |
+| 좌표 후기와 근처 후기 | 지도에서 고른 자리에 `POST /api/v1/reports`로 남기고 `PUT`, `DELETE /api/v1/reports/{reportId}`로 고치고 지운다. 근처는 `GET /api/v1/reports/nearby`(명소는 `spotId`, 지도 카드는 `lat`, `lon`), 전국은 `GET /api/v1/reports/recent`, 지도 레이어는 `GET /api/v1/reports/map`. 규칙은 [API.md 7장](./API.md#좌표-후기와-근처-후기) |
 | 후기 사진과 영상 | 후기를 `PUT`으로 남긴 뒤 `POST /api/v1/spots/{spotId}/reports/{nightDate}/media`로 주소 둘을 받아 저장소에 바로 `PUT` 하고 `POST /api/v1/media/{mediaId}/complete`로 알린다. 지우기는 `DELETE /api/v1/media/{mediaId}`, 신고는 `POST /api/v1/media/{mediaId}/flags`. 순서와 규칙은 [API.md 7장](./API.md#사진과-영상-붙이기) |
 | 장비 묶음 | 내 정보 화면에서 `GET`, `POST /api/v1/members/me/gear-sets`, `PUT`, `DELETE /api/v1/members/me/gear-sets/{gearSetId}` |
 | 설정의 추천 기준 | 값을 앱에 저장해 두고 추천을 부를 때 `minClearHours`, `preferBefore`, `maxTravelMinutes`로 보낸다 |
@@ -133,7 +134,7 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 - [ ] 모르는 `level`, `pattern`, `notes` 값이 와도 죽지 않게 기본 처리를 둔다.
 - [ ] 없을 수 있는 필드(`bestWindow`, `travel`, `spotId`, `forecastIssuedAt`, `memo`)를 선택 값으로 받는다.
 - [ ] 추천 화면에 예보 출처를 적는다.
-- [ ] 관측 후기의 밤은 `tonight` 응답의 `date`부터 7일 전까지다. 기기 날짜로 세면 새벽에 하루가 어긋난다.
+- [ ] 관측 후기의 밤은 `tonight` 응답의 `date`까지이고 지난 밤은 제한이 없다(2026-11-29부터). 기기 날짜로 세면 새벽에 하루가 어긋난다.
 - [ ] 알림을 켤 때 화면 설정의 `minClearHours`, `preferBefore`를 알림 설정에 같이 싣고, 화면 설정을 바꾸면 알림 설정도 다시 보낸다. 서버는 저장한 값으로 등급을 매긴다.
 - [ ] 로그아웃할 때 그 기기의 구독을 `DELETE /api/v1/push/subscriptions`로 지운다. 남겨 두면 다음 사람이 그 기기로 로그인하기 전까지 앞사람의 알림이 간다.
 - [ ] 한 계정의 기기 구독은 10개까지이고 넘으면 오래된 것부터 지워진다. 지워진 기기는 알림을 받지 못하니, 켜기를 다시 누르면 같은 구독을 다시 등록하게 둔다. 알림이 이미 켜진 계정에 새 기기를 등록하면 그 기기에 확인 알림이 간다.
@@ -143,6 +144,8 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 - [ ] 사진은 앱에서 긴 변 2048px JPEG(3MB까지)와 긴 변 480px 작은 사진으로 다시 저장해 올린다. 다시 저장할 때 위치 정보(EXIF GPS)를 버리고, 촬영 정보(기종, 렌즈, ISO, 셔터, 조리개, 초점 거리)는 줄이기 전에 읽어 `shot`으로 보낸다.
 - [ ] 영상(MP4, MOV, 50MB, 30초까지)은 다시 인코딩하지 않고 올리되, 올리기 전에 파일 안의 촬영 위치 상자(`moov/udta/©xyz`, `loci`, `XMP_`, `moov/meta`의 `com.apple.quicktime.location.*` 키 값)를 지운다. 웹은 상자 이름을 `free`로 바꾸고 내용을 0으로 채워 크기를 그대로 둔다(`stco` 위치가 바뀌지 않게). 지우지 못하면 올리지 않는다. 길이를 읽지 못한 영상도 올리지 않는다(서버가 400을 준다). 서버가 변환하지 않으므로 웹 브라우저에서 재생되지 않는 형식(아이폰의 HEVC 같은 것)이면 호환 형식으로 다시 저장하라고 안내한다. 첫 화면을 JPEG로 떠서 작은 사진으로 함께 올린다.
 - [ ] 저장소에 올릴 때는 `Content-Type` 하나만 붙이고 알린 크기 그대로 올린다. 다르면 저장소가 403을 준다. 올리다 그만두면 `DELETE /api/v1/media/{mediaId}`로 자리를 비운다. 지워도 하루 개수(사진 20장, 영상 다섯 개)는 돌아오지 않으므로, 실패할 업로드는 주소를 받기 전에 걸러 낸다.
+- [ ] 좌표 후기는 정확한 위치 공개(`locationPublic`)를 기본 끔으로 둔다. 남의 후기에 `latitude`가 `null`이면 "위치 보기"를 두지 않고 `areaName`과 `distanceKm`만 보인다. 명소 후기와 좌표 후기를 같은 목록에 둘 때는 `spotId`로 나눈다.
+- [ ] 같은 밤 1km 안에서 다시 남긴 좌표 후기는 서버가 앞의 후기를 고쳐 쓴다. 응답의 `reportId`가 앞의 것과 같으면 새로 생긴 것이 아니다.
 
 ## 9. 클라이언트 코드 생성
 

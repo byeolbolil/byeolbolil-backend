@@ -26,8 +26,9 @@ import xyz.ncookie.stargazer.domain.member.entity.Member;
 import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 
 /**
- * 한 사람이 한 명소에 다녀온 하룻밤의 후기. 한 사람이 한 명소의 한 밤에 하나만 남긴다.
- * 다시 남기면 같은 줄을 고쳐 쓰므로 id가 그대로다. 나중에 사진을 붙이면 이 id를 가리킨다.
+ * 한 사람이 다녀온 하룻밤의 후기. 명소 하나나 좌표 하나에 붙는다.
+ * 명소 후기는 한 사람이 한 명소의 한 밤에 하나만 남기고, 좌표 후기는 한 사람이 같은 밤 1km 안에 하나만 남긴다
+ * (ReportDomainService). 다시 남기면 같은 줄을 고쳐 쓰므로 id가 그대로다. 사진은 이 id를 가리킨다.
  */
 @Entity
 @Getter
@@ -35,7 +36,11 @@ import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 @Table(name = "observation_report",
 	uniqueConstraints = @UniqueConstraint(
 		name = "uk_observation_report_member_spot_night", columnNames = {"member_id", "spot_id", "night_date"}),
-	indexes = @Index(name = "idx_observation_report_spot_night", columnList = "spot_id, night_date"))
+	indexes = {
+		@Index(name = "idx_observation_report_spot_night", columnList = "spot_id, night_date"),
+		@Index(name = "idx_observation_report_shown", columnList = "shown_latitude, shown_longitude"),
+		@Index(name = "idx_observation_report_created", columnList = "created_at")
+	})
 public class ObservationReport {
 
 	@Id
@@ -46,9 +51,31 @@ public class ObservationReport {
 	@JoinColumn(name = "member_id", nullable = false)
 	private Member member;
 
+	// 좌표 후기는 비어 있다. 컬럼을 나중에 비울 수 있게 바꿨으므로 예전 DB는 data.sql이 고친다
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "spot_id", nullable = false)
+	@JoinColumn(name = "spot_id")
 	private ObservationSpot spot;
+
+	// 후기를 남긴 자리. 명소 후기는 명소 좌표이고 data.sql이 시작할 때마다 명소 좌표로 맞춘다.
+	// 정확한 위치를 공개하지 않은 후기도 있으므로 남에게 보내는 응답에는 이 값을 싣지 않고 shown*을 쓴다
+	private Double latitude;
+
+	private Double longitude;
+
+	// 남에게 보이는 자리. 명소 후기와 위치를 공개한 좌표 후기는 위와 같고, 공개하지 않은 좌표 후기는 칸의 가운데다(ReportLocation)
+	@Column(name = "shown_latitude")
+	private Double shownLatitude;
+
+	@Column(name = "shown_longitude")
+	private Double shownLongitude;
+
+	// 좌표 후기의 정확한 위치를 남에게 보여 줄지. 기본은 끔이다. 명소 후기는 쓰지 않고 늘 false다
+	@Column(name = "location_public", nullable = false)
+	private boolean locationPublic;
+
+	// 좌표 후기가 어디쯤인지 알려 주는 행정구역 이름(예: "강릉시 왕산면"). 저장할 때 찾고, 찾지 못하면 비어 있다
+	@Column(name = "area_name", length = 100)
+	private String areaName;
 
 	// 그 밤이 시작한 날짜. 밤 추천과 night_archive와 같은 기준이다(NightDates)
 	@Column(name = "night_date", nullable = false)
@@ -76,13 +103,77 @@ public class ObservationReport {
 	/** 글의 길이. 이슈 #39에서 정한 정책값이다 */
 	public static final int TEXT_MAX = 2000;
 
+	/** 명소 후기. 자리는 명소 좌표다 */
 	public ObservationReport(Member member, ObservationSpot spot, LocalDate nightDate,
 		ReportOutcome outcome, Set<ReportCondition> conditions, String text, Instant now) {
 		this.member = member;
 		this.spot = spot;
 		this.nightDate = nightDate;
 		this.createdAt = now;
+		this.latitude = spot.getLatitude();
+		this.longitude = spot.getLongitude();
+		this.shownLatitude = latitude;
+		this.shownLongitude = longitude;
 		rewrite(outcome, conditions, text, now);
+	}
+
+	/** 좌표 후기 */
+	public static ObservationReport at(Member member, double latitude, double longitude, boolean locationPublic,
+		String areaName, LocalDate nightDate, ReportOutcome outcome, Set<ReportCondition> conditions, String text,
+		Instant now) {
+		ObservationReport report = new ObservationReport();
+		report.member = member;
+		report.nightDate = nightDate;
+		report.createdAt = now;
+		report.moveTo(latitude, longitude, areaName);
+		report.changeLocationPublic(locationPublic);
+		report.rewrite(outcome, conditions, text, now);
+		return report;
+	}
+
+	public boolean isSpotReport() {
+		return spot != null;
+	}
+
+	/** 남에게 정확한 자리가 보이는지. 명소 후기는 명소 좌표이므로 늘 보인다 */
+	public boolean isLocationShown() {
+		return isSpotReport() || locationPublic;
+	}
+
+	/** 좌표 후기의 자리를 옮긴다. 지역 이름도 새 자리의 것으로 바꾼다. 명소 후기에는 부르지 않는다 */
+	public void moveTo(double latitude, double longitude, String areaName) {
+		requireCoordinateReport();
+		this.latitude = latitude;
+		this.longitude = longitude;
+		this.areaName = areaName;
+		refreshShown();
+	}
+
+	/** 좌표 후기의 정확한 위치 공개 여부를 바꾼다 */
+	public void changeLocationPublic(boolean locationPublic) {
+		requireCoordinateReport();
+		this.locationPublic = locationPublic;
+		refreshShown();
+	}
+
+	/** 저장할 때 찾지 못한 지역 이름을 나중에 채운다 */
+	public void fillAreaName(String areaName) {
+		requireCoordinateReport();
+		this.areaName = areaName;
+	}
+
+	private void refreshShown() {
+		if (latitude == null || longitude == null) {
+			return;
+		}
+		this.shownLatitude = locationPublic ? latitude : ReportLocation.cellCenter(latitude);
+		this.shownLongitude = locationPublic ? longitude : ReportLocation.cellCenter(longitude);
+	}
+
+	private void requireCoordinateReport() {
+		if (spot != null) {
+			throw new IllegalStateException("명소 후기의 자리는 명소 좌표다. reportId=" + id);
+		}
 	}
 
 	/** 같은 밤의 후기를 다시 남기면 고른 것과 글을 바꾼다. 붙은 사진은 그대로다 */

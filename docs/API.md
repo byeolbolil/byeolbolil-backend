@@ -161,8 +161,10 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 400 | 인증 코드가 맞지 않습니다. | 회원가입 |
 | 400 | 인증 코드를 다시 받아 주세요. | 회원가입. 코드가 없거나 지났거나 다섯 번 틀렸을 때 |
 | 400 | 닉네임은 2~16자의 한글, 영문, 숫자, 밑줄로 쓰고 낱말 사이에는 공백을 하나만 둘 수 있습니다. | 회원가입, 닉네임 수정, 닉네임 중복 검사 |
-| 400 | 후기는 오늘 밤부터 7일 전 밤까지 남길 수 있습니다. | 관측 후기 남기기 |
+| 400 | 아직 오지 않은 밤에는 후기를 남길 수 없습니다. | 관측 후기 남기기, 좌표에 후기 남기기 |
 | 400 | 후기는 열린 관측지에만 남길 수 있습니다. | 관측 후기. 체험 시설이나 목록에서 뺀 명소일 때 |
+| 400 | 명소 후기의 위치는 바꿀 수 없습니다. | 후기 고치기. 명소 후기에 `latitude`, `longitude`, `locationPublic`을 보냈을 때 |
+| 400 | spotId나 lat, lon 가운데 하나로 중심을 정해 주세요. | 근처 후기 |
 | 400 | 지원하지 않는 푸시 서비스입니다. | 푸시 구독 등록. `endpoint`가 FCM, Mozilla, Apple, WNS의 `https` 주소가 아닐 때 |
 | 400 | 구독 키가 올바르지 않습니다. | 푸시 구독 등록. `p256dh`가 P-256 공개키가 아니거나 `auth`가 16바이트가 아닐 때 |
 | 400 | 알림 기준은 GOOD이나 STRONG이어야 합니다. | 알림 설정 바꾸기 |
@@ -182,10 +184,12 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 403 | 다른 사람의 구독입니다. | 푸시 구독 지우기 |
 | 403 | 다른 사람이 올린 사진입니다. | 올렸다고 알리기, 사진 지우기 |
 | 403 | 다른 사람의 장비 묶음입니다. | 장비 묶음 고치기와 지우기, 사진 업로드 주소 받기 |
+| 403 | 다른 사람의 후기입니다. | 후기 ID로 고치기와 지우기 |
 | 404 | 요청한 경로를 찾을 수 없습니다. | 없는 경로 |
 | 404 | 해당 ID의 북마크 데이터를 찾을 수 없습니다. | 북마크 수정, 삭제 |
 | 404 | 해당 ID의 명소 데이터를 찾을 수 없습니다. | 북마크 추가, 한 장소의 이번 주 밤, 관측 후기. 목록에서 뺀 명소도 같다 |
 | 404 | 그 밤에 남긴 후기가 없습니다. | 관측 후기 지우기, 사진 업로드 주소 받기 |
+| 404 | 없는 후기입니다. | 후기 하나, 후기 ID로 고치기와 지우기 |
 | 404 | 사진이나 영상을 찾을 수 없습니다. | 올렸다고 알리기, 사진 지우기, 신고(이미 가려졌거나 아직 올리는 중일 때도) |
 | 404 | 장비 묶음을 찾을 수 없습니다. | 장비 묶음 고치기와 지우기, 사진 업로드 주소 받기 |
 | 404 | 사용자를 찾을 수 없습니다 | 토큰의 회원이 지워졌을 때 |
@@ -295,6 +299,13 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | PUT | `/api/v1/spots/{spotId}/reports/{nightDate}` | 필요 | 관측 후기 남기기와 고쳐 쓰기 |
 | DELETE | `/api/v1/spots/{spotId}/reports/{nightDate}` | 필요 | 내 관측 후기 지우기 |
 | POST | `/api/v1/spots/{spotId}/reports/{nightDate}/media` | 필요 | 후기에 붙일 사진이나 영상의 업로드 주소 받기 |
+| POST | `/api/v1/reports` | 필요 | 좌표에 후기 남기기 |
+| GET | `/api/v1/reports/{reportId}` | 선택 | 후기 하나 |
+| PUT | `/api/v1/reports/{reportId}` | 필요 | 내 후기 고치기 |
+| DELETE | `/api/v1/reports/{reportId}` | 필요 | 내 후기 지우기 |
+| GET | `/api/v1/reports/nearby` | 선택 | 근처 후기 |
+| GET | `/api/v1/reports/recent` | 선택 | 전국 최근 후기 |
+| GET | `/api/v1/reports/map` | 없음 | 지도의 후기 레이어 |
 | POST | `/api/v1/media/{mediaId}/complete` | 필요 | 올렸다고 알리기 |
 | DELETE | `/api/v1/media/{mediaId}` | 필요 | 내 사진이나 영상 지우기 |
 | POST | `/api/v1/media/{mediaId}/flags` | 필요 | 사진이나 영상 신고 |
@@ -1050,8 +1061,10 @@ GET /api/v1/spots?kind=OPEN_SITE
 ### 관측 후기
 
 다녀온 사람이 그 밤이 어땠는지 고르는 것으로 남기고, 원하면 그 밤에 찍은 사진과 영상을 세 개까지 붙이며 글을 함께
-적는다([사진과 영상 붙이기](#사진과-영상-붙이기)). 열린 관측지(`OPEN_SITE`)에만
-남길 수 있고, 한 사람이 한 명소의 한 밤에 하나를 남긴다. 밤은 그 밤이 시작한 날짜로 부르고, 오늘 밤부터 7일 전 밤까지다.
+적는다([사진과 영상 붙이기](#사진과-영상-붙이기)). 후기는 명소 하나나 좌표 하나에 붙는다. 명소 후기는 열린
+관측지(`OPEN_SITE`)에만 남길 수 있고, 한 사람이 한 명소의 한 밤에 하나를 남긴다. 좌표 후기는
+[좌표 후기와 근처 후기](#좌표-후기와-근처-후기)에 적었다. 밤은 그 밤이 시작한 날짜로 부르고, 아직 오지 않은 밤만 막는다.
+지난 밤은 날짜 제한이 없다(2026-11-29까지는 7일 전 밤까지였다).
 새벽 4시 전에는 지난 저녁에 시작한 밤이 오늘 밤이라, 11월 29일 새벽 2시에 남기는 어젯밤은 `2026-11-28`이다.
 
 | `outcome` | 화면 문구 |
@@ -1098,7 +1111,7 @@ PUT /api/v1/spots/{spotId}/reports/{nightDate}
 | 상태 | 경우 |
 |---|---|
 | 400 | `outcome`이 없다. `outcome`이나 `conditions`에 없는 값을 보냈다. 날짜 형식이 틀렸다. `text`가 2000자를 넘는다 |
-| 400 | 날짜가 오늘 밤보다 뒤이거나 7일 전 밤보다 앞이다 |
+| 400 | 날짜가 오늘 밤보다 뒤다 |
 | 400 | 체험 시설이나 목록에서 뺀 명소다 |
 | 401 | 로그인하지 않았다 |
 | 404 | 없는 명소다 |
@@ -1109,7 +1122,7 @@ PUT /api/v1/spots/{spotId}/reports/{nightDate}
 DELETE /api/v1/spots/{spotId}/reports/{nightDate}
 ```
 
-그 밤에 내가 남긴 후기를 지운다. 날짜 범위와 상관없이 지울 수 있다. 성공하면 `data` 없이 200이다. 그 밤에 내가 남긴
+그 밤에 내가 남긴 후기를 지운다. 성공하면 `data` 없이 200이다. 그 밤에 내가 남긴
 후기가 없으면 404다. 남의 후기는 가리킬 방법이 없으므로 지울 수 없다. 붙은 사진과 영상, 그 신고도 함께 지워진다.
 탈퇴하면 그 회원의 후기, 사진과 영상, 장비 묶음, 그 회원이 한 신고가 모두 지워진다.
 
@@ -1167,7 +1180,160 @@ GET /api/v1/spots/{spotId}/reports
 }
 ```
 
-없는 명소는 404, 체험 시설이나 목록에서 뺀 명소는 400이다.
+없는 명소는 404, 체험 시설이나 목록에서 뺀 명소는 400이다. 이 목록에는 그 명소의 후기만 온다. 근처의 다른 후기는
+[근처 후기](#근처-후기)로 따로 받는다.
+
+#### 좌표 후기와 근처 후기
+
+지도에서 고른 자리처럼 명소가 아닌 곳에도 후기를 남긴다. 좌표 후기는 "정확한 위치 공개"(`locationPublic`)를 고르고
+기본은 끔이다. 끄면 남에게는 지역 이름(`areaName`, 예: "강릉시 왕산면")과 대략의 거리만 보이고 좌표는 응답 어디에도
+실리지 않는다. 근처 찾기, 거리, 지도 레이어는 공개하지 않은 후기를 그 좌표가 든 0.02도 칸(약 2km)의 가운데에 있는
+것으로 보고 잰다. 정확한 좌표로 반경을 거르면 중심을 옮겨 가며 물어 자리를 좁혀 낼 수 있어서다. 명소 후기의 자리는
+명소 좌표이고 늘 보인다. 결정의 이유는 `docs/decisions.md` 2026-11-29 "근처 후기와 좌표 후기"에 있다.
+
+자리가 함께 있는 후기 객체(아래 API가 모두 쓴다)는 위의 후기 객체에 다음을 더한 것이다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `createdAt` | string | 처음 남긴 시각(UTC). 고쳐 써도 바뀌지 않는다 |
+| `spotId`, `spotTitle` | integer, string \| null | 명소 후기면 그 명소. 좌표 후기는 `null` |
+| `areaName` | string \| null | 좌표 후기의 지역 이름. 남길 때 찾고, 지명 서버가 답하지 않으면 `null`로 저장한 뒤 고칠 때 다시 찾는다. 명소 후기는 `null` |
+| `locationPublic` | boolean | 남에게 정확한 자리가 보이는지. 명소 후기는 늘 `true` |
+| `latitude`, `longitude` | number \| null | 자리. `locationPublic`이 `false`인 남의 후기에서는 `null`. 내 후기에는 늘 온다 |
+| `distanceKm` | integer \| null | 중심에서 대략의 거리. 1km 단위로 올리고 가장 가까워도 1이다. 근처 후기의 `nearby`에만 오고 나머지는 `null` |
+| `mine` | boolean | 내가 남긴 후기인지 |
+
+`text`와 `media`는 위와 같아서, 남의 후기에는 보이는 사진이 있을 때만 글이 오고 내 후기에는 다 온다.
+
+##### 좌표에 후기 남기기
+
+```
+POST /api/v1/reports
+```
+
+```json
+{ "latitude": 37.6227, "longitude": 128.7392, "nightDate": "2026-11-28", "outcome": "CLEAR",
+  "conditions": ["MANY_CARS"], "text": "길가 공터에 차를 댔어요", "locationPublic": false }
+```
+
+`latitude`, `longitude`, `nightDate`, `outcome`은 필수다. `locationPublic`을 빼면 `false`다. 같은 사람이 같은 밤에
+1km 안에 남긴 좌표 후기가 있으면 새로 만들지 않고, 가장 가까운 그 후기를 새 자리와 보낸 값으로 통째로 바꾼다
+(`reportId`가 그대로다). 같은 요청이 동시에 와도 하나만 남는다. 성공하면 `data`에 자리가 함께 있는 후기 객체가 온다.
+
+| 상태 | 경우 |
+|---|---|
+| 400 | 좌표, `nightDate`, `outcome`이 없거나 범위 밖이다. 아직 오지 않은 밤이다 |
+| 401 | 로그인하지 않았다 |
+
+##### 후기 하나
+
+```
+GET /api/v1/reports/{reportId}
+```
+
+로그인하지 않아도 볼 수 있다. 지도에서 "위치 보기"로 옮겨 갈 자리를 받을 때 쓴다. 없으면 404다.
+
+##### 고치기와 지우기
+
+```
+PUT /api/v1/reports/{reportId}
+DELETE /api/v1/reports/{reportId}
+```
+
+```json
+{ "outcome": "CLEAR", "conditions": [], "text": null, "locationPublic": true, "latitude": 37.6231, "longitude": 128.7388 }
+```
+
+`outcome`, `conditions`, `text`는 명소 후기의 고쳐 쓰기처럼 통째로 바꾼다. `locationPublic`과
+`latitude`, `longitude`는 보낸 것만 바꾸고, 위도와 경도는 함께 보낸다. 사진의 GPS로 자리를 맞출 때 이걸로 옮긴다.
+옮기면 지역 이름을 새로 찾는다. 명소 후기도 이 주소로 고르는 것과 글을 고치고 지울 수 있지만, 위치와 공개 여부를
+보내면 400이다. 남의 후기는 403, 없는 후기는 404다. 지우면 붙은 사진과 영상도 지워진다.
+
+##### 근처 후기
+
+```
+GET /api/v1/reports/nearby?spotId=1
+GET /api/v1/reports/nearby?lat=37.62&lon=128.74&radiusKm=5&page=0
+```
+
+| 쿼리 | 타입 | 설명 |
+|---|---|---|
+| `spotId` | integer | 중심으로 삼을 명소. 주면 `lat`, `lon`은 쓰지 않는다 |
+| `lat`, `lon` | number | 중심 좌표. `spotId`가 없으면 둘 다 필수 |
+| `radiusKm` | integer | 반경. 1~30, 빼면 5 |
+| `page` | integer | `nearby`의 쪽 번호. 0부터, 빼면 0 |
+
+로그인하지 않아도 볼 수 있다. 다른 장소의 현장 사정이 이 장소 이야기로 읽히지 않도록 명소를 중심으로 물으면 그 명소의
+후기는 `here`에 따로 오고 `nearby`에서는 빠진다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `latitude`, `longitude` | number | 중심. `spotId`로 물으면 명소 좌표 |
+| `radiusKm` | integer | 쓴 반경 |
+| `spotId` | integer \| null | 중심 명소 |
+| `here` | array | 중심 명소의 후기. 늦은 밤부터 20개까지. 쪽과 상관없이 같고, 좌표로 물었으면 빈 배열 |
+| `nearby` | array | 반경 안의 다른 후기. 늦은 밤부터, 같은 밤이면 나중에 고친 것부터 한 쪽에 20개 |
+| `page`, `hasNext` | integer, boolean | `nearby`의 쪽 번호와 다음 쪽이 있는지 |
+
+```json
+{
+  "success": true,
+  "status": 200,
+  "message": "요청이 성공적으로 처리되었습니다.",
+  "data": {
+    "latitude": 37.62633, "longitude": 128.73942, "radiusKm": 5, "spotId": 1,
+    "here": [
+      { "reportId": 13, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "nickname": "지나가는 사람",
+        "outcome": "CLEAR", "conditions": [], "text": null, "media": [],
+        "spotId": 1, "spotTitle": "강릉 안반데기", "areaName": null, "locationPublic": true,
+        "latitude": 37.62633, "longitude": 128.73942, "distanceKm": null, "mine": false }
+    ],
+    "nearby": [
+      { "reportId": 21, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "nickname": "별지기",
+        "outcome": "CLEAR", "conditions": [], "text": null, "media": [],
+        "spotId": null, "spotTitle": null, "areaName": "강릉시 왕산면", "locationPublic": false,
+        "latitude": null, "longitude": null, "distanceKm": 3, "mine": false }
+    ],
+    "page": 0, "hasNext": false
+  }
+}
+```
+
+중심이 없으면 400, 반경이나 쪽 번호가 범위 밖이면 400, 없는 명소는 404다.
+
+##### 전국 최근 후기
+
+```
+GET /api/v1/reports/recent?page=0
+```
+
+모든 후기를 처음 남긴 시각이 늦은 것부터 한 쪽에 20개씩 준다. 다녀온 밤의 순서가 아니다. `data`는 `page`, `hasNext`,
+`reports`(자리가 함께 있는 후기 객체, `distanceKm`은 `null`)다. 로그인하지 않아도 볼 수 있다.
+
+##### 지도의 후기 레이어
+
+```
+GET /api/v1/reports/map
+```
+
+후기가 있는 자리와 수를 한 번에 준다. 멀리서 수로 묶는 것은 클라이언트가 한다. 로그인이 필요 없다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `points` | array | 정확한 자리가 보이는 후기. 명소 후기는 명소마다, 위치를 공개한 좌표 후기는 좌표마다 하나. 항목은 `spotId`, `spotTitle`(좌표 후기면 `null`), `latitude`, `longitude`, `count` |
+| `areas` | array | 위치를 공개하지 않은 좌표 후기. 지역 이름마다 하나이고, 이름을 모르는 후기는 칸마다 하나. 항목은 `areaName`(모르면 `null`), `latitude`, `longitude`(그 지역 후기들이 든 칸 가운데의 평균), `count` |
+
+```json
+{
+  "points": [
+    { "spotId": 1, "spotTitle": "강릉 안반데기", "latitude": 37.62633, "longitude": 128.73942, "count": 2 },
+    { "spotId": null, "spotTitle": null, "latitude": 37.645, "longitude": 128.73942, "count": 1 }
+  ],
+  "areas": [
+    { "areaName": "강릉시 왕산면", "latitude": 37.57, "longitude": 128.62, "count": 2 }
+  ]
+}
+```
 
 #### 사진과 영상 붙이기
 
