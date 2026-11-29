@@ -1,5 +1,6 @@
 package xyz.ncookie.stargazer.domain.report.repository;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +34,9 @@ public interface ObservationReportRepository extends JpaRepository<ObservationRe
 
 	/** 그 사람이 그 밤에 남긴 좌표 후기들. 같은 자리의 후기인지 가리는 데 쓴다 */
 	List<ObservationReport> findAllByMember_IdAndSpotIsNullAndNightDate(Long memberId, LocalDate nightDate);
+
+	/** 그 사람이 그 시각 뒤에 새로 남긴 좌표 후기의 수. 하루 상한을 센다 */
+	long countByMember_IdAndSpotIsNullAndCreatedAtGreaterThanEqual(Long memberId, Instant since);
 
 	/** 후기를 닉네임, 명소와 함께 읽는다. 순서는 정하지 않는다 */
 	@EntityGraph(attributePaths = {"member", "spot"})

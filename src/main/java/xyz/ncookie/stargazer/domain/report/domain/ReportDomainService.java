@@ -1,6 +1,7 @@
 package xyz.ncookie.stargazer.domain.report.domain;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -52,6 +53,11 @@ public class ReportDomainService {
 	public static final int DEFAULT_RADIUS_KM = 5;
 	public static final int MAX_RADIUS_KM = 30;
 
+	// 정책: 한 사람이 한국 시간 하루에 새로 남길 수 있는 좌표 후기의 수. 같은 자리의 후기를 고쳐 쓰는 것은 세지 않는다.
+	// 하룻밤에 서너 곳을 돌아도 넉넉하고, 한 계정이 지도를 점으로 채우지 못할 만큼으로 정했다. 근거 자료는 없다
+	// (docs/decisions.md 2026-11-29 "좌표 후기의 남용 막기")
+	public static final int DAILY_PLACE_REPORTS = 10;
+
 	// 위도 1도의 길이(km). 지구 둘레 40,075km를 360으로 나눈 값이다
 	private static final double KM_PER_DEGREE = 111.32;
 
@@ -75,6 +81,23 @@ public class ReportDomainService {
 		}
 	}
 
+	/**
+	 * 좌표 후기를 하루에 남길 수 있는 수를 넘지 않는지. 같은 밤 1km 안의 내 후기를 고쳐 쓰는 것이면 늘 된다.
+	 * 한국 시간 오늘 자정부터 새로 만든 후기를 센다. 지운 후기는 세지 않는다.
+	 */
+	public void validateDailyLimit(Long memberId, double latitude, double longitude, LocalDate nightDate) {
+		if (findSamePlace(memberId, latitude, longitude, nightDate).isPresent()) {
+			return;
+		}
+		Instant midnight = clock.instant().atZone(NightDates.ZONE).toLocalDate().atStartOfDay(NightDates.ZONE)
+			.toInstant();
+		long today = observationReportRepository.countByMember_IdAndSpotIsNullAndCreatedAtGreaterThanEqual(
+			memberId, midnight);
+		if (today >= DAILY_PLACE_REPORTS) {
+			throw new ReportException(ReportErrorCode.DAILY_PLACE_REPORT_LIMIT, "memberId=" + memberId);
+		}
+	}
+
 	/** 같은 사람이 같은 밤에 이미 남겼으면 그 후기를 고쳐 쓴다. id는 그대로다 */
 	public ObservationReport save(Member member, ObservationSpot spot, LocalDate nightDate, ReportOutcome outcome,
 		Set<ReportCondition> conditions, String text) {
@@ -90,14 +113,12 @@ public class ReportDomainService {
 
 	/**
 	 * 좌표 후기를 남긴다. 같은 사람이 같은 밤 1km 안에 남긴 좌표 후기가 있으면 가장 가까운 것을 새 자리와 내용으로
-	 * 고쳐 쓴다. 같은 회원이 동시에 보낸 요청이 둘 다 새로 넣지 않도록 부르는 쪽에서 회원 줄을 잠가 둔다.
+	 * 고쳐 쓴다. 새로 만들 때는 하루 상한을 센다. 같은 회원이 동시에 보낸 요청이 둘 다 새로 넣거나 상한을 함께
+	 * 넘지 않도록 부르는 쪽에서 회원 줄을 잠가 둔다.
 	 */
 	public ObservationReport saveAt(Member member, double latitude, double longitude, boolean locationPublic,
 		String areaName, LocalDate nightDate, ReportOutcome outcome, Set<ReportCondition> conditions, String text) {
-		Optional<ObservationReport> samePlace = observationReportRepository
-			.findAllByMember_IdAndSpotIsNullAndNightDate(member.getId(), nightDate).stream()
-			.filter(report -> distanceKm(report, latitude, longitude) <= SAME_PLACE_KM)
-			.min(Comparator.comparingDouble(report -> distanceKm(report, latitude, longitude)));
+		Optional<ObservationReport> samePlace = findSamePlace(member.getId(), latitude, longitude, nightDate);
 		if (samePlace.isPresent()) {
 			ObservationReport report = samePlace.get();
 			report.moveTo(latitude, longitude, areaName);
@@ -105,8 +126,16 @@ public class ReportDomainService {
 			report.rewrite(outcome, conditions, text, clock.instant());
 			return report;
 		}
+		validateDailyLimit(member.getId(), latitude, longitude, nightDate);
 		return observationReportRepository.save(ObservationReport.at(member, latitude, longitude, locationPublic,
 			areaName, nightDate, outcome, conditions, text, clock.instant()));
+	}
+
+	private Optional<ObservationReport> findSamePlace(Long memberId, double latitude, double longitude,
+		LocalDate nightDate) {
+		return observationReportRepository.findAllByMember_IdAndSpotIsNullAndNightDate(memberId, nightDate).stream()
+			.filter(report -> distanceKm(report, latitude, longitude) <= SAME_PLACE_KM)
+			.min(Comparator.comparingDouble(report -> distanceKm(report, latitude, longitude)));
 	}
 
 	/** 붙은 사진이 신고로 가려졌을 때 그 후기의 정확한 위치를 남에게서 거둔다 */

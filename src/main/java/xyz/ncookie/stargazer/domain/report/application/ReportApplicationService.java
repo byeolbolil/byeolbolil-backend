@@ -35,6 +35,7 @@ import xyz.ncookie.stargazer.domain.report.entity.ReportLocation;
 import xyz.ncookie.stargazer.domain.report.entity.ReportOutcome;
 import xyz.ncookie.stargazer.domain.report.exception.ReportErrorCode;
 import xyz.ncookie.stargazer.domain.report.exception.ReportException;
+import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
 import xyz.ncookie.stargazer.domain.spot.domain.ObservationSpotDomainService;
 import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 
@@ -53,6 +54,7 @@ public class ReportApplicationService {
 	private final MemberDomainService memberDomainService;
 	private final MediaDomainService mediaDomainService;
 	private final GeocodeDomainService geocodeDomainService;
+	private final SkyLightDomainService skyLightDomainService;
 	private final TransactionTemplate transactionTemplate;
 
 	public ReportApplicationService(
@@ -61,6 +63,7 @@ public class ReportApplicationService {
 		MemberDomainService memberDomainService,
 		MediaDomainService mediaDomainService,
 		GeocodeDomainService geocodeDomainService,
+		SkyLightDomainService skyLightDomainService,
 		PlatformTransactionManager transactionManager
 	) {
 		this.reportDomainService = reportDomainService;
@@ -68,6 +71,7 @@ public class ReportApplicationService {
 		this.memberDomainService = memberDomainService;
 		this.mediaDomainService = mediaDomainService;
 		this.geocodeDomainService = geocodeDomainService;
+		this.skyLightDomainService = skyLightDomainService;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
 
@@ -127,9 +131,13 @@ public class ReportApplicationService {
 	/**
 	 * 좌표에 후기를 남긴다. 지역 이름은 트랜잭션 밖에서 먼저 찾고, 찾지 못해도 후기는 저장한다.
 	 * 같은 밤 1km 안의 내 좌표 후기는 고쳐 쓰므로, 같은 회원의 요청이 동시에 와도 둘 다 새로 넣지 않게 회원 줄을 잠근다.
+	 * 하루 상한은 지명 서버를 부르기 전에 한 번 보고, 잠근 뒤에 다시 센다.
 	 */
 	public PlacedReportResponse saveAt(SavePlaceReportCommand command) {
+		skyLightDomainService.requireSupported(command.latitude(), command.longitude());
 		reportDomainService.validateNight(command.nightDate());
+		reportDomainService.validateDailyLimit(command.memberId(), command.latitude(), command.longitude(),
+			command.nightDate());
 		String areaName = findAreaName(command.latitude(), command.longitude());
 		return transactionTemplate.execute(status -> {
 			Member member = memberDomainService.findByIdForUpdate(command.memberId());
@@ -148,6 +156,9 @@ public class ReportApplicationService {
 		ObservationReport current = reportDomainService.findOwnById(command.memberId(), command.reportId());
 		if (command.touchesLocation()) {
 			reportDomainService.validateMovable(current);
+		}
+		if (command.moves()) {
+			skyLightDomainService.requireSupported(command.latitude(), command.longitude());
 		}
 		String areaName = null;
 		if (command.moves()) {

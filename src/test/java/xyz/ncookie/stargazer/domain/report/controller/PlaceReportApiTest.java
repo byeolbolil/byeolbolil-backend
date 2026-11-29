@@ -3,6 +3,7 @@ package xyz.ncookie.stargazer.domain.report.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -197,6 +198,39 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
+		@DisplayName("한국 밖의 좌표는 400이고 지명 서버를 부르지 않는다")
+		void outsideKorea() {
+			assertThat(post(member, body(0, 0, "2026-11-27", true))).hasStatus(400).bodyJson()
+				.isLenientlyEqualTo("""
+					{ "message": "지금은 한국 안의 위치만 볼 수 있습니다." }
+					""");
+			assertThat(post(member, body(48.8584, 2.2945, "2026-11-27", false))).hasStatus(400);
+			assertThat(reportRepository.count()).isZero();
+		}
+
+		@Test
+		@DisplayName("새 좌표 후기는 한국 시간 하루에 10개까지이고 넘으면 429다. 같은 자리를 고쳐 쓰는 것과 다음 날은 된다")
+		void dailyLimit() {
+			externalApi.photonReverseFails();
+			// 0.02도(약 2.2km)씩 떨어뜨려 모두 새 후기로 남긴다
+			for (int i = 0; i < 10; i++) {
+				assertThat(post(member, body(37.0 + i * 0.02, 128.0, "2026-11-27", false))).hasStatusOk();
+			}
+
+			assertThat(post(member, body(37.5, 128.0, "2026-11-27", false))).hasStatus(429).bodyJson()
+				.isLenientlyEqualTo("""
+					{ "message": "좌표 후기는 하루 10개까지 남길 수 있습니다." }
+					""");
+			assertThat(post(member, body(37.0, 128.001, "2026-11-27", false))).hasStatusOk();
+			assertThat(post(stranger, body(37.5, 128.0, "2026-11-27", false))).hasStatusOk();
+			assertThat(reportRepository.count()).isEqualTo(11);
+
+			// 한국 시간 11-29 00:30
+			clock.setTo(Instant.parse("2026-11-28T15:30:00Z"));
+			assertThat(post(member, body(37.5, 128.0, "2026-11-27", false))).hasStatusOk();
+		}
+
+		@Test
 		@DisplayName("좌표가 없거나 범위 밖이면 400이다")
 		void invalidCoordinates() {
 			assertThat(post(member, body(91, 128.7392, "2026-11-27", false))).hasStatus(400);
@@ -303,6 +337,19 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 				""")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
 				{ "data": { "latitude": 37.5, "longitude": 128.5, "areaName": "강릉시 왕산면" } }
 				""");
+		}
+
+		@Test
+		@DisplayName("한국 밖으로 옮기면 400이고 자리는 그대로다")
+		void movesOutsideKorea() {
+			externalApi.photonReverseReturns("reverse-anbandegi-20261125.json");
+			long id = idOf(post(member, body(37.6227, 128.7392, "2026-11-27", false)));
+
+			assertThat(put(member, id, """
+				{ "outcome": "CLEAR", "latitude": 35.6762, "longitude": 139.6503 }
+				""")).hasStatus(400);
+			assertThat(get(member, "/api/v1/reports/" + id)).bodyJson()
+				.isLenientlyEqualTo("{ \"data\": { \"latitude\": 37.6227 } }");
 		}
 
 		@Test
@@ -460,7 +507,9 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 		void paging() {
 			externalApi.photonReverseReturns("reverse-anbandegi-20261125.json");
 			LocalDate night = LocalDate.of(2026, 11, 28);
+			// 하루 상한(10개)에 걸리지 않게 하루씩 지나며 남긴다
 			for (int i = 0; i < 21; i++) {
+				clock.setTo(Instant.parse("2026-11-28T12:00:00Z").plus(Duration.ofDays(i)));
 				assertThat(post(member, body(37.505, 128.505, night.minusDays(i).toString(), false))).hasStatusOk();
 			}
 
@@ -519,8 +568,9 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 		void paging() {
 			externalApi.photonReverseReturns("reverse-anbandegi-20261125.json");
 			LocalDate night = LocalDate.of(2026, 11, 28);
+			// 하루 상한(10개)에 걸리지 않게 하루씩 지나며 남긴다
 			for (int i = 0; i < 21; i++) {
-				clock.setTo(Instant.parse("2026-11-28T12:00:00Z").plusSeconds(i));
+				clock.setTo(Instant.parse("2026-11-28T12:00:00Z").plus(Duration.ofDays(i)));
 				post(member, body(37.505, 128.505, night.minusDays(i).toString(), false));
 			}
 

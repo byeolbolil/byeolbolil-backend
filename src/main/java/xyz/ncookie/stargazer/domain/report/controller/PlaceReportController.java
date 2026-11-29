@@ -53,8 +53,9 @@ public class PlaceReportController {
 	@ApiResponses({
 		@ApiResponse(responseCode = "200", description = "저장한 후기. 내 후기라 정확한 좌표가 온다",
 			content = @Content(schema = @Schema(implementation = PlacedReportResponse.class))),
-		@ApiResponse(responseCode = "400", description = "좌표나 outcome이 없거나 잘못됐다. 아직 오지 않은 밤이다"),
-		@ApiResponse(responseCode = "401", description = "로그인하지 않았다")
+		@ApiResponse(responseCode = "400", description = "좌표나 outcome이 없거나 잘못됐다. 한국 밖이다. 아직 오지 않은 밤이다"),
+		@ApiResponse(responseCode = "401", description = "로그인하지 않았다"),
+		@ApiResponse(responseCode = "429", description = "오늘 새로 남길 수 있는 좌표 후기 수를 넘었다")
 	})
 	@SecurityRequirement(name = "bearer-jwt")
 	@PostMapping
@@ -135,7 +136,7 @@ public class PlaceReportController {
 	@ApiResponses({
 		@ApiResponse(responseCode = "200", description = "고친 후기",
 			content = @Content(schema = @Schema(implementation = PlacedReportResponse.class))),
-		@ApiResponse(responseCode = "400", description = "값이 잘못됐거나, 명소 후기에 위치나 공개 여부를 보냈다"),
+		@ApiResponse(responseCode = "400", description = "값이 잘못됐거나, 한국 밖으로 옮기거나, 명소 후기에 위치나 공개 여부를 보냈다"),
 		@ApiResponse(responseCode = "401", description = "로그인하지 않았다"),
 		@ApiResponse(responseCode = "403", description = "다른 사람의 후기다"),
 		@ApiResponse(responseCode = "404", description = "없는 후기다")
