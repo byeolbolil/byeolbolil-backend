@@ -253,6 +253,12 @@ they appear as untracked local files.
   Add a scenario for every new interaction and for every cross-screen bug, and confirm the bug's scenario fails on
   the code before the fix. This rule exists because a map showing a different night than the place view shipped,
   and a walkthrough step broke unnoticed, when only unit tests and spot screenshots were run.
+- **Frontend screens follow `docs/DESIGN.md` in the frontend repo (since 2026-11-30).** Font size, spacing, radius,
+  shadow and color come only from the tokens in `app/globals.css`; `pnpm lint:css` (stylelint) fails on anything else
+  in `components/**/*.css` and runs with the checks above before every screen commit. When no token fits, decide in
+  `DESIGN.md` whether to add one instead of writing a raw value. The same file holds the screen checklist (loading,
+  failure, empty states, sheets, tap targets) and the wording rules. This exists because sizes drifted to twenty font
+  sizes and colors that stayed blue in the red night mode.
 - **Decisions and trade-offs have to end up somewhere the repo can see.** Whenever work involves a real choice —
   a policy, a threshold, an approach with a discarded alternative — say so and point at the right home instead of
   leaving the reasoning in chat or in a GitHub issue that will be closed. A cloned repo must still explain itself.
