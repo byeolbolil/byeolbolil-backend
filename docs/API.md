@@ -1199,7 +1199,7 @@ GET /api/v1/spots/{spotId}/reports
 |---|---|---|
 | `createdAt` | string | 처음 남긴 시각(UTC). 고쳐 써도 바뀌지 않는다 |
 | `spotId`, `spotTitle` | integer, string \| null | 명소 후기면 그 명소. 좌표 후기는 `null` |
-| `areaName` | string \| null | 좌표 후기의 지역 이름. 남길 때 찾고, 지명 서버가 답하지 않으면 `null`로 저장한 뒤 고칠 때 다시 찾는다. 명소 후기는 `null` |
+| `areaName` | string \| null | 좌표 후기의 지역 이름(행정구역만). 남길 때 찾고, 지명 서버가 답하지 않거나 바쁘거나 행정구역을 모르는 곳이면 `null`로 저장한 뒤 고칠 때 다시 찾는다. 명소 후기는 `null` |
 | `locationPublic` | boolean | 남에게 정확한 자리가 보이는지. 명소 후기는 늘 `true`. 붙은 사진이 신고로 가려진 좌표 후기는 공개로 남겼어도 `false`다(내 후기에서도) |
 | `latitude`, `longitude` | number \| null | 자리. `locationPublic`이 `false`인 남의 후기에서는 `null`. 내 후기에는 늘 온다 |
 | `distanceKm` | integer \| null | 중심에서 대략의 거리. 1km 단위로 올리고 가장 가까워도 1이다. 근처 후기의 `nearby`에만 오고 나머지는 `null` |

@@ -60,4 +60,11 @@ public record GeocodePlace(
 		}
 		return String.join(" ", regions.subList(Math.max(0, regions.size() - 2), regions.size()));
 	}
+
+	/**
+	 * 행정구역만으로 지은 짧은 이름. {@link #areaName()}과 같지만 행정구역을 모르면 장소 이름 대신 null이다.
+	 */
+	public String regionName() {
+		return regions.isEmpty() ? null : areaName();
+	}
 }

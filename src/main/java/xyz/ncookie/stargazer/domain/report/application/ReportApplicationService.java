@@ -246,10 +246,10 @@ public class ReportApplicationService {
 		return ReportMapResponse.from(reportDomainService.countForMap());
 	}
 
-	/** 지역 이름을 찾는다. 지명 서버가 답하지 않거나 바쁘면 비워 두고 후기는 그대로 저장한다 */
+	/** 행정구역 이름을 찾는다. 지명 서버가 답하지 않거나 바쁘면 비워 두고 후기는 그대로 저장한다 */
 	private String findAreaName(double latitude, double longitude) {
 		try {
-			return geocodeDomainService.findAreaName(latitude, longitude).orElse(null);
+			return geocodeDomainService.findRegionName(latitude, longitude).orElse(null);
 		} catch (RuntimeException e) {
 			log.warn("후기의 지역 이름을 찾지 못했습니다: {}", e.getMessage());
 			return null;
