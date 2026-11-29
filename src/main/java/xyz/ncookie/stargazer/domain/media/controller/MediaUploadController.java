@@ -57,4 +57,29 @@ public class MediaUploadController {
 		return mediaApplicationService.createUpload(
 			CreateMediaUploadCommand.from(principal.getMemberId(), spotId, nightDate, request));
 	}
+
+	@Operation(
+		summary = "후기 ID로 사진이나 영상 올릴 주소 받기",
+		description = "내 후기 하나에 붙일 자리를 만든다. 좌표 후기는 이쪽으로 붙이고, 명소 후기도 된다. "
+			+ "나머지는 명소와 밤으로 고르는 것과 같다."
+	)
+	@ApiResponses({
+		@ApiResponse(responseCode = "200", description = "업로드 주소"),
+		@ApiResponse(responseCode = "400", description = "형식, 크기, 길이가 맞지 않거나 이미 세 개다"),
+		@ApiResponse(responseCode = "401", description = "로그인하지 않았다"),
+		@ApiResponse(responseCode = "403", description = "다른 사람의 후기나 장비 묶음이다"),
+		@ApiResponse(responseCode = "404", description = "없는 후기다"),
+		@ApiResponse(responseCode = "429", description = "오늘 올릴 수 있는 수를 넘었다"),
+		@ApiResponse(responseCode = "503", description = "저장소가 꺼져 있다")
+	})
+	@SecurityRequirement(name = "bearer-jwt")
+	@PostMapping("/api/v1/reports/{reportId}/media")
+	public MediaUploadResponse createUploadForReport(
+		@Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
+		@Parameter(description = "후기 ID", example = "12") @PathVariable Long reportId,
+		@Valid @RequestBody CreateMediaUploadRequest request
+	) {
+		return mediaApplicationService.createUpload(
+			CreateMediaUploadCommand.forReport(principal.getMemberId(), reportId, request));
+	}
 }

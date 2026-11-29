@@ -184,12 +184,12 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 403 | 다른 사람의 구독입니다. | 푸시 구독 지우기 |
 | 403 | 다른 사람이 올린 사진입니다. | 올렸다고 알리기, 사진 지우기 |
 | 403 | 다른 사람의 장비 묶음입니다. | 장비 묶음 고치기와 지우기, 사진 업로드 주소 받기 |
-| 403 | 다른 사람의 후기입니다. | 후기 ID로 고치기와 지우기 |
+| 403 | 다른 사람의 후기입니다. | 후기 ID로 고치기와 지우기, 후기 ID로 사진 업로드 주소 받기 |
 | 404 | 요청한 경로를 찾을 수 없습니다. | 없는 경로 |
 | 404 | 해당 ID의 북마크 데이터를 찾을 수 없습니다. | 북마크 수정, 삭제 |
 | 404 | 해당 ID의 명소 데이터를 찾을 수 없습니다. | 북마크 추가, 한 장소의 이번 주 밤, 관측 후기. 목록에서 뺀 명소도 같다 |
 | 404 | 그 밤에 남긴 후기가 없습니다. | 관측 후기 지우기, 사진 업로드 주소 받기 |
-| 404 | 없는 후기입니다. | 후기 하나, 후기 ID로 고치기와 지우기 |
+| 404 | 없는 후기입니다. | 후기 하나, 후기 ID로 고치기와 지우기, 후기 ID로 사진 업로드 주소 받기 |
 | 404 | 사진이나 영상을 찾을 수 없습니다. | 올렸다고 알리기, 사진 지우기, 신고(이미 가려졌거나 아직 올리는 중일 때도) |
 | 404 | 장비 묶음을 찾을 수 없습니다. | 장비 묶음 고치기와 지우기, 사진 업로드 주소 받기 |
 | 404 | 사용자를 찾을 수 없습니다 | 토큰의 회원이 지워졌을 때 |
@@ -303,6 +303,7 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | GET | `/api/v1/reports/{reportId}` | 선택 | 후기 하나 |
 | PUT | `/api/v1/reports/{reportId}` | 필요 | 내 후기 고치기 |
 | DELETE | `/api/v1/reports/{reportId}` | 필요 | 내 후기 지우기 |
+| POST | `/api/v1/reports/{reportId}/media` | 필요 | 후기 ID로 사진이나 영상의 업로드 주소 받기 |
 | GET | `/api/v1/reports/nearby` | 선택 | 근처 후기 |
 | GET | `/api/v1/reports/recent` | 선택 | 전국 최근 후기 |
 | GET | `/api/v1/reports/map` | 없음 | 지도의 후기 레이어 |
@@ -1340,7 +1341,8 @@ GET /api/v1/reports/map
 그 밤의 후기를 먼저 남긴 사람이 그 후기에 붙인다. 후기 없이 사진만 올리지는 않는다. 서버는 파일을 받지 않는다.
 업로드 주소를 받아 클라이언트가 저장소(Cloudflare R2)에 바로 올리고, 다 올린 뒤 서버에 알린다.
 
-1. `POST /api/v1/spots/{spotId}/reports/{nightDate}/media`로 업로드 주소 둘을 받는다.
+1. `POST /api/v1/spots/{spotId}/reports/{nightDate}/media`로 업로드 주소 둘을 받는다. 좌표 후기는
+   `POST /api/v1/reports/{reportId}/media`로 받는다. 이 주소는 명소 후기에도 쓸 수 있고, 남의 후기면 403이다.
 2. `uploadUrl`에 본 파일을, `thumbUploadUrl`에 작은 사진을 `PUT` 한다. 헤더는 `Content-Type` 하나만 붙인다.
    본 파일은 응답의 `contentType`, 작은 사진은 `image/jpeg`이다. 크기와 형식이 서명에 들어 있어서, 알려 준 것과
    다른 파일은 저장소가 403으로 거절한다. 주소는 15분 뒤 만료된다.
@@ -1423,6 +1425,7 @@ POST /api/v1/media/{mediaId}/flags
 | `AD` | 광고 |
 | `ABUSE` | 욕설 |
 | `OFFENSIVE` | 불쾌한 사진 |
+| `PRIVATE_LOCATION` | 사유지나 개인 위치 |
 
 내용 자체가 부적절할 때만 받는다. 장비나 글이 실제와 다르다는 것으로는 받지 않는다. 한 사람이 한 장에 한 번, 남이 올린
 것만 신고한다. 세 건이 쌓이면 가려져 `recent`에서 빠지고, 그 후기의 글도 남에게 보이지 않는다. 글은 따로 신고하지 않고
@@ -1433,7 +1436,8 @@ POST /api/v1/media/{mediaId}/flags
 관리자 화면은 따로 없고 이 API를 직접 부른다. 관리자가 아니면 403이다.
 
 - `GET /api/v1/admin/media/hidden`: 가려진 것을 늦게 올린 것부터 준다. 항목마다 `media`(위의 객체), `reportId`,
-  `spotId`, `spotName`, `nightDate`, `memberId`, `nickname`, `text`, `flags`(사유별 신고 수)가 온다.
+  `spotId`, `spotName`(좌표 후기면 둘 다 `null`), `areaName`(좌표 후기의 지역 이름), `nightDate`, `memberId`,
+  `nickname`, `text`, `flags`(사유별 신고 수)가 온다.
 - `POST /api/v1/admin/media/{mediaId}/restore`: 다시 보이게 하고 쌓인 신고를 비운다.
 - `DELETE /api/v1/admin/media/{mediaId}`: 자리와 파일을 지운다.
 

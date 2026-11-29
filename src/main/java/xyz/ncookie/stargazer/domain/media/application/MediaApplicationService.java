@@ -69,9 +69,7 @@ public class MediaApplicationService {
 	public MediaUploadResponse createUpload(CreateMediaUploadCommand command) {
 		mediaDomainService.validateStorageEnabled();
 		Member member = memberDomainService.findByIdForUpdate(command.memberId());
-		observationSpotDomainService.findById(command.spotId());
-		ObservationReport report = reportDomainService.findOwn(command.memberId(), command.spotId(),
-			command.nightDate());
+		ObservationReport report = findTargetReport(command);
 		mediaDomainService.validateFile(command.kind(), command.contentType(), command.size(), command.thumbSize(),
 			command.durationSeconds());
 		mediaDomainService.validateReportSlots(report.getId());
@@ -90,6 +88,15 @@ public class MediaApplicationService {
 		PresignedUpload thumb = mediaDomainService.presignThumb(media);
 		return new MediaUploadResponse(media.getId(), main.url(), media.getContentType(), thumb.url(),
 			main.expiresAt().toString());
+	}
+
+	/** 후기 ID로 고르면 명소 후기든 좌표 후기든 내 것이어야 하고, 명소와 밤으로 고르면 그 밤의 내 명소 후기다 */
+	private ObservationReport findTargetReport(CreateMediaUploadCommand command) {
+		if (command.reportId() != null) {
+			return reportDomainService.findOwnById(command.memberId(), command.reportId());
+		}
+		observationSpotDomainService.findById(command.spotId());
+		return reportDomainService.findOwn(command.memberId(), command.spotId(), command.nightDate());
 	}
 
 	/**
@@ -144,8 +151,9 @@ public class MediaApplicationService {
 			return new HiddenMediaResponse(
 				MediaResponse.from(media, mediaDomainService::publicUrl),
 				report.getId(),
-				report.getSpot().getId(),
-				report.getSpot().getTitle(),
+				report.isSpotReport() ? report.getSpot().getId() : null,
+				report.isSpotReport() ? report.getSpot().getTitle() : null,
+				report.getAreaName(),
 				report.getNightDate().toString(),
 				media.getMember().getId(),
 				media.getMember().getNickname(),
