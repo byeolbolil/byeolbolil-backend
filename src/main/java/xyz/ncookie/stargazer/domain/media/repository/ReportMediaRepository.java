@@ -52,6 +52,29 @@ public interface ReportMediaRepository extends JpaRepository<ReportMedia, Long> 
 		+ "where m.id = :mediaId and m.hidden = false and m.flagCount >= :threshold")
 	int hideIfFlagged(@Param("mediaId") Long mediaId, @Param("threshold") int threshold);
 
+	/** 명소별 남에게 보이는 사진 수. [spotId, 수] 쌍이고 사진이 없는 명소는 나오지 않는다. 명소 후기의 것만 센다 */
+	@Query("select r.spot.id, count(m) from ReportMedia m join m.report r where r.spot.id in :spotIds "
+		+ "and m.kind = :kind and m.status = :status and m.hidden = false group by r.spot.id")
+	List<Object[]> countVisibleBySpotIds(@Param("spotIds") Collection<Long> spotIds, @Param("kind") MediaKind kind,
+		@Param("status") MediaStatus status);
+
+	/**
+	 * 명소마다 남에게 보이는 사진 가운데 다녀온 밤이 늦은 것부터 limit개의 [mediaId, spotId] 쌍. 같은 밤이면 나중에 올린 것이 먼저다.
+	 * 명소별로 따로 묻지 않도록 윈도 함수로 한 번에 자른다(MySQL 8).
+	 */
+	@Query(value = "select t.id, t.spot_id from ("
+		+ "select m.id as id, r.spot_id as spot_id, row_number() over ("
+		+ "partition by r.spot_id order by r.night_date desc, m.created_at desc, m.id desc) as rn "
+		+ "from observation_report_photo m join observation_report r on r.id = m.report_id "
+		+ "where r.spot_id in (:spotIds) and m.kind = 'PHOTO' and m.status = 'READY' and m.hidden = false) t "
+		+ "where t.rn <= :limit order by t.spot_id, t.rn", nativeQuery = true)
+	List<Object[]> findLatestVisibleIdsBySpotIds(@Param("spotIds") Collection<Long> spotIds,
+		@Param("limit") int limit);
+
+	/** 후기와 올린 사람을 함께 읽는다. 순서는 정하지 않는다 */
+	@Query("select m from ReportMedia m join fetch m.report join fetch m.member where m.id in :ids")
+	List<ReportMedia> findAllWithReportAndMemberByIdIn(@Param("ids") Collection<Long> ids);
+
 	/** 관리자가 볼 가려진 것. 늦게 올린 것부터, 후기와 명소와 작성자를 함께 읽는다 */
 	@EntityGraph(attributePaths = {"report", "report.spot", "member"})
 	@Query("select m from ReportMedia m where m.hidden = true order by m.id desc")
