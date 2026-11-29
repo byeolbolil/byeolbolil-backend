@@ -20,6 +20,7 @@ import xyz.ncookie.stargazer.domain.media.entity.ReportMedia;
 import xyz.ncookie.stargazer.domain.member.domain.MemberDomainService;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
 import xyz.ncookie.stargazer.domain.report.application.dto.FindNearbyReportsCommand;
+import xyz.ncookie.stargazer.domain.report.application.dto.PhotoSummaryCommand;
 import xyz.ncookie.stargazer.domain.report.application.dto.SavePlaceReportCommand;
 import xyz.ncookie.stargazer.domain.member.exception.MemberErrorCode;
 import xyz.ncookie.stargazer.domain.member.exception.MemberException;
@@ -28,6 +29,7 @@ import xyz.ncookie.stargazer.domain.report.application.dto.UpdateReportCommand;
 import xyz.ncookie.stargazer.domain.report.domain.ReportDomainService;
 import xyz.ncookie.stargazer.domain.report.domain.ReportDomainService.ReportPage;
 import xyz.ncookie.stargazer.domain.report.dto.response.NearbyReportsResponse;
+import xyz.ncookie.stargazer.domain.report.dto.response.PhotoSummaryResponse;
 import xyz.ncookie.stargazer.domain.report.dto.response.PlacedReportResponse;
 import xyz.ncookie.stargazer.domain.report.dto.response.RecentReportsResponse;
 import xyz.ncookie.stargazer.domain.report.dto.response.ReportMapResponse;
@@ -327,6 +329,38 @@ public class ReportApplicationService {
 		return new MemberProfileResponse(member.getId(), member.getNickname(), moon, nights,
 			mediaDomainService.countVisiblePhotos(memberId),
 			slice.getNumber(), slice.getSize(), slice.hasNext(), reports);
+	}
+
+	/** 한 명소의 사진 미리보기에 싣는 수. 목록 줄에 작게 붙이는 용도라 다섯이면 넉넉하다 */
+	static final int PHOTO_SUMMARY_LATEST = 5;
+
+	/**
+	 * 명소 여럿의 최근 사진과 수. 명소 후기에 붙은, 남에게 보이는 사진만이다(publicContent와 같은 기준).
+	 * 명소 수와 상관없이 쿼리 셋으로 끝난다. 없는 명소와 사진이 없는 명소는 빠진다.
+	 */
+	@Transactional(readOnly = true)
+	public PhotoSummaryResponse getPhotoSummary(PhotoSummaryCommand command) {
+		Map<Long, Long> counts = mediaDomainService.countVisiblePhotosBySpot(command.spotIds());
+		Map<Long, List<ReportMedia>> latest = mediaDomainService.findLatestVisiblePhotosBySpot(
+			command.spotIds(), PHOTO_SUMMARY_LATEST);
+		List<PhotoSummaryResponse.SpotPhotos> spots = command.spotIds().stream()
+			.filter(spotId -> counts.containsKey(spotId) && latest.containsKey(spotId))
+			.map(spotId -> new PhotoSummaryResponse.SpotPhotos(spotId, counts.get(spotId),
+				latest.get(spotId).stream().map(this::toSummaryPhoto).toList()))
+			.toList();
+		return new PhotoSummaryResponse(spots);
+	}
+
+	private PhotoSummaryResponse.Photo toSummaryPhoto(ReportMedia media) {
+		return new PhotoSummaryResponse.Photo(
+			media.getId(),
+			media.getReport().getId(),
+			mediaDomainService.publicUrl(media.getObjectKey()),
+			mediaDomainService.publicUrl(media.getThumbKey()),
+			media.getWidth(),
+			media.getHeight(),
+			media.getMember().getNickname(),
+			media.getReport().getNightDate().toString());
 	}
 
 	private Map<Long, MoonStage> moonsOf(List<ObservationReport> reports) {

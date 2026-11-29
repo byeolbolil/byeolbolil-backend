@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,6 +25,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import xyz.ncookie.stargazer.domain.report.application.ReportApplicationService;
 import xyz.ncookie.stargazer.domain.report.application.dto.FindNearbyReportsCommand;
+import xyz.ncookie.stargazer.domain.report.application.dto.PhotoSummaryCommand;
 import xyz.ncookie.stargazer.domain.report.application.dto.SavePlaceReportCommand;
 import xyz.ncookie.stargazer.domain.report.application.dto.UpdateReportCommand;
 import xyz.ncookie.stargazer.domain.report.dto.request.CreatePlaceReportRequest;
@@ -31,6 +33,7 @@ import xyz.ncookie.stargazer.domain.report.dto.request.NearbyReportsRequest;
 import xyz.ncookie.stargazer.domain.report.dto.request.RecentReportsRequest;
 import xyz.ncookie.stargazer.domain.report.dto.request.UpdateReportRequest;
 import xyz.ncookie.stargazer.domain.report.dto.response.NearbyReportsResponse;
+import xyz.ncookie.stargazer.domain.report.dto.response.PhotoSummaryResponse;
 import xyz.ncookie.stargazer.domain.report.dto.response.PlacedReportResponse;
 import xyz.ncookie.stargazer.domain.report.dto.response.RecentReportsResponse;
 import xyz.ncookie.stargazer.domain.report.dto.response.ReportMapResponse;
@@ -112,6 +115,24 @@ public class PlaceReportController {
 	@GetMapping("/map")
 	public ReportMapResponse map() {
 		return reportApplicationService.getMap();
+	}
+
+	@Operation(
+		summary = "명소별 최근 사진",
+		description = "여러 명소의 최근 사진을 한 번에 받는다. 명소 후기에 붙은 사진 중 남에게 보이는 것(올리기가 끝났고 "
+			+ "가려지지 않은 사진, 영상 제외)만이다. latest는 다녀온 밤이 늦은 것부터 최대 5개, 같은 밤이면 나중에 올린 것이 "
+			+ "먼저다. 사진이 없는 명소와 없는 명소 번호는 spots에서 빠진다. 로그인하지 않아도 볼 수 있다."
+	)
+	@ApiResponses({
+		@ApiResponse(responseCode = "200", description = "명소별 사진",
+			content = @Content(schema = @Schema(implementation = PhotoSummaryResponse.class))),
+		@ApiResponse(responseCode = "400", description = "spotIds가 없거나 비었다. 숫자가 아닌 값이 있다. 중복을 뺀 수가 50개를 넘는다")
+	})
+	@GetMapping("/photos/summary")
+	public PhotoSummaryResponse photoSummary(
+		@Parameter(description = "명소 ID를 쉼표로 구분, 1~50개", example = "1,2,3") @RequestParam String spotIds
+	) {
+		return reportApplicationService.getPhotoSummary(PhotoSummaryCommand.from(spotIds));
 	}
 
 	@Operation(summary = "후기 하나", description = "내 후기면 정확한 좌표와 글, 가려진 사진까지 온다. 로그인하지 않아도 볼 수 있다.")

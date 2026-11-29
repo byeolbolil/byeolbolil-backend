@@ -195,6 +195,36 @@ public class MediaDomainService {
 		return mediaRepository.countVisibleByMemberId(memberId, MediaKind.PHOTO, MediaStatus.READY);
 	}
 
+	/** 명소별 남에게 보이는 사진 수. 사진이 없는 명소는 들어 있지 않다 */
+	public Map<Long, Long> countVisiblePhotosBySpot(Collection<Long> spotIds) {
+		Map<Long, Long> counts = new HashMap<>();
+		for (Object[] row : mediaRepository.countVisibleBySpotIds(spotIds, MediaKind.PHOTO, MediaStatus.READY)) {
+			counts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+		}
+		return counts;
+	}
+
+	/**
+	 * 명소별로 남에게 보이는 사진 가운데 다녀온 밤이 늦은 것부터 limit개. 같은 밤이면 나중에 올린 것이 먼저다.
+	 * 쿼리는 명소 수와 상관없이 둘이다. 후기와 올린 사람을 함께 읽어 둔다.
+	 */
+	public Map<Long, List<ReportMedia>> findLatestVisiblePhotosBySpot(Collection<Long> spotIds, int limit) {
+		Map<Long, List<ReportMedia>> bySpot = new HashMap<>();
+		List<Object[]> rows = mediaRepository.findLatestVisibleIdsBySpotIds(spotIds, limit);
+		if (rows.isEmpty()) {
+			return bySpot;
+		}
+		Map<Long, ReportMedia> loaded = new HashMap<>();
+		mediaRepository.findAllWithReportAndMemberByIdIn(
+			rows.stream().map(row -> ((Number) row[0]).longValue()).toList())
+			.forEach(media -> loaded.put(media.getId(), media));
+		for (Object[] row : rows) {
+			bySpot.computeIfAbsent(((Number) row[1]).longValue(), id -> new java.util.ArrayList<>())
+				.add(loaded.get(((Number) row[0]).longValue()));
+		}
+		return bySpot;
+	}
+
 	/** 후기 여럿에 붙은 완료된 것을 후기별로 묶는다. 가린 것도 들어 있다 */
 	public Map<Long, List<ReportMedia>> findReadyByReport(Collection<Long> reportIds) {
 		Map<Long, List<ReportMedia>> byReport = new HashMap<>();
