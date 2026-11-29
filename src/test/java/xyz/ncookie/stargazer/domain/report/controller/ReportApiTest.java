@@ -107,6 +107,7 @@ class ReportApiTest extends IntegrationTestSupport {
 				  "data": {
 				    "reportId": %d,
 				    "nightDate": "2026-11-27",
+				    "createdAt": "2026-11-28T12:00:00Z",
 				    "spotId": 1,
 				    "spotName": "강릉 안반데기",
 				    "memberId": %d,
@@ -133,6 +134,22 @@ class ReportApiTest extends IntegrationTestSupport {
 				{ "data": { "reportId": %d, "outcome": "CLOUDED", "conditions": [] } }
 				""".formatted(first));
 			assertThat(reportRepository.count()).isEqualTo(1);
+		}
+
+		@Test
+		@DisplayName("createdAt은 처음 남긴 시각이고 고쳐 써도 바뀌지 않는다")
+		void keepsCreatedAtOnRewrite() {
+			put(member, ANBANDEGI, "2026-11-27", "{ \"outcome\": \"CLEAR\" }");
+			clock.setTo(Instant.parse("2026-11-28T13:30:00Z"));
+
+			MvcTestResult second = put(member, ANBANDEGI, "2026-11-27", "{ \"outcome\": \"CLOUDED\" }");
+
+			assertThat(second).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+				{ "data": { "outcome": "CLOUDED", "createdAt": "2026-11-28T12:00:00Z" } }
+				""");
+			assertThat(list(member, ANBANDEGI)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+				{ "data": { "mine": [ { "createdAt": "2026-11-28T12:00:00Z" } ] } }
+				""");
 		}
 
 		@Test
@@ -299,9 +316,9 @@ class ReportApiTest extends IntegrationTestSupport {
 				    "total": 3,
 				    "counts": { "CLEAR": 2, "PARTLY": 0, "CLOUDED": 0, "NO_ACCESS": 1 },
 				    "recent": [
-				      { "reportId": %d, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": %d, "nickname": "별지기", "moon": "CRESCENT", "outcome": "CLEAR", "conditions": [], "text": null, "media": [] },
-				      { "reportId": %d, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": %d, "nickname": "지나가는 사람", "moon": "CRESCENT", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
-				      { "reportId": %d, "nightDate": "2026-11-25", "spotId": 1, "spotName": "강릉 안반데기", "memberId": %d, "nickname": "별지기", "moon": "CRESCENT", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
+				      { "reportId": %d, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "spotId": 1, "spotName": "강릉 안반데기", "memberId": %d, "nickname": "별지기", "moon": "CRESCENT", "outcome": "CLEAR", "conditions": [], "text": null, "media": [] },
+				      { "reportId": %d, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "spotId": 1, "spotName": "강릉 안반데기", "memberId": %d, "nickname": "지나가는 사람", "moon": "CRESCENT", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
+				      { "reportId": %d, "nightDate": "2026-11-25", "createdAt": "2026-11-28T12:00:00Z", "spotId": 1, "spotName": "강릉 안반데기", "memberId": %d, "nickname": "별지기", "moon": "CRESCENT", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
 				    ],
 				    "mine": []
 				  }
