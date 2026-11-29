@@ -165,6 +165,7 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 400 | 후기는 열린 관측지에만 남길 수 있습니다. | 관측 후기. 체험 시설이나 목록에서 뺀 명소일 때 |
 | 400 | 명소 후기의 위치는 바꿀 수 없습니다. | 후기 고치기. 명소 후기에 `latitude`, `longitude`, `locationPublic`을 보냈을 때 |
 | 400 | spotId나 lat, lon 가운데 하나로 중심을 정해 주세요. | 근처 후기 |
+| 400 | spotIds는 명소 번호를 쉼표로 구분해 1개에서 50개까지 보내 주세요. | 명소별 최근 사진 |
 | 400 | 지원하지 않는 푸시 서비스입니다. | 푸시 구독 등록. `endpoint`가 FCM, Mozilla, Apple, WNS의 `https` 주소가 아닐 때 |
 | 400 | 구독 키가 올바르지 않습니다. | 푸시 구독 등록. `p256dh`가 P-256 공개키가 아니거나 `auth`가 16바이트가 아닐 때 |
 | 400 | 알림 기준은 GOOD이나 STRONG이어야 합니다. | 알림 설정 바꾸기 |
@@ -308,6 +309,7 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | POST | `/api/v1/reports/{reportId}/media` | 필요 | 후기 ID로 사진이나 영상의 업로드 주소 받기 |
 | GET | `/api/v1/reports/nearby` | 선택 | 근처 후기 |
 | GET | `/api/v1/reports/recent` | 선택 | 전국 최근 후기 |
+| GET | `/api/v1/reports/photos/summary` | 없음 | 여러 명소의 최근 사진과 수 |
 | GET | `/api/v1/reports/map` | 없음 | 지도의 후기 레이어 |
 | POST | `/api/v1/media/{mediaId}/complete` | 필요 | 올렸다고 알리기 |
 | DELETE | `/api/v1/media/{mediaId}` | 필요 | 내 사진이나 영상 지우기 |
@@ -1246,6 +1248,63 @@ GET /api/v1/reports/{reportId}
 ```
 
 로그인하지 않아도 볼 수 있다. 지도에서 "위치 보기"로 옮겨 갈 자리를 받을 때 쓴다. 없으면 404다.
+
+##### 명소별 최근 사진
+
+```
+GET /api/v1/reports/photos/summary?spotIds=1,2,3
+```
+
+후보 목록의 줄에 작은 사진을 붙이고 장소 화면 맨 위에 실제 사진을 보이려고, 여러 명소의 사진을 한 번에 받는다.
+로그인하지 않아도 된다. 밤 추천 응답에는 싣지 않았고 따로 불러야 한다(docs/decisions.md 2026-11-30).
+
+| 쿼리 | 타입 | 설명 |
+|---|---|---|
+| `spotIds` | string | 명소 ID를 쉼표로 구분. 중복을 뺀 수가 1~50개. 빠졌거나 비었거나 양의 정수가 아닌 값이 있거나 50개를 넘으면 400 |
+
+`data.spots`는 사진이 있는 명소만 보낸 순서대로 담는다. 사진이 하나도 없는 명소와 없는 명소 번호는 그냥 빠진다(404가
+아니다). 센 것과 보내는 것은 남에게 보이는 사진, 곧 올리기가 끝났고 신고로 가려지지 않은 사진이며 영상은 뺀다.
+명소 후기에 붙은 사진만이고 좌표 후기의 사진은 들어 있지 않다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `spotId` | integer | 명소 ID |
+| `photoCount` | integer | 남에게 보이는 사진 수 |
+| `latest` | array | 다녀온 밤이 늦은 사진부터 최대 5개. 같은 밤이면 나중에 올린 것이 먼저 |
+
+`latest`의 사진 객체는 아래와 같다. `url`과 `thumbUrl`은 후기의 사진 객체와 같은 주소다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `mediaId`, `reportId` | integer | 사진과 붙은 후기의 ID |
+| `url`, `thumbUrl` | string | 본 파일(긴 변 2048px)과 작은 사진(긴 변 480px) |
+| `width`, `height` | integer | 본 파일의 가로, 세로 픽셀 |
+| `nickname` | string | 올린 사람 |
+| `nightDate` | string | 다녀온 밤. `yyyy-MM-dd` |
+
+```json
+{
+  "success": true,
+  "status": 200,
+  "message": "요청이 성공적으로 처리되었습니다.",
+  "data": {
+    "spots": [
+      {
+        "spotId": 1,
+        "photoCount": 12,
+        "latest": [
+          {
+            "mediaId": 31, "reportId": 14,
+            "url": "https://img.byeolbolil.com/reports/14/0f6c2d1e-5b7a-4c1e-9d0b-6f1f6a1f2c3d.jpg",
+            "thumbUrl": "https://img.byeolbolil.com/reports/14/0f6c2d1e-5b7a-4c1e-9d0b-6f1f6a1f2c3d-s.jpg",
+            "width": 2048, "height": 1365, "nickname": "별지기", "nightDate": "2026-11-27"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
 
 ##### 고치기와 지우기
 
