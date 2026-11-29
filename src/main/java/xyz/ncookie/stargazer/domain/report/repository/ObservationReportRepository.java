@@ -4,7 +4,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import java.util.Collection;
+
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -25,6 +28,17 @@ public interface ObservationReportRepository extends JpaRepository<ObservationRe
 
 	@EntityGraph(attributePaths = "member")
 	List<ObservationReport> findAllByMember_IdAndSpot_IdOrderByNightDateDesc(Long memberId, Long spotId);
+
+	/** 한 회원의 후기 한 쪽. 늦은 밤부터, 같은 밤이면 나중에 고친 것부터. 명소와 닉네임을 함께 읽는다 */
+	@EntityGraph(attributePaths = {"member", "spot"})
+	@Query("select r from ObservationReport r where r.member.id = :memberId "
+		+ "order by r.nightDate desc, r.updatedAt desc, r.id desc")
+	Slice<ObservationReport> findSliceByMemberId(@Param("memberId") Long memberId, Pageable pageable);
+
+	/** 회원별 다녀온 밤의 수. [memberId, 밤의 수] 쌍이다. 후기가 없는 회원은 나오지 않는다 */
+	@Query("select r.member.id, count(distinct r.nightDate) from ObservationReport r "
+		+ "where r.member.id in :memberIds group by r.member.id")
+	List<Object[]> countNightsByMemberIds(@Param("memberIds") Collection<Long> memberIds);
 
 	/** 고른 것별 개수. [outcome, count] 쌍이다 */
 	@Query("select r.outcome, count(r) from ObservationReport r where r.spot.id = :spotId group by r.outcome")

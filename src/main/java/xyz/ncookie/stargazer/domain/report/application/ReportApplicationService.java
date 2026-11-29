@@ -3,7 +3,9 @@ package xyz.ncookie.stargazer.domain.report.application;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
+import org.springframework.data.domain.Slice;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,8 +19,10 @@ import xyz.ncookie.stargazer.domain.member.domain.MemberDomainService;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
 import xyz.ncookie.stargazer.domain.report.application.dto.SaveReportCommand;
 import xyz.ncookie.stargazer.domain.report.domain.ReportDomainService;
+import xyz.ncookie.stargazer.domain.report.dto.response.MemberProfileResponse;
 import xyz.ncookie.stargazer.domain.report.dto.response.ReportResponse;
 import xyz.ncookie.stargazer.domain.report.dto.response.SpotReportsResponse;
+import xyz.ncookie.stargazer.domain.report.entity.MoonStage;
 import xyz.ncookie.stargazer.domain.report.entity.ObservationReport;
 import xyz.ncookie.stargazer.domain.report.entity.ReportOutcome;
 import xyz.ncookie.stargazer.domain.spot.domain.ObservationSpotDomainService;
@@ -72,7 +76,8 @@ public class ReportApplicationService {
 
 		ObservationReport report = reportDomainService.save(
 			member, spot, command.nightDate(), command.outcome(), command.conditions(), command.text());
-		return toMine(report, mediaDomainService.findReadyByReport(List.of(report.getId())));
+		return toMine(report, mediaDomainService.findReadyByReport(List.of(report.getId())),
+			reportDomainService.moonStages(List.of(member.getId())));
 	}
 
 	/** 후기와 붙은 사진을 함께 지운다 */
@@ -95,34 +100,62 @@ public class ReportApplicationService {
 		List<ObservationReport> mineReports = (memberId == null) ? List.of()
 			: reportDomainService.findMine(memberId, spotId);
 
+		List<ObservationReport> all = Stream.concat(recentReports.stream(), mineReports.stream()).toList();
 		Map<Long, List<ReportMedia>> media = mediaDomainService.findReadyByReport(
-			java.util.stream.Stream.concat(recentReports.stream(), mineReports.stream())
-				.map(ObservationReport::getId).distinct().toList());
+			all.stream().map(ObservationReport::getId).distinct().toList());
+		Map<Long, MoonStage> moons = moonsOf(all);
 
-		List<ReportResponse> recent = recentReports.stream().map(report -> toPublic(report, media)).toList();
-		List<ReportResponse> mine = mineReports.stream().map(report -> toMine(report, media)).toList();
+		List<ReportResponse> recent = recentReports.stream().map(report -> toPublic(report, media, moons)).toList();
+		List<ReportResponse> mine = mineReports.stream().map(report -> toMine(report, media, moons)).toList();
 
 		long total = counts.values().stream().mapToLong(Long::longValue).sum();
 		return new SpotReportsResponse(spotId, total, counts, recent, mine);
 	}
 
 	/**
+	 * 회원의 공개 프로필과 그 사람의 후기 한 쪽. 후기는 남에게 보이는 모습 그대로다. 탈퇴했거나 없는 회원은 404다.
+	 */
+	@Transactional(readOnly = true)
+	public MemberProfileResponse getProfile(Long memberId, int page, int size) {
+		Member member = memberDomainService.findById(memberId);
+		Slice<ObservationReport> slice = reportDomainService.findPageOfMember(memberId, page, size);
+
+		long nights = reportDomainService.countNights(List.of(memberId)).get(memberId);
+		MoonStage moon = MoonStage.of(nights);
+		Map<Long, MoonStage> moons = Map.of(memberId, moon);
+		Map<Long, List<ReportMedia>> media = mediaDomainService.findReadyByReport(
+			slice.getContent().stream().map(ObservationReport::getId).toList());
+		List<ReportResponse> reports = slice.getContent().stream().map(report -> toPublic(report, media, moons)).toList();
+
+		return new MemberProfileResponse(member.getId(), member.getNickname(), moon, nights,
+			mediaDomainService.countVisiblePhotos(memberId),
+			slice.getNumber(), slice.getSize(), slice.hasNext(), reports);
+	}
+
+	private Map<Long, MoonStage> moonsOf(List<ObservationReport> reports) {
+		return reportDomainService.moonStages(
+			reports.stream().map(report -> report.getMember().getId()).distinct().toList());
+	}
+
+	/**
 	 * 남에게 보이는 후기. 가려진 사진은 빼고, 글은 보이는 사진이 있고 가려진 사진이 없을 때만 보인다.
 	 * 신고는 사진마다 받는데 글도 그 사진과 함께 신고되는 것으로 보기 때문이다.
 	 */
-	private ReportResponse toPublic(ObservationReport report, Map<Long, List<ReportMedia>> media) {
+	private ReportResponse toPublic(ObservationReport report, Map<Long, List<ReportMedia>> media,
+		Map<Long, MoonStage> moons) {
 		List<ReportMedia> attached = media.getOrDefault(report.getId(), List.of());
 		List<MediaResponse> visible = attached.stream().filter(ReportMedia::isVisible)
 			.map(m -> MediaResponse.from(m, mediaDomainService::publicUrl)).toList();
 		boolean anyHidden = attached.stream().anyMatch(ReportMedia::isHidden);
 		String text = (!visible.isEmpty() && !anyHidden) ? report.getText() : null;
-		return ReportResponse.from(report, text, visible);
+		return ReportResponse.from(report, moons.get(report.getMember().getId()), text, visible);
 	}
 
 	/** 내 후기. 글과 가려진 사진도 모두 보인다 */
-	private ReportResponse toMine(ObservationReport report, Map<Long, List<ReportMedia>> media) {
+	private ReportResponse toMine(ObservationReport report, Map<Long, List<ReportMedia>> media,
+		Map<Long, MoonStage> moons) {
 		List<MediaResponse> attached = media.getOrDefault(report.getId(), List.of()).stream()
 			.map(m -> MediaResponse.from(m, mediaDomainService::publicUrl)).toList();
-		return ReportResponse.from(report, report.getText(), attached);
+		return ReportResponse.from(report, moons.get(report.getMember().getId()), report.getText(), attached);
 	}
 }

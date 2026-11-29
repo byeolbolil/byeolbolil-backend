@@ -2,16 +2,20 @@ package xyz.ncookie.stargazer.domain.report.domain;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
+import xyz.ncookie.stargazer.domain.report.entity.MoonStage;
 import xyz.ncookie.stargazer.domain.report.entity.ObservationReport;
 import xyz.ncookie.stargazer.domain.report.entity.ReportCondition;
 import xyz.ncookie.stargazer.domain.report.entity.ReportOutcome;
@@ -34,6 +38,10 @@ public class ReportDomainService {
 
 	// 정책: 장소 화면에 보여 줄 최근 후기의 수. 한 화면에서 훑어볼 만큼으로 정했다
 	static final int RECENT_LIMIT = 20;
+
+	// 정책: 프로필의 후기는 한 쪽에 20개, 한 번에 50개까지 달라고 할 수 있다
+	static final int PROFILE_PAGE_DEFAULT = 20;
+	static final int PROFILE_PAGE_MAX = 50;
 
 	private final ObservationReportRepository observationReportRepository;
 	private final Clock clock;
@@ -85,6 +93,36 @@ public class ReportDomainService {
 
 	public List<ObservationReport> findMine(Long memberId, Long spotId) {
 		return observationReportRepository.findAllByMember_IdAndSpot_IdOrderByNightDateDesc(memberId, spotId);
+	}
+
+	/** 한 회원의 후기 한 쪽. 범위 밖의 쪽 번호와 크기는 고쳐 읽는다 */
+	public Slice<ObservationReport> findPageOfMember(Long memberId, int page, int size) {
+		int safeSize = size < 1 ? PROFILE_PAGE_DEFAULT : Math.min(size, PROFILE_PAGE_MAX);
+		return observationReportRepository.findSliceByMemberId(memberId, PageRequest.of(Math.max(page, 0), safeSize));
+	}
+
+	/**
+	 * 회원별 다녀온 밤의 수. 같은 밤에 여러 곳을 남겨도 한 밤이고, 7일이 지난 후기도 센다. 후기가 없는 회원은 0이다.
+	 * 요청마다 세지만 (member_id, night_date) 색인만 읽고 화면 하나에 회원 스무 명 안쪽이라 값을 따로 저장하지 않는다
+	 * (docs/decisions.md 2026-11-29 "다녀온 밤의 달").
+	 */
+	public Map<Long, Long> countNights(Collection<Long> memberIds) {
+		Map<Long, Long> nights = new HashMap<>();
+		if (memberIds.isEmpty()) {
+			return nights;
+		}
+		memberIds.forEach(id -> nights.put(id, 0L));
+		for (Object[] row : observationReportRepository.countNightsByMemberIds(memberIds)) {
+			nights.put((Long) row[0], (Long) row[1]);
+		}
+		return nights;
+	}
+
+	/** 회원별 달 단계 */
+	public Map<Long, MoonStage> moonStages(Collection<Long> memberIds) {
+		Map<Long, MoonStage> stages = new HashMap<>();
+		countNights(memberIds).forEach((id, nights) -> stages.put(id, MoonStage.of(nights)));
+		return stages;
 	}
 
 	/** 고른 것별 개수. 아무도 고르지 않은 것도 0으로 들어 있다 */

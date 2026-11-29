@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import xyz.ncookie.stargazer.domain.media.entity.MediaKind;
 import xyz.ncookie.stargazer.domain.media.entity.MediaStatus;
 import xyz.ncookie.stargazer.domain.media.entity.ReportMedia;
 
@@ -18,6 +19,12 @@ public interface ReportMediaRepository extends JpaRepository<ReportMedia, Long> 
 	/** 후기 여럿에 붙은 완료된 것. 올린 순서대로 */
 	@Query("select m from ReportMedia m where m.report.id in :reportIds and m.status = :status order by m.id")
 	List<ReportMedia> findAllByReportIdsAndStatus(@Param("reportIds") Collection<Long> reportIds,
+		@Param("status") MediaStatus status);
+
+	/** 한 회원의 남에게 보이는 사진 수. 완료됐고 가려지지 않은 것, 종류는 입력으로 정한다 */
+	@Query("select count(m) from ReportMedia m where m.member.id = :memberId and m.kind = :kind "
+		+ "and m.status = :status and m.hidden = false")
+	long countVisibleByMemberId(@Param("memberId") Long memberId, @Param("kind") MediaKind kind,
 		@Param("status") MediaStatus status);
 
 	List<ReportMedia> findAllByReport_Id(Long reportId);

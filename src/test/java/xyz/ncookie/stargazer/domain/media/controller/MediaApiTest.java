@@ -351,7 +351,11 @@ class MediaApiTest extends IntegrationTestSupport {
 				      {
 				        "reportId": %d,
 				        "nightDate": "2026-11-27",
+				        "spotId": 1,
+				        "spotName": "강릉 안반데기",
+				        "memberId": %d,
 				        "nickname": "별지기",
+				        "moon": "CRESCENT",
 				        "outcome": "CLEAR",
 				        "conditions": [],
 				        "text": "주차장 왼쪽 끝이 가장 어두웠어요",
@@ -382,7 +386,7 @@ class MediaApiTest extends IntegrationTestSupport {
 				    "mine": []
 				  }
 				}
-				""".formatted(reportId, id, key, key));
+				""".formatted(reportId, member.getId(), id, key, key));
 		}
 
 		@Test

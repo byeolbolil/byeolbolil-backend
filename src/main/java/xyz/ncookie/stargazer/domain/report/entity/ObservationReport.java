@@ -35,7 +35,11 @@ import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 @Table(name = "observation_report",
 	uniqueConstraints = @UniqueConstraint(
 		name = "uk_observation_report_member_spot_night", columnNames = {"member_id", "spot_id", "night_date"}),
-	indexes = @Index(name = "idx_observation_report_spot_night", columnList = "spot_id, night_date"))
+	indexes = {
+		@Index(name = "idx_observation_report_spot_night", columnList = "spot_id, night_date"),
+		// 회원별 다녀온 밤을 세고 프로필의 후기를 늦은 밤부터 읽는다
+		@Index(name = "idx_observation_report_member_night", columnList = "member_id, night_date")
+	})
 public class ObservationReport {
 
 	@Id

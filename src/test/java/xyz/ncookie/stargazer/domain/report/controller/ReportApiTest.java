@@ -107,14 +107,18 @@ class ReportApiTest extends IntegrationTestSupport {
 				  "data": {
 				    "reportId": %d,
 				    "nightDate": "2026-11-27",
+				    "spotId": 1,
+				    "spotName": "강릉 안반데기",
+				    "memberId": %d,
 				    "nickname": "별지기",
+				    "moon": "CRESCENT",
 				    "outcome": "PARTLY",
 				    "conditions": ["STREETLIGHTS", "ICY_ROAD"],
 				    "text": null,
 				    "media": []
 				  }
 				}
-				""".formatted(idOf(result)));
+				""".formatted(idOf(result), member.getId()));
 		}
 
 		@Test
@@ -295,14 +299,14 @@ class ReportApiTest extends IntegrationTestSupport {
 				    "total": 3,
 				    "counts": { "CLEAR": 2, "PARTLY": 0, "CLOUDED": 0, "NO_ACCESS": 1 },
 				    "recent": [
-				      { "reportId": %d, "nightDate": "2026-11-27", "nickname": "별지기", "outcome": "CLEAR", "conditions": [], "text": null, "media": [] },
-				      { "reportId": %d, "nightDate": "2026-11-27", "nickname": "지나가는 사람", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
-				      { "reportId": %d, "nightDate": "2026-11-25", "nickname": "별지기", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
+				      { "reportId": %d, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": %d, "nickname": "별지기", "moon": "CRESCENT", "outcome": "CLEAR", "conditions": [], "text": null, "media": [] },
+				      { "reportId": %d, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": %d, "nickname": "지나가는 사람", "moon": "CRESCENT", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
+				      { "reportId": %d, "nightDate": "2026-11-25", "spotId": 1, "spotName": "강릉 안반데기", "memberId": %d, "nickname": "별지기", "moon": "CRESCENT", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
 				    ],
 				    "mine": []
 				  }
 				}
-				""".formatted(mine, newer, older));
+				""".formatted(mine, member.getId(), newer, stranger.getId(), older, member.getId()));
 		}
 
 		@Test
