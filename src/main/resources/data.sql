@@ -663,3 +663,20 @@ VALUES
     (88, 1, 'ML2geE8wafc', '남해군 남면 홍현리 다랭이마을  2025년07월06일 은하수TV', '은하수TV', FALSE),
     (89, 0, 'OtNx8DpsBtg', '시네마틱 영상/함양 오도재 지안재 백패킹/별타임랩스', '사진가정민호', FALSE),
     (89, 1, 'o5pZxDOKCOc', '함양 오도재에서 지리산을 횡단하는 은하수 타임랩스 보정본 쇼츠 영상 Milkyway on the Jiri Mountain Hamyang Korea', '한국의 은하수 TV Milkyway of Korea TV', TRUE);
+
+-- 관측 후기를 좌표에도 남기게 되면서 spot_id를 비울 수 있게 했다(docs/decisions.md 2026-11-29 "근처 후기와 좌표 후기").
+-- ddl-auto가 update라 이미 있는 컬럼의 NOT NULL은 풀어 주지 않아서 여기서 푼다. 풀린 뒤에 다시 실행하면 아무것도 하지 않는다.
+SET @alter_report = (SELECT IF(COUNT(*) > 0, 'ALTER TABLE observation_report MODIFY spot_id BIGINT NULL', 'SELECT 1')
+    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'observation_report'
+    AND COLUMN_NAME = 'spot_id' AND IS_NULLABLE = 'NO');
+PREPARE alter_report FROM @alter_report;
+EXECUTE alter_report;
+DEALLOCATE PREPARE alter_report;
+
+-- 명소 후기의 자리는 명소 좌표다. 좌표 컬럼을 더하기 전에 남은 후기를 채우고, 명소 좌표를 고치면 그 명소의 후기도 따라 옮긴다.
+UPDATE observation_report r JOIN observation_spot s ON s.id = r.spot_id
+SET r.latitude = s.latitude, r.longitude = s.longitude, r.shown_latitude = s.latitude, r.shown_longitude = s.longitude,
+    r.location_public = FALSE
+WHERE r.latitude IS NULL OR r.shown_latitude IS NULL
+   OR r.latitude <> s.latitude OR r.longitude <> s.longitude
+   OR r.shown_latitude <> s.latitude OR r.shown_longitude <> s.longitude;

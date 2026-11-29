@@ -1,19 +1,28 @@
 package xyz.ncookie.stargazer.domain.report.domain;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
 import xyz.ncookie.stargazer.domain.report.entity.ObservationReport;
 import xyz.ncookie.stargazer.domain.report.entity.ReportCondition;
+import xyz.ncookie.stargazer.domain.report.entity.ReportLocation;
 import xyz.ncookie.stargazer.domain.report.entity.ReportOutcome;
 import xyz.ncookie.stargazer.domain.report.exception.ReportErrorCode;
 import xyz.ncookie.stargazer.domain.report.exception.ReportException;
@@ -23,17 +32,38 @@ import xyz.ncookie.stargazer.global.time.NightDates;
 
 /**
  * 관측 후기의 규칙. 어느 곳의 어느 밤에 남길 수 있는지와, 같은 밤에 다시 남기면 고쳐 쓴다는 것을 지킨다.
+ * 근처 후기와 전국 후기를 찾을 때는 남에게 보이는 자리(shown_*)만 쓴다(ReportLocation).
  */
 @Service
 @RequiredArgsConstructor
 public class ReportDomainService {
 
-	// 정책: 오늘 밤부터 7일 전 밤까지 남긴다. 다녀온 지 일주일이 지나면 그 밤을 또렷이 기억하기 어렵다고 보고 정한 값이다.
-	// 근거 자료는 없다(docs/decisions.md 2026-11-27 "관측 후기: 글 없이 고르는 것만 받는다").
-	static final int REPORTABLE_PAST_NIGHTS = 7;
-
 	// 정책: 장소 화면에 보여 줄 최근 후기의 수. 한 화면에서 훑어볼 만큼으로 정했다
 	static final int RECENT_LIMIT = 20;
+
+	// 정책: 근처 후기와 전국 후기의 한 쪽에 싣는 수
+	public static final int PAGE_SIZE = 20;
+
+	// 정책: 같은 사람이 같은 밤에 이 거리 안에 다시 남긴 좌표 후기는 같은 자리의 후기로 보고 고쳐 쓴다.
+	// 주차장에서 전망대까지 걸어가며 다시 누른 것을 한 번으로 치려는 값이다. 근거 자료는 없다
+	// (docs/decisions.md 2026-11-29 "근처 후기와 좌표 후기")
+	static final double SAME_PLACE_KM = 1.0;
+
+	// 정책: 근처 후기의 기본 반경과 가장 큰 반경(km). 기본은 이슈 #42에서 정한 5km다
+	public static final int DEFAULT_RADIUS_KM = 5;
+	public static final int MAX_RADIUS_KM = 30;
+
+	// 정책: 한 사람이 한국 시간 하루에 새로 남길 수 있는 좌표 후기의 수. 같은 자리의 후기를 고쳐 쓰는 것은 세지 않는다.
+	// 하룻밤에 서너 곳을 돌아도 넉넉하고, 한 계정이 지도를 점으로 채우지 못할 만큼으로 정했다. 근거 자료는 없다
+	// (docs/decisions.md 2026-11-29 "좌표 후기의 남용 막기")
+	public static final int DAILY_PLACE_REPORTS = 10;
+
+	// 정책: 지도에서 이름이 같은 지역을 한 표식으로 모으는 칸(도). 약 11km다. 전국에 같은 이름의 동이 여럿이라
+	// 이름만으로 모으면 표식이 두 도시 사이에 놓인다. 근거 자료는 없다
+	static final double AREA_GROUP_DEGREES = 0.1;
+
+	// 위도 1도의 길이(km). 지구 둘레 40,075km를 360으로 나눈 값이다
+	private static final double KM_PER_DEGREE = 111.32;
 
 	private final ObservationReportRepository observationReportRepository;
 	private final Clock clock;
@@ -45,11 +75,30 @@ public class ReportDomainService {
 		}
 	}
 
-	/** 오늘 밤부터 7일 전 밤까지인지. 새벽 4시 전에는 지난 저녁에 시작한 밤이 오늘 밤이다(NightDates) */
+	/**
+	 * 아직 오지 않은 밤이 아닌지. 지난 밤은 언제든 남긴다(docs/decisions.md 2026-11-29 "근처 후기와 좌표 후기").
+	 * 새벽 4시 전에는 지난 저녁에 시작한 밤이 오늘 밤이다(NightDates)
+	 */
 	public void validateNight(LocalDate nightDate) {
-		LocalDate tonight = NightDates.tonight(clock);
-		if (nightDate.isAfter(tonight) || nightDate.isBefore(tonight.minusDays(REPORTABLE_PAST_NIGHTS))) {
-			throw new ReportException(ReportErrorCode.NIGHT_OUT_OF_RANGE, "nightDate=" + nightDate);
+		if (nightDate.isAfter(NightDates.tonight(clock))) {
+			throw new ReportException(ReportErrorCode.NIGHT_IN_FUTURE, "nightDate=" + nightDate);
+		}
+	}
+
+	/**
+	 * 좌표 후기를 하루에 남길 수 있는 수를 넘지 않는지. 같은 밤 1km 안의 내 후기를 고쳐 쓰는 것이면 늘 된다.
+	 * 한국 시간 오늘 자정부터 새로 만든 후기를 센다. 지운 후기는 세지 않는다.
+	 */
+	public void validateDailyLimit(Long memberId, double latitude, double longitude, LocalDate nightDate) {
+		if (findSamePlace(memberId, latitude, longitude, nightDate).isPresent()) {
+			return;
+		}
+		Instant midnight = clock.instant().atZone(NightDates.ZONE).toLocalDate().atStartOfDay(NightDates.ZONE)
+			.toInstant();
+		long today = observationReportRepository.countByMember_IdAndSpotIsNullAndCreatedAtGreaterThanEqual(
+			memberId, midnight);
+		if (today >= DAILY_PLACE_REPORTS) {
+			throw new ReportException(ReportErrorCode.DAILY_PLACE_REPORT_LIMIT, "memberId=" + memberId);
 		}
 	}
 
@@ -64,6 +113,155 @@ public class ReportDomainService {
 			})
 			.orElseGet(() -> observationReportRepository.save(
 				new ObservationReport(member, spot, nightDate, outcome, conditions, text, clock.instant())));
+	}
+
+	/**
+	 * 좌표 후기를 남긴다. 같은 사람이 같은 밤 1km 안에 남긴 좌표 후기가 있으면 가장 가까운 것을 새 자리와 내용으로
+	 * 고쳐 쓴다. 새로 만들 때는 하루 상한을 센다. 같은 회원이 동시에 보낸 요청이 둘 다 새로 넣거나 상한을 함께
+	 * 넘지 않도록 부르는 쪽에서 회원 줄을 잠가 둔다.
+	 */
+	public ObservationReport saveAt(Member member, double latitude, double longitude, boolean locationPublic,
+		String areaName, LocalDate nightDate, ReportOutcome outcome, Set<ReportCondition> conditions, String text) {
+		Optional<ObservationReport> samePlace = findSamePlace(member.getId(), latitude, longitude, nightDate);
+		if (samePlace.isPresent()) {
+			ObservationReport report = samePlace.get();
+			report.moveTo(latitude, longitude, areaName);
+			report.changeLocationPublic(locationPublic);
+			report.rewrite(outcome, conditions, text, clock.instant());
+			return report;
+		}
+		validateDailyLimit(member.getId(), latitude, longitude, nightDate);
+		return observationReportRepository.save(ObservationReport.at(member, latitude, longitude, locationPublic,
+			areaName, nightDate, outcome, conditions, text, clock.instant()));
+	}
+
+	private Optional<ObservationReport> findSamePlace(Long memberId, double latitude, double longitude,
+		LocalDate nightDate) {
+		return observationReportRepository.findAllByMember_IdAndSpotIsNullAndNightDate(memberId, nightDate).stream()
+			.filter(report -> distanceKm(report, latitude, longitude) <= SAME_PLACE_KM)
+			.min(Comparator.comparingDouble(report -> distanceKm(report, latitude, longitude)));
+	}
+
+	/** 붙은 사진이 신고로 가려졌을 때 그 후기의 정확한 위치를 남에게서 거둔다 */
+	public void withholdLocation(Long reportId) {
+		observationReportRepository.findById(reportId).ifPresent(ObservationReport::withholdLocation);
+	}
+
+	/** 가려진 사진이 하나도 남지 않았을 때 거둔 위치를 되돌린다 */
+	public void releaseLocation(Long reportId) {
+		observationReportRepository.findById(reportId).ifPresent(ObservationReport::releaseLocation);
+	}
+
+	private static double distanceKm(ObservationReport report, double latitude, double longitude) {
+		return ReportLocation.distanceKm(report.getLatitude(), report.getLongitude(), latitude, longitude);
+	}
+
+	/** 후기 하나를 닉네임, 명소와 함께. 없으면 404다 */
+	public ObservationReport findById(Long reportId) {
+		return observationReportRepository.findWithPlaceById(reportId)
+			.orElseThrow(() -> new ReportException(ReportErrorCode.REPORT_ID_NOT_FOUND, "reportId=" + reportId));
+	}
+
+	/** 내가 남긴 후기. 없으면 404, 남의 것이면 403이다 */
+	public ObservationReport findOwnById(Long memberId, Long reportId) {
+		ObservationReport report = findById(reportId);
+		if (!report.getMember().getId().equals(memberId)) {
+			throw new ReportException(ReportErrorCode.REPORT_FORBIDDEN, "reportId=" + reportId);
+		}
+		return report;
+	}
+
+	/** 고른 것과 글을 바꾼다 */
+	public void rewrite(ObservationReport report, ReportOutcome outcome, Set<ReportCondition> conditions, String text) {
+		report.rewrite(outcome, conditions, text, clock.instant());
+	}
+
+	/** 좌표 후기만 자리와 공개 여부를 바꾼다. 명소 후기의 자리는 명소 좌표다 */
+	public void validateMovable(ObservationReport report) {
+		if (report.isSpotReport()) {
+			throw new ReportException(ReportErrorCode.REPORT_LOCATION_FIXED, "reportId=" + report.getId());
+		}
+	}
+
+	/**
+	 * 남에게 보이는 자리가 중심에서 반경 안인 후기의 한 쪽. 늦은 밤부터다. excludeSpotId가 있으면 그 명소의 후기는 뺀다.
+	 */
+	public ReportPage findNearby(double latitude, double longitude, int radiusKm, Long excludeSpotId, int page) {
+		double latSpan = radiusKm / KM_PER_DEGREE;
+		double lonSpan = radiusKm / (KM_PER_DEGREE * Math.max(0.01, Math.cos(Math.toRadians(latitude))));
+		List<Long> ids = observationReportRepository.findNearbyIds(latitude, longitude,
+			latitude - latSpan, latitude + latSpan, longitude - lonSpan, longitude + lonSpan,
+			radiusKm * 1000.0, excludeSpotId, PAGE_SIZE + 1, (long) page * PAGE_SIZE);
+		return toPage(ids);
+	}
+
+	/** 전국의 후기 한 쪽. 올라온 순서의 반대로다 */
+	public ReportPage findRecentPage(int page) {
+		Slice<Long> ids = observationReportRepository.findRecentIds(PageRequest.of(page, PAGE_SIZE));
+		ReportPage loaded = toPage(ids.getContent());
+		return new ReportPage(loaded.reports(), ids.hasNext());
+	}
+
+	/** 한 개를 더 읽어 다음 쪽이 있는지 안다. 읽은 순서를 지킨다 */
+	private ReportPage toPage(List<Long> ids) {
+		boolean hasNext = ids.size() > PAGE_SIZE;
+		List<Long> pageIds = hasNext ? ids.subList(0, PAGE_SIZE) : ids;
+		if (pageIds.isEmpty()) {
+			return new ReportPage(List.of(), false);
+		}
+		Map<Long, ObservationReport> byId = new HashMap<>();
+		observationReportRepository.findAllWithPlaceByIdIn(pageIds).forEach(r -> byId.put(r.getId(), r));
+		return new ReportPage(pageIds.stream().map(byId::get).filter(Objects::nonNull).toList(), hasNext);
+	}
+
+	public record ReportPage(List<ObservationReport> reports, boolean hasNext) {
+	}
+
+	/** 지도 레이어. 정확한 자리가 보이는 묶음과, 공개하지 않은 후기를 지역마다 모은 묶음 */
+	public ReportMap countForMap() {
+		List<ShownPoint> points = observationReportRepository.countShownPoints().stream()
+			.map(row -> new ShownPoint((Long) row[0], (String) row[1], (Double) row[2], (Double) row[3],
+				((Number) row[4]).longValue()))
+			.toList();
+
+		// 지역 이름이 같고 0.1도 칸도 같은 칸들은 하나로 모으고, 자리는 칸 가운데들의 개수 가중 평균이다.
+		// 이름을 모르는 칸은 칸마다 둔다
+		Map<String, double[]> named = new LinkedHashMap<>();
+		Map<String, String> names = new HashMap<>();
+		List<HiddenArea> areas = new ArrayList<>();
+		for (Object[] row : observationReportRepository.countHiddenCells()) {
+			String name = (String) row[0];
+			double lat = (Double) row[1];
+			double lon = (Double) row[2];
+			long count = ((Number) row[3]).longValue();
+			if (name == null) {
+				areas.add(new HiddenArea(null, lat, lon, count));
+				continue;
+			}
+			String key = name + "|" + (long) Math.floor(lat / AREA_GROUP_DEGREES) + "|"
+				+ (long) Math.floor(lon / AREA_GROUP_DEGREES);
+			names.put(key, name);
+			double[] sum = named.computeIfAbsent(key, k -> new double[3]);
+			sum[0] += lat * count;
+			sum[1] += lon * count;
+			sum[2] += count;
+		}
+		named.forEach((key, sum) -> areas.add(new HiddenArea(names.get(key), round4(sum[0] / sum[2]),
+			round4(sum[1] / sum[2]), (long) sum[2])));
+		return new ReportMap(points, areas);
+	}
+
+	private static double round4(double value) {
+		return Math.round(value * 10_000) / 10_000.0;
+	}
+
+	public record ShownPoint(Long spotId, String spotTitle, double latitude, double longitude, long count) {
+	}
+
+	public record HiddenArea(String areaName, double latitude, double longitude, long count) {
+	}
+
+	public record ReportMap(List<ShownPoint> points, List<HiddenArea> areas) {
 	}
 
 	/** 그 밤에 내가 남긴 후기. 없으면 404다 */

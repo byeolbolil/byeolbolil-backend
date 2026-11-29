@@ -171,20 +171,20 @@ class ReportApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
-		@DisplayName("오늘 밤과 7일 전 밤은 남길 수 있다")
+		@DisplayName("오늘 밤과 지난 밤은 날짜 제한 없이 남길 수 있다")
 		void range() {
 			assertThat(put(member, ANBANDEGI, "2026-11-28", "{ \"outcome\": \"CLEAR\" }")).hasStatusOk();
-			assertThat(put(member, ANBANDEGI, "2026-11-21", "{ \"outcome\": \"CLEAR\" }")).hasStatusOk();
+			assertThat(put(member, ANBANDEGI, "2026-11-20", "{ \"outcome\": \"CLEAR\" }")).hasStatusOk();
+			assertThat(put(member, ANBANDEGI, "2025-08-12", "{ \"outcome\": \"CLEAR\" }")).hasStatusOk();
 		}
 
 		@Test
-		@DisplayName("내일 밤과 8일 전 밤은 400이다")
-		void outOfRange() {
+		@DisplayName("내일 밤은 400이다")
+		void future() {
 			assertThat(put(member, ANBANDEGI, "2026-11-29", "{ \"outcome\": \"CLEAR\" }"))
 				.hasStatus(400).bodyJson().isLenientlyEqualTo("""
-					{ "success": false, "status": 400, "message": "후기는 오늘 밤부터 7일 전 밤까지 남길 수 있습니다." }
+					{ "success": false, "status": 400, "message": "아직 오지 않은 밤에는 후기를 남길 수 없습니다." }
 					""");
-			assertThat(put(member, ANBANDEGI, "2026-11-20", "{ \"outcome\": \"CLEAR\" }")).hasStatus(400);
 		}
 
 		@Test

@@ -69,9 +69,7 @@ public class MediaApplicationService {
 	public MediaUploadResponse createUpload(CreateMediaUploadCommand command) {
 		mediaDomainService.validateStorageEnabled();
 		Member member = memberDomainService.findByIdForUpdate(command.memberId());
-		observationSpotDomainService.findById(command.spotId());
-		ObservationReport report = reportDomainService.findOwn(command.memberId(), command.spotId(),
-			command.nightDate());
+		ObservationReport report = findTargetReport(command);
 		mediaDomainService.validateFile(command.kind(), command.contentType(), command.size(), command.thumbSize(),
 			command.durationSeconds());
 		mediaDomainService.validateReportSlots(report.getId());
@@ -90,6 +88,15 @@ public class MediaApplicationService {
 		PresignedUpload thumb = mediaDomainService.presignThumb(media);
 		return new MediaUploadResponse(media.getId(), main.url(), media.getContentType(), thumb.url(),
 			main.expiresAt().toString());
+	}
+
+	/** 후기 ID로 고르면 명소 후기든 좌표 후기든 내 것이어야 하고, 명소와 밤으로 고르면 그 밤의 내 명소 후기다 */
+	private ObservationReport findTargetReport(CreateMediaUploadCommand command) {
+		if (command.reportId() != null) {
+			return reportDomainService.findOwnById(command.memberId(), command.reportId());
+		}
+		observationSpotDomainService.findById(command.spotId());
+		return reportDomainService.findOwn(command.memberId(), command.spotId(), command.nightDate());
 	}
 
 	/**
@@ -127,8 +134,11 @@ public class MediaApplicationService {
 	@Transactional
 	public void flag(Long memberId, Long mediaId, FlagReason reason) {
 		ReportMedia media = mediaDomainService.findById(mediaId);
+		Long reportId = media.getReport().getId();
 		Member member = memberDomainService.findById(memberId);
 		if (mediaDomainService.flag(media, member, reason)) {
+			// 사진이 개인 위치를 드러낸다는 신고일 수 있으니 그 후기의 정확한 위치도 함께 거둔다
+			reportDomainService.withholdLocation(reportId);
 			log.info("사진 {}이 신고 {}건으로 가려졌다", mediaId, MediaDomainService.HIDE_THRESHOLD);
 		}
 	}
@@ -144,8 +154,9 @@ public class MediaApplicationService {
 			return new HiddenMediaResponse(
 				MediaResponse.from(media, mediaDomainService::publicUrl),
 				report.getId(),
-				report.getSpot().getId(),
-				report.getSpot().getTitle(),
+				report.isSpotReport() ? report.getSpot().getId() : null,
+				report.isSpotReport() ? report.getSpot().getTitle() : null,
+				report.getAreaName(),
 				report.getNightDate().toString(),
 				media.getMember().getId(),
 				media.getMember().getNickname(),
@@ -157,7 +168,12 @@ public class MediaApplicationService {
 	@Transactional
 	public void restore(Long adminId, Long mediaId) {
 		memberDomainService.validateAdmin(memberDomainService.findById(adminId));
-		mediaDomainService.restore(mediaDomainService.findById(mediaId));
+		ReportMedia media = mediaDomainService.findById(mediaId);
+		Long reportId = media.getReport().getId();
+		mediaDomainService.restore(media);
+		if (!mediaDomainService.hasHidden(reportId)) {
+			reportDomainService.releaseLocation(reportId);
+		}
 		log.info("관리자 {}가 사진 {}을 되살렸다", adminId, mediaId);
 	}
 

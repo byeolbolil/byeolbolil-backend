@@ -70,6 +70,7 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.DELETE, "/api/v1/spots/*/reports/**").authenticated()
 				.requestMatchers(HttpMethod.POST, "/api/v1/spots/*/reports/**").authenticated()	// 후기에 사진 붙이기
 				.requestMatchers("/api/v1/spots/**").permitAll()	// 관측지 조회
+				.requestMatchers(HttpMethod.GET, "/api/v1/reports/**").permitAll()	// 근처와 전국 후기, 지도의 후기 레이어
 				.requestMatchers("/api/v1/recommendations/**").permitAll()	// 밤 추천은 로그인하지 않아도 기본 명소로 볼 수 있다
 				.requestMatchers(HttpMethod.GET, "/api/v1/clouds/**").permitAll()	// 지도의 구름 레이어
 				.requestMatchers(HttpMethod.GET, "/api/v1/geocode/**").permitAll()	// 출발 위치를 정할 때 쓰는 지명 검색

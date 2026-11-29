@@ -335,6 +335,34 @@ class GeocodeDomainServiceTest {
 
 			assertThat(service.findAreaName(37.2417, 131.8667)).contains("독도");
 		}
+
+		@Test
+		@DisplayName("후기의 지역 이름은 행정구역만 쓰고, 행정구역을 모르면 장소 이름 대신 비워 둔다")
+		void regionNameOnly() {
+			given(photonClient.reverse(anyDouble(), anyDouble()))
+				.willReturn(Optional.of(new GeocodePlace("별빛민박", List.of(), Kind.OTHER, 37.5, 128.5)));
+
+			assertThat(service.findRegionName(37.5, 128.5)).isEmpty();
+			assertThat(service.findAreaName(37.5, 128.5)).contains("별빛민박");
+		}
+
+		@Test
+		@DisplayName("후기의 지역 이름은 Photon 토큰이 다섯 개 넘게 남았을 때만 찾고, 아니면 GEOCODE_BUSY다")
+		void leavesSearchShare() {
+			GeocodePlace village = new GeocodePlace(
+				"안반데기마을", List.of("강원특별자치도", "강릉시", "왕산면"), Kind.PLACE, 37.6228, 128.7393);
+			given(photonClient.reverse(anyDouble(), anyDouble())).willReturn(Optional.of(village));
+
+			service = new GeocodeDomainService(photonClient, kakaoClient, cache, bucketOf(6), bucketOf(100));
+			assertThat(service.findRegionName(37.62279, 128.73927)).contains("강릉시 왕산면");
+
+			service = new GeocodeDomainService(photonClient, kakaoClient, cache, bucketOf(5), bucketOf(100));
+			assertThatThrownBy(() -> service.findRegionName(37.62279, 128.73927))
+				.isInstanceOfSatisfying(GeocodeException.class,
+					e -> assertThat(e.getErrorCode()).isEqualTo(GeocodeErrorCode.GEOCODE_BUSY));
+			// 지도 검색 쪽 역지오코딩은 남은 토큰을 쓴다
+			assertThat(service.findAreaName(37.62279, 128.73927)).contains("강릉시 왕산면");
+		}
 	}
 
 	@Nested

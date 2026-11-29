@@ -94,6 +94,7 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 | 내 장소 | `GET`, `POST`, `PATCH`, `DELETE /api/v1/bookmarks` |
 | 탈퇴 | 이메일 회원은 `DELETE /api/v1/members/me`. 소셜 회원은 웹에서만 된다(5장) |
 | 관측 후기 | 장소 화면에서 `GET /api/v1/spots/{spotId}/reports`, 남기기와 지우기는 `PUT`, `DELETE /api/v1/spots/{spotId}/reports/{nightDate}`. 명소(`spotId`가 있는 장소)에만 있고, 체험 시설은 400이라 버튼을 두지 않는다 |
+| 좌표 후기와 근처 후기 | 지도에서 고른 자리에 `POST /api/v1/reports`로 남기고 `PUT`, `DELETE /api/v1/reports/{reportId}`로 고치고 지운다. 근처는 `GET /api/v1/reports/nearby`(명소는 `spotId`, 지도 카드는 `lat`, `lon`), 전국은 `GET /api/v1/reports/recent`, 지도 레이어는 `GET /api/v1/reports/map`. 규칙은 [API.md 7장](./API.md#좌표-후기와-근처-후기) |
 | 후기 사진과 영상 | 후기를 `PUT`으로 남긴 뒤 `POST /api/v1/spots/{spotId}/reports/{nightDate}/media`로 주소 둘을 받아 저장소에 바로 `PUT` 하고 `POST /api/v1/media/{mediaId}/complete`로 알린다. 지우기는 `DELETE /api/v1/media/{mediaId}`, 신고는 `POST /api/v1/media/{mediaId}/flags`. 순서와 규칙은 [API.md 7장](./API.md#사진과-영상-붙이기) |
 | 장비 묶음 | 내 정보 화면에서 `GET`, `POST /api/v1/members/me/gear-sets`, `PUT`, `DELETE /api/v1/members/me/gear-sets/{gearSetId}` |
 | 설정의 추천 기준 | 값을 앱에 저장해 두고 추천을 부를 때 `minClearHours`, `preferBefore`, `maxTravelMinutes`로 보낸다 |
@@ -133,7 +134,7 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 - [ ] 모르는 `level`, `pattern`, `notes` 값이 와도 죽지 않게 기본 처리를 둔다.
 - [ ] 없을 수 있는 필드(`bestWindow`, `travel`, `spotId`, `forecastIssuedAt`, `memo`)를 선택 값으로 받는다.
 - [ ] 추천 화면에 예보 출처를 적는다.
-- [ ] 관측 후기의 밤은 `tonight` 응답의 `date`부터 7일 전까지다. 기기 날짜로 세면 새벽에 하루가 어긋난다.
+- [ ] 관측 후기의 밤은 `tonight` 응답의 `date`까지이고 지난 밤은 제한이 없다(2026-11-29부터). 기기 날짜로 세면 새벽에 하루가 어긋난다.
 - [ ] 알림을 켤 때 화면 설정의 `minClearHours`, `preferBefore`를 알림 설정에 같이 싣고, 화면 설정을 바꾸면 알림 설정도 다시 보낸다. 서버는 저장한 값으로 등급을 매긴다.
 - [ ] 로그아웃할 때 그 기기의 구독을 `DELETE /api/v1/push/subscriptions`로 지운다. 남겨 두면 다음 사람이 그 기기로 로그인하기 전까지 앞사람의 알림이 간다.
 - [ ] 한 계정의 기기 구독은 10개까지이고 넘으면 오래된 것부터 지워진다. 지워진 기기는 알림을 받지 못하니, 켜기를 다시 누르면 같은 구독을 다시 등록하게 둔다. 알림이 이미 켜진 계정에 새 기기를 등록하면 그 기기에 확인 알림이 간다.
@@ -146,6 +147,12 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 - [ ] 후기의 밤을 사진으로 미리 채울 때는 EXIF `DateTimeOriginal`을 시간대 없이 찍은 곳의 시계로 읽고, 정오 전이면 전날 밤으로 본다. 사용자가 밤을 직접 골랐거나 고치기로 연 후기면 바꾸지 않는다. 미래의 밤은 고르지 못하게 한다.
 - [ ] 사진의 밤으로 옮기면 고른 답이 그 밤의 후기로 바뀌므로, 지금 밤이나 사진의 밤에 내 후기가 있으면 옮기지 말고 옮길지 묻는다. 밤을 바꿔 그 밤의 사진과 새로 고른 파일이 세 개를 넘으면 빼게 한 뒤에 남긴다.
 - [ ] 후기 목록의 `recent`는 20개까지다. `total`이 목록보다 크면 보이지 않는 후기 수를 알리고, `recent` 밖의 `mine`은 그 아래에 둔다. 로그인하면 후기를 다시 받아야 `mine`이 온다.
+- [ ] 좌표 후기는 정확한 위치 공개(`locationPublic`)를 기본 끔으로 둔다. 남의 후기에 `latitude`가 `null`이면 "위치 보기"를 두지 않고 `areaName`과 `distanceKm`만 보인다. 명소 후기와 좌표 후기를 같은 목록에 둘 때는 `spotId`로 나눈다.
+- [ ] 좌표 후기에 붙이는 사진은 `POST /api/v1/reports/{reportId}/media`로 받는다. 사진에 GPS가 있으면 지우기 전에 그 자리로 후기 위치를 옮길지 묻고, 옮기면 `PUT /api/v1/reports/{reportId}`에 `latitude`, `longitude`를 싣는다. 사진 파일의 위치는 그대로 늘 지운다.
+- [ ] 같은 밤 1km 안에서 다시 남긴 좌표 후기는 서버가 앞의 후기를 고쳐 쓴다. 응답의 `reportId`가 앞의 것과 같으면 새로 생긴 것이 아니다.
+- [ ] 신고 사유에 `PRIVATE_LOCATION`(사유지나 개인 위치)이 생겼다. 모르는 사유가 와도 죽지 않게 둔다.
+- [ ] 좌표 후기는 한국 안에서만 남기고 옮긴다(밖이면 400). 새 좌표 후기는 한국 시간 하루 10개까지이고 넘으면 429다. 429는 토큰 문제가 아니므로 재발급하지 않고 문구를 그대로 보여 준다.
+- [ ] 사진이 신고로 가려진 좌표 후기는 공개로 남겼어도 `locationPublic`이 `false`로 온다(내 후기에서도). 내 후기의 `media`에 `hidden: true`가 있으면 공개 토글을 바꿀 수 없게 둔다. 바꿔 보내도 되살리기 전에는 보이지 않는다.
 
 ## 9. 클라이언트 코드 생성
 

@@ -1,10 +1,12 @@
 package xyz.ncookie.stargazer.domain.report.repository;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -29,6 +31,61 @@ public interface ObservationReportRepository extends JpaRepository<ObservationRe
 	/** 고른 것별 개수. [outcome, count] 쌍이다 */
 	@Query("select r.outcome, count(r) from ObservationReport r where r.spot.id = :spotId group by r.outcome")
 	List<Object[]> countByOutcome(@Param("spotId") Long spotId);
+
+	/** 그 사람이 그 밤에 남긴 좌표 후기들. 같은 자리의 후기인지 가리는 데 쓴다 */
+	List<ObservationReport> findAllByMember_IdAndSpotIsNullAndNightDate(Long memberId, LocalDate nightDate);
+
+	/** 그 사람이 그 시각 뒤에 새로 남긴 좌표 후기의 수. 하루 상한을 센다 */
+	long countByMember_IdAndSpotIsNullAndCreatedAtGreaterThanEqual(Long memberId, Instant since);
+
+	/** 후기를 닉네임, 명소와 함께 읽는다. 순서는 정하지 않는다 */
+	@EntityGraph(attributePaths = {"member", "spot"})
+	@Query("select r from ObservationReport r where r.id in :ids")
+	List<ObservationReport> findAllWithPlaceByIdIn(@Param("ids") List<Long> ids);
+
+	@EntityGraph(attributePaths = {"member", "spot"})
+	@Query("select r from ObservationReport r where r.id = :id")
+	Optional<ObservationReport> findWithPlaceById(@Param("id") Long id);
+
+	/**
+	 * 남에게 보이는 자리(shown_*)가 중심에서 반경 안에 드는 후기의 id. 늦은 밤부터, 같은 밤이면 나중에 고친 것부터다.
+	 * 위경도의 사각형으로 먼저 좁혀 인덱스를 타게 하고, 그 안에서 구면 거리로 거른다. excludeSpotId의 명소 후기는 뺀다.
+	 */
+	@Query(value = "SELECT r.id FROM observation_report r "
+		+ "WHERE r.shown_latitude BETWEEN :minLat AND :maxLat "
+		+ "AND r.shown_longitude BETWEEN :minLon AND :maxLon "
+		+ "AND ST_Distance_Sphere(POINT(r.shown_longitude, r.shown_latitude), POINT(:lon, :lat)) <= :radiusMeters "
+		+ "AND (:excludeSpotId IS NULL OR r.spot_id IS NULL OR r.spot_id <> :excludeSpotId) "
+		+ "ORDER BY r.night_date DESC, r.updated_at DESC, r.id DESC "
+		+ "LIMIT :limit OFFSET :offset", nativeQuery = true)
+	List<Long> findNearbyIds(@Param("lat") double lat, @Param("lon") double lon,
+		@Param("minLat") double minLat, @Param("maxLat") double maxLat,
+		@Param("minLon") double minLon, @Param("maxLon") double maxLon,
+		@Param("radiusMeters") double radiusMeters, @Param("excludeSpotId") Long excludeSpotId,
+		@Param("limit") int limit, @Param("offset") long offset);
+
+	/** 전국의 후기. 올라온 순서의 반대로 */
+	@Query("select r.id from ObservationReport r order by r.createdAt desc, r.id desc")
+	Slice<Long> findRecentIds(Pageable pageable);
+
+	/**
+	 * 정확한 자리가 보이는 후기의 수. 명소 후기는 명소마다, 위치를 공개한 좌표 후기는 좌표마다 묶는다.
+	 * 신고로 위치를 거둔 후기는 공개했어도 빠진다.
+	 * [spotId, spotTitle, shownLatitude, shownLongitude, count]이고 좌표 후기는 앞의 둘이 null이다.
+	 */
+	@Query("select s.id, s.title, r.shownLatitude, r.shownLongitude, count(r) from ObservationReport r "
+		+ "left join r.spot s where s.id is not null or (r.locationPublic = true and r.locationWithheld = false) "
+		+ "group by s.id, s.title, r.shownLatitude, r.shownLongitude")
+	List<Object[]> countShownPoints();
+
+	/**
+	 * 위치를 공개하지 않았거나 신고로 위치를 거둔 좌표 후기의 수. 지역 이름과 칸마다 묶는다.
+	 * [areaName, shownLatitude, shownLongitude, count]다.
+	 */
+	@Query("select r.areaName, r.shownLatitude, r.shownLongitude, count(r) from ObservationReport r "
+		+ "where r.spot is null and (r.locationPublic = false or r.locationWithheld = true) "
+		+ "group by r.areaName, r.shownLatitude, r.shownLongitude")
+	List<Object[]> countHiddenCells();
 
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query("delete from ObservationReport r where r.member.id = :memberId")

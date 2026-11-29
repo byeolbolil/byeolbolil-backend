@@ -51,6 +51,10 @@ public class GeocodeDomainService {
 
 	private static final double KM_PER_LATITUDE_DEGREE = 111.0;
 
+	// 후기의 지역 이름 찾기가 남겨 두는 Photon 토큰의 수. 상한(PhotonRateLimitConfig.BURST = 10)의 절반은 지도 검색과
+	// 출발지 찾기의 몫으로 둔다. 운영상의 값이다
+	static final int SEARCH_RESERVE = 5;
+
 	private final PhotonClient photonClient;
 	private final KakaoLocalClient kakaoClient;
 	private final GeocodeCache cache;
@@ -121,6 +125,19 @@ public class GeocodeDomainService {
 	 * 좌표가 어디쯤인지 행정구역 이름으로 답한다. 근처에 아무것도 없으면 비어 있다.
 	 */
 	public Optional<String> findAreaName(double latitude, double longitude) {
+		return reverse(latitude, longitude, false).map(GeocodePlace::areaName);
+	}
+
+	/**
+	 * 후기에 저장할 지역 이름. 행정구역만 쓰고, 행정구역을 모르면 비어 있다. 가장 가까운 건물이나 가게 이름은
+	 * 정확한 자리를 드러낼 수 있어서다. 지도 검색과 출발지 찾기의 몫을 빼앗지 않도록 Photon 상한의 토큰이 넉넉할 때만
+	 * 부르고, 모자라면 {@link GeocodeErrorCode#GEOCODE_BUSY}다(docs/decisions.md 2026-11-29 "좌표 후기의 남용 막기").
+	 */
+	public Optional<String> findRegionName(double latitude, double longitude) {
+		return reverse(latitude, longitude, true).flatMap(place -> Optional.ofNullable(place.regionName()));
+	}
+
+	private Optional<GeocodePlace> reverse(double latitude, double longitude, boolean spareOnly) {
 		// 소수 셋째 자리는 100m쯤이다. 동네 이름을 붙이는 데는 그보다 정밀할 필요가 없다.
 		double cellLatitude = roundToCell(latitude);
 		double cellLongitude = roundToCell(longitude);
@@ -128,12 +145,15 @@ public class GeocodeDomainService {
 
 		Optional<List<GeocodePlace>> cached = cache.findReverse(cell);
 		if (cached.isPresent()) {
-			return cached.get().stream().findFirst().map(GeocodePlace::areaName);
+			return cached.get().stream().findFirst();
 		}
 
+		if (spareOnly && photonLimit.getAvailableTokens() <= SEARCH_RESERVE) {
+			throw new GeocodeException(GeocodeErrorCode.GEOCODE_BUSY);
+		}
 		Optional<GeocodePlace> found = callPhoton(() -> photonClient.reverse(cellLatitude, cellLongitude));
 		cache.putReverse(cell, found.map(List::of).orElseGet(List::of), CACHE_TTL);
-		return found.map(GeocodePlace::areaName);
+		return found;
 	}
 
 	private <T> T callPhoton(Supplier<T> call) {

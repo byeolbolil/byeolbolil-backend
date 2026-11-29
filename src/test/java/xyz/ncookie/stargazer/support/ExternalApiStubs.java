@@ -137,6 +137,10 @@ public class ExternalApiStubs {
 		stub(HttpMethod.GET, PHOTON_REVERSE, json("photon/" + fixture));
 	}
 
+	public void photonReverseFails() {
+		stub(HttpMethod.GET, PHOTON_REVERSE, withServerError());
+	}
+
 	public void kakaoKeywordReturns(String fixture) {
 		stub(HttpMethod.GET, KAKAO_KEYWORD, json("kakao/" + fixture));
 	}

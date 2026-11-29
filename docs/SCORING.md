@@ -116,8 +116,9 @@ Falchi et al. 2016은 산의 차폐를 넣지 않았고 그 영향이 대체로 
 - 이전 값의 결함: 이전 격자는 레이디언스가 0.1 이하인 칸을 빼고 만들어서, 가장 어두운 곳(육백마지기, 보현산, 용눈이오름)이
   "자료 없음"이 되어 기본값 4등급을 받고 있었다.
 - 관측 후기: 다녀온 사람이 고른 것(`observation_report`)을 그 밤에 엔진이 매긴 평가(`night_archive`, 매일 18:00에 열린
-  관측지마다 기본 추천 기준으로 적는다)와 견준다. 아래 쿼리로 뽑고, 평가를 적기 전의 밤이나 예보를 받지 못한 밤은 평가 칸이 비어
-  있다. 첫 쿼리는 `NightArchiveTest`가 실제 테이블에 돌려 본다.
+  관측지마다 기본 추천 기준으로 적는다)와 견준다. 아래 쿼리로 뽑는다. 견주는 것은 `night_archive`에 그 밤이 있는 명소 후기뿐이다.
+  좌표 후기와, 평가를 적기 전의 밤이나 예보를 받지 못한 밤의 후기는 빠진다(후기는 2026-11-29부터 날짜 제한 없이 남긴다).
+  첫 쿼리는 `NightArchiveTest`가 실제 테이블에 돌려 본다.
 
   ```sql
   -- 후기마다 그 밤의 평가를 나란히
@@ -125,7 +126,7 @@ Falchi et al. 2016은 산의 차폐를 넣지 않았고 그 영향이 대체로 
          a.level, a.pattern, a.best_start, a.best_end, a.forecast_issued_at, a.closed
   FROM observation_report r
   JOIN observation_spot s ON s.id = r.spot_id
-  LEFT JOIN night_archive a ON a.spot_id = r.spot_id AND a.night_date = r.night_date
+  JOIN night_archive a ON a.spot_id = r.spot_id AND a.night_date = r.night_date
   ORDER BY r.night_date DESC, s.title;
 
   -- 등급별로 다녀온 사람이 무엇을 골랐는지. 들어가지 못한 밤은 하늘과 상관없으므로 뺀다

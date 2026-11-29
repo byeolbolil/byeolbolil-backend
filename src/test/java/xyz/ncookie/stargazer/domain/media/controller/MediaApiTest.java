@@ -217,7 +217,7 @@ class MediaApiTest extends IntegrationTestSupport {
 		@DisplayName("같은 후기에 동시에 여섯 번 요청해도 세 개만 받는다. 회원 줄을 잠가 한 번에 하나씩 센다")
 		void concurrentRequestsKeepSlots() throws Exception {
 			putReport(member, null);
-			CreateMediaUploadCommand command = new CreateMediaUploadCommand(member.getId(), ANBANDEGI,
+			CreateMediaUploadCommand command = new CreateMediaUploadCommand(member.getId(), null, ANBANDEGI,
 				LocalDate.parse(NIGHT), MediaKind.PHOTO, "image/jpeg", PHOTO_SIZE, THUMB_SIZE, 2048, 1365, null,
 				ReportMedia.ShotInfo.EMPTY, null);
 			List<Callable<Boolean>> calls = IntStream.range(0, 6).<Callable<Boolean>>mapToObj(i -> () -> {
@@ -270,6 +270,65 @@ class MediaApiTest extends IntegrationTestSupport {
 
 			assertThat(upload(member, photo(null))).hasStatus(503).bodyJson()
 				.extractingPath("$.message").isEqualTo("사진 올리기를 지금 쓸 수 없습니다.");
+		}
+	}
+
+	@Nested
+	@DisplayName("POST /api/v1/reports/{reportId}/media")
+	class CreateUploadByReportId {
+
+		@Test
+		@DisplayName("좌표 후기에도 사진을 붙인다. 후기를 지우면 사진도 지워진다")
+		void coordinateReport() {
+			long reportId = postCoordinateReport(member);
+
+			MvcTestResult upload = uploadTo(member, reportId, photo(null));
+			assertThat(upload).hasStatusOk();
+			long mediaId = mediaIdOf(upload);
+			mediaStorage.put(FakeMediaStorage.keyOf(read(upload, "$.data.uploadUrl")), 1843200, "image/jpeg");
+			mediaStorage.put(FakeMediaStorage.keyOf(read(upload, "$.data.thumbUploadUrl")), 61440, "image/jpeg");
+			assertThat(complete(member, mediaId)).hasStatusOk();
+
+			assertThat(mvc.get().uri("/api/v1/reports/" + reportId).exchange()).hasStatusOk().bodyJson()
+				.isLenientlyEqualTo("""
+					{ "data": { "media": [ { "mediaId": %d, "hidden": false } ] } }
+					""".formatted(mediaId));
+
+			assertThat(mvc.delete().uri("/api/v1/reports/" + reportId).header("Authorization", bearer(member))
+				.exchange()).hasStatusOk();
+			assertThat(mediaRepository.count()).isZero();
+		}
+
+		@Test
+		@DisplayName("명소 후기도 후기 ID로 붙일 수 있다")
+		void spotReport() {
+			long reportId = reportIdOf(putReport(member, null));
+
+			assertThat(uploadTo(member, reportId, photo(null))).hasStatusOk();
+		}
+
+		@Test
+		@DisplayName("남의 후기는 403, 없는 후기는 404다")
+		void notMine() {
+			long reportId = postCoordinateReport(member);
+
+			assertThat(uploadTo(stranger, reportId, photo(null))).hasStatus(403);
+			assertThat(uploadTo(member, 999999, photo(null))).hasStatus(404);
+		}
+
+		private long postCoordinateReport(Member who) {
+			externalApi.photonReverseReturns("reverse-anbandegi-20261125.json");
+			MvcTestResult result = mvc.post().uri("/api/v1/reports").header("Authorization", bearer(who))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"latitude\": 37.6227, \"longitude\": 128.7392, \"nightDate\": \"" + NIGHT
+					+ "\", \"outcome\": \"CLEAR\" }")
+				.exchange();
+			return reportIdOf(result);
+		}
+
+		private MvcTestResult uploadTo(Member who, long reportId, String body) {
+			return mvc.post().uri("/api/v1/reports/" + reportId + "/media").header("Authorization", bearer(who))
+				.contentType(MediaType.APPLICATION_JSON).content(body).exchange();
 		}
 	}
 
@@ -568,6 +627,62 @@ class MediaApiTest extends IntegrationTestSupport {
 			assertThat(flag(stranger, id, "ABUSE")).hasStatus(409);
 			assertThat(mvc.post().uri("/api/v1/media/" + id + "/flags").header("Authorization", bearer(admin))
 				.contentType(MediaType.APPLICATION_JSON).content("{}").exchange()).hasStatus(400);
+		}
+
+		@Test
+		@DisplayName("사유지나 개인 위치로도 신고한다")
+		void privateLocation() {
+			putReport(member, null);
+			long id = uploadAndComplete(member, photo(null));
+
+			assertThat(flag(stranger, id, "PRIVATE_LOCATION")).hasStatusOk();
+			assertThat(flagRepository.count()).isEqualTo(1);
+		}
+
+		@Test
+		@DisplayName("위치를 공개한 좌표 후기의 사진이 가려지면 그 후기의 좌표도 남에게서 거두고, 관리자가 되살리면 돌아온다")
+		void withholdsLocation() {
+			externalApi.photonReverseReturns("reverse-anbandegi-20261125.json");
+			long reportId = reportIdOf(mvc.post().uri("/api/v1/reports").header("Authorization", bearer(member))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"latitude\": 37.6227, \"longitude\": 128.7392, \"nightDate\": \"" + NIGHT
+					+ "\", \"outcome\": \"CLEAR\", \"locationPublic\": true }")
+				.exchange());
+			MvcTestResult upload = mvc.post().uri("/api/v1/reports/" + reportId + "/media")
+				.header("Authorization", bearer(member)).contentType(MediaType.APPLICATION_JSON).content(photo(null))
+				.exchange();
+			long id = mediaIdOf(upload);
+			mediaStorage.put(FakeMediaStorage.keyOf(read(upload, "$.data.uploadUrl")), PHOTO_SIZE, "image/jpeg");
+			mediaStorage.put(FakeMediaStorage.keyOf(read(upload, "$.data.thumbUploadUrl")), THUMB_SIZE, "image/jpeg");
+			assertThat(complete(member, id)).hasStatusOk();
+			Member third = memberRepository.save(Member.local("photo-third@example.com", "password", "셋째"));
+
+			flag(stranger, id, "PRIVATE_LOCATION");
+			flag(admin, id, "PRIVATE_LOCATION");
+			flag(third, id, "PRIVATE_LOCATION");
+
+			assertThat(mvc.get().uri("/api/v1/reports/" + reportId).exchange()).hasStatusOk().bodyJson()
+				.isLenientlyEqualTo("""
+					{ "data": { "locationPublic": false, "latitude": null, "longitude": null, "media": [] } }
+					""");
+			assertThat(mvc.get().uri("/api/v1/reports/" + reportId).header("Authorization", bearer(member))
+				.exchange()).bodyJson().isLenientlyEqualTo("""
+					{ "data": { "locationPublic": false, "latitude": 37.6227, "longitude": 128.7392 } }
+					""");
+			assertThat(mvc.get().uri("/api/v1/reports/map").exchange()).hasStatusOk().bodyJson()
+				.isLenientlyEqualTo("""
+					{ "data": { "points": [], "areas": [ { "latitude": 37.63, "longitude": 128.73, "count": 1 } ] } }
+					""");
+
+			assertThat(mvc.post().uri("/api/v1/admin/media/" + id + "/restore").header("Authorization", bearer(admin))
+				.exchange()).hasStatusOk();
+
+			assertThat(mvc.get().uri("/api/v1/reports/" + reportId).exchange()).bodyJson().isLenientlyEqualTo("""
+				{ "data": { "locationPublic": true, "latitude": 37.6227, "longitude": 128.7392 } }
+				""");
+			assertThat(mvc.get().uri("/api/v1/reports/map").exchange()).bodyJson().isLenientlyEqualTo("""
+				{ "data": { "points": [ { "latitude": 37.6227, "count": 1 } ], "areas": [] } }
+				""");
 		}
 
 		@Test

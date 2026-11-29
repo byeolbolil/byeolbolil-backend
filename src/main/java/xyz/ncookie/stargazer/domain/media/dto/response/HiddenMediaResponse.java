@@ -14,11 +14,14 @@ public record HiddenMediaResponse(
 	@Schema(description = "붙은 후기 ID", example = "12")
 	Long reportId,
 
-	@Schema(description = "명소 ID", example = "1")
+	@Schema(description = "명소 ID. 좌표 후기면 null", example = "1")
 	Long spotId,
 
-	@Schema(description = "명소 이름", example = "안반데기")
+	@Schema(description = "명소 이름. 좌표 후기면 null", example = "안반데기")
 	String spotName,
+
+	@Schema(description = "좌표 후기의 지역 이름. 명소 후기이거나 찾지 못했으면 null", example = "강릉시 왕산면")
+	String areaName,
 
 	@Schema(description = "다녀온 밤", example = "2026-11-27")
 	String nightDate,

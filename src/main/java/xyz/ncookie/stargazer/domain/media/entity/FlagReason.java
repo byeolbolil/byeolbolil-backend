@@ -13,5 +13,7 @@ public enum FlagReason {
 	/** 욕설 */
 	ABUSE,
 	/** 불쾌한 사진 */
-	OFFENSIVE
+	OFFENSIVE,
+	/** 사유지나 개인 위치가 드러난 사진이나 후기 (docs/decisions.md 2026-11-29 "근처 후기와 좌표 후기") */
+	PRIVATE_LOCATION
 }

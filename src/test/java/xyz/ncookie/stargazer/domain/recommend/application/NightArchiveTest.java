@@ -48,7 +48,7 @@ class NightArchiveTest extends IntegrationTestSupport {
 		       a.level, a.pattern, a.best_start, a.best_end, a.forecast_issued_at, a.closed
 		FROM observation_report r
 		JOIN observation_spot s ON s.id = r.spot_id
-		LEFT JOIN night_archive a ON a.spot_id = r.spot_id AND a.night_date = r.night_date
+		JOIN night_archive a ON a.spot_id = r.spot_id AND a.night_date = r.night_date
 		ORDER BY r.night_date DESC, s.title
 		""";
 
@@ -144,7 +144,7 @@ class NightArchiveTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("문서의 쿼리로 후기와 그 밤의 평가를 나란히 뽑는다. 평가가 없는 밤의 후기는 평가 칸이 비어 있다")
+	@DisplayName("문서의 쿼리로 후기와 그 밤의 평가를 나란히 뽑는다. 평가가 없는 밤의 후기와 좌표 후기는 빠진다")
 	void reportsSideBySideWithArchive() {
 		stubNight(0);
 		nightArchiveApplicationService.archiveTonight();
@@ -157,18 +157,17 @@ class NightArchiveTest extends IntegrationTestSupport {
 			java.util.Set.of(ReportCondition.STREETLIGHTS), null, clock.instant()));
 		reportRepository.save(new ObservationReport(member, anbandegi, NIGHT.minusDays(1), ReportOutcome.CLOUDED,
 			java.util.Set.of(), null, clock.instant()));
+		reportRepository.save(ObservationReport.at(member, anbandegi.getLatitude(), anbandegi.getLongitude(), true,
+			null, NIGHT, ReportOutcome.CLOUDED, java.util.Set.of(), null, clock.instant()));
 
 		List<Map<String, Object>> rows = jdbcTemplate.queryForList(REPORTS_WITH_ARCHIVE);
 
-		assertThat(rows).hasSize(2);
+		assertThat(rows).hasSize(1);
 		assertThat(rows.get(0))
 			.containsEntry("outcome", "CLEAR")
 			.containsEntry("conditions", "STREETLIGHTS")
 			.containsEntry("level", "STRONG")
 			.containsEntry("pattern", "CLEAR_ALL_NIGHT");
-		assertThat(rows.get(1))
-			.containsEntry("outcome", "CLOUDED")
-			.containsEntry("level", null);
 	}
 
 	private void stubNight(int cloud) {
