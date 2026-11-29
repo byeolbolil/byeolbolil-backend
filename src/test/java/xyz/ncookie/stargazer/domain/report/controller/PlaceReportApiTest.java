@@ -106,7 +106,9 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 				    "reportId": %d,
 				    "nightDate": "2026-11-27",
 				    "createdAt": "2026-11-28T12:00:00Z",
+				    "memberId": %d,
 				    "nickname": "별지기",
+				    "moon": "CRESCENT",
 				    "outcome": "PARTLY",
 				    "conditions": ["ICY_ROAD"],
 				    "text": null,
@@ -121,7 +123,7 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 				    "mine": true
 				  }
 				}
-				""".formatted(idOf(result)));
+				""".formatted(idOf(result), member.getId()));
 		}
 
 		@Test
@@ -485,13 +487,15 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 				    "spotId": 1,
 				    "here": [
 				      { "reportId": %d, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z",
-				        "nickname": "지나가는 사람", "outcome": "CLEAR", "conditions": [], "text": null, "media": [],
+				        "memberId": %d, "nickname": "지나가는 사람", "moon": "CRESCENT",
+				        "outcome": "CLEAR", "conditions": [], "text": null, "media": [],
 				        "spotId": 1, "spotTitle": "강릉 안반데기", "areaName": null, "locationPublic": true,
 				        "latitude": 37.62633, "longitude": 128.73942, "distanceKm": null, "mine": false }
 				    ],
 				    "nearby": [
 				      { "reportId": %d, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z",
-				        "nickname": "별지기", "outcome": "CLEAR", "conditions": [], "text": null, "media": [],
+				        "memberId": %d, "nickname": "별지기", "moon": "CRESCENT",
+				        "outcome": "CLEAR", "conditions": [], "text": null, "media": [],
 				        "spotId": null, "spotTitle": null, "areaName": "강릉시 왕산면", "locationPublic": true,
 				        "latitude": 37.645, "longitude": 128.73942, "distanceKm": 3, "mine": false }
 				    ],
@@ -499,7 +503,7 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 				    "hasNext": false
 				  }
 				}
-				""".formatted(spotReport, coordinate));
+				""".formatted(spotReport, stranger.getId(), coordinate, member.getId()));
 		}
 
 		@Test
@@ -582,6 +586,34 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 			assertThat((List<String>) JsonPath.read(second, "$.data.reports[*].nightDate")).containsExactly("2026-11-28");
 			assertThat((Boolean) JsonPath.read(second, "$.data.hasNext")).isFalse();
 			assertThat(get(null, "/api/v1/reports/recent?page=-1")).hasStatus(400);
+		}
+
+		@Test
+		@DisplayName("후기마다 작성자의 회원 번호와 달이 온다. 달은 그 사람이 다녀온 밤의 수로 정한다")
+		void authorMoon() {
+			externalApi.photonReverseReturns("reverse-anbandegi-20261125.json");
+			// 별지기는 다섯 밤을 다녀와 반달이고, 지나가는 사람은 한 밤이라 초승달이다
+			for (int i = 0; i < 5; i++) {
+				post(member, body(37.505, 128.505, LocalDate.of(2026, 11, 27).minusDays(i).toString(), false));
+			}
+			clock.setTo(Instant.parse("2026-11-28T12:01:00Z"));
+			long strangers = idOf(post(stranger, body(35.1, 129.0, "2026-11-27", true)));
+
+			String recent = bodyOf(get(null, "/api/v1/reports/recent"));
+			assertThat((List<Object>) JsonPath.read(recent, "$.data.reports")).hasSize(6);
+			assertThat(((Number) JsonPath.read(recent, "$.data.reports[0].reportId")).longValue()).isEqualTo(strangers);
+			assertThat(((Number) JsonPath.read(recent, "$.data.reports[0].memberId")).longValue())
+				.isEqualTo(stranger.getId());
+			assertThat((String) JsonPath.read(recent, "$.data.reports[0].moon")).isEqualTo("CRESCENT");
+			assertThat((List<Number>) JsonPath.read(recent, "$.data.reports[1:].memberId"))
+				.extracting(Number::longValue).containsOnly(member.getId());
+			assertThat((List<String>) JsonPath.read(recent, "$.data.reports[1:].moon")).containsOnly("HALF");
+
+			String nearby = bodyOf(get(null, "/api/v1/reports/nearby?lat=37.5&lon=128.5"));
+			assertThat((List<String>) JsonPath.read(nearby, "$.data.nearby[*].moon")).hasSize(5).containsOnly("HALF");
+			assertThat(get(null, "/api/v1/reports/" + strangers)).bodyJson().isLenientlyEqualTo("""
+				{ "data": { "memberId": %d, "moon": "CRESCENT" } }
+				""".formatted(stranger.getId()));
 		}
 	}
 

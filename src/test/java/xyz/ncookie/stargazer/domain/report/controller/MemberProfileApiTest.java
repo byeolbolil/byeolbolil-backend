@@ -185,6 +185,18 @@ class MemberProfileApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("좌표 후기도 프로필에 오고, 명소가 없으니 spotId와 spotName이 null이다")
+	void placeReportInProfile() {
+		reportRepository.save(ObservationReport.at(walker, 37.505, 128.505, false, "강릉시 왕산면",
+			LocalDate.parse("2026-11-28"), ReportOutcome.CLEAR, EnumSet.noneOf(ReportCondition.class), null, NOW));
+
+		assertThat(profile(walker.getId(), "")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+			{ "data": { "nights": 1, "reports": [ { "nightDate": "2026-11-28", "spotId": null, "spotName": null,
+			  "memberId": %d, "moon": "CRESCENT" } ] } }
+			""".formatted(walker.getId()));
+	}
+
+	@Test
 	@DisplayName("없는 회원은 404다")
 	void unknownMember() {
 		assertThat(profile(999999L, "")).hasStatus(404);

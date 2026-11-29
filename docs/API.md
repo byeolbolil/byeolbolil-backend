@@ -1090,8 +1090,8 @@ GET /api/v1/spots?kind=OPEN_SITE
 |---|---|---|
 | `reportId` | integer | 같은 밤에 고쳐 써도 바뀌지 않는다. 지웠다가 다시 남기면 새 번호다 |
 | `nightDate` | string | 밤이 시작한 날짜(`YYYY-MM-DD`) |
-| `spotId` | integer | 후기를 남긴 명소 |
-| `spotName` | string | 그 명소의 이름 |
+| `spotId` | integer \| null | 후기를 남긴 명소. 프로필에 실린 좌표 후기는 `null` |
+| `spotName` | string \| null | 그 명소의 이름. `spotId`가 `null`이면 `null` |
 | `memberId` | integer | 남긴 사람의 회원 번호. [프로필](#회원의-프로필)을 여는 데 쓴다 |
 | `nickname` | string | 남긴 사람의 지금 닉네임. 닉네임을 바꾸면 지난 후기에도 새 닉네임이 보인다 |
 | `moon` | string | 남긴 사람의 달 단계. `NEW`, `CRESCENT`, `HALF`, `GIBBOUS`, `FULL` 가운데 하나다([회원의 프로필](#회원의-프로필)) |
@@ -1198,11 +1198,15 @@ GET /api/v1/spots/{spotId}/reports
 것으로 보고 잰다. 정확한 좌표로 반경을 거르면 중심을 옮겨 가며 물어 자리를 좁혀 낼 수 있어서다. 명소 후기의 자리는
 명소 좌표이고 늘 보인다. 결정의 이유는 `docs/decisions.md` 2026-11-29 "근처 후기와 좌표 후기"에 있다.
 
-자리가 함께 있는 후기 객체(아래 API가 모두 쓴다)는 위의 후기 객체에 다음을 더한 것이다.
+자리가 함께 있는 후기 객체(아래 API가 모두 쓴다)는 위의 후기 객체에 다음을 더한 것이다. 명소 이름은 `spotName` 대신
+`spotTitle`로 온다. 작성자의 `memberId`와 `moon`은 위의 후기 객체와 같아서, 근처와 전국 목록에서도 닉네임 옆에 달을
+붙이고 프로필을 열 수 있다.
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `createdAt` | string | 처음 남긴 시각(UTC). 고쳐 써도 바뀌지 않는다 |
+| `memberId` | integer | 남긴 사람의 회원 번호. [프로필](#회원의-프로필)을 여는 데 쓴다 |
+| `moon` | string | 남긴 사람의 달 단계([회원의 프로필](#회원의-프로필)) |
 | `spotId`, `spotTitle` | integer, string \| null | 명소 후기면 그 명소. 좌표 후기는 `null` |
 | `areaName` | string \| null | 좌표 후기의 지역 이름(행정구역만). 남길 때 찾고, 지명 서버가 답하지 않거나 바쁘거나 행정구역을 모르는 곳이면 `null`로 저장한 뒤 고칠 때 다시 찾는다. 명소 후기는 `null` |
 | `locationPublic` | boolean | 남에게 정확한 자리가 보이는지. 명소 후기는 늘 `true`. 붙은 사진이 신고로 가려진 좌표 후기는 공개로 남겼어도 `false`다(내 후기에서도) |
@@ -1292,13 +1296,13 @@ GET /api/v1/reports/nearby?lat=37.62&lon=128.74&radiusKm=5&page=0
   "data": {
     "latitude": 37.62633, "longitude": 128.73942, "radiusKm": 5, "spotId": 1,
     "here": [
-      { "reportId": 13, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "nickname": "지나가는 사람",
+      { "reportId": 13, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "memberId": 9, "nickname": "지나가는 사람", "moon": "CRESCENT",
         "outcome": "CLEAR", "conditions": [], "text": null, "media": [],
         "spotId": 1, "spotTitle": "강릉 안반데기", "areaName": null, "locationPublic": true,
         "latitude": 37.62633, "longitude": 128.73942, "distanceKm": null, "mine": false }
     ],
     "nearby": [
-      { "reportId": 21, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "nickname": "별지기",
+      { "reportId": 21, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "memberId": 7, "nickname": "별지기", "moon": "HALF",
         "outcome": "CLEAR", "conditions": [], "text": null, "media": [],
         "spotId": null, "spotTitle": null, "areaName": "강릉시 왕산면", "locationPublic": false,
         "latitude": null, "longitude": null, "distanceKm": 3, "mine": false }
@@ -1362,7 +1366,7 @@ GET /api/v1/members/{memberId}/profile?page=0&size=20
 | `photos` | integer | 남에게 보이는 사진의 수. 가려진 것, 올리는 중인 것, 영상은 세지 않는다 |
 | `page`, `size` | integer | 이 쪽의 번호(0부터)와 크기 |
 | `hasNext` | boolean | 다음 쪽이 있는지 |
-| `reports` | array | 그 사람의 후기 객체. 늦은 밤부터, 같은 밤이면 나중에 고친 것부터. 남에게 보이는 모습이다(`text`와 `media`의 규칙은 `recent`와 같다) |
+| `reports` | array | 그 사람의 후기 객체. 늦은 밤부터, 같은 밤이면 나중에 고친 것부터. 남에게 보이는 모습이다(`text`와 `media`의 규칙은 `recent`와 같다). 좌표 후기도 오고, 그때는 `spotId`와 `spotName`이 `null`이다 |
 
 | `moon` | 다녀온 밤 |
 |---|---|

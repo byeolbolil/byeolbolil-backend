@@ -4,6 +4,7 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import xyz.ncookie.stargazer.domain.media.dto.response.MediaResponse;
+import xyz.ncookie.stargazer.domain.report.entity.MoonStage;
 import xyz.ncookie.stargazer.domain.report.entity.ReportCondition;
 import xyz.ncookie.stargazer.domain.report.entity.ReportOutcome;
 
@@ -19,8 +20,14 @@ public record PlacedReportResponse(
 	@Schema(description = "처음 남긴 시각(UTC)", example = "2026-11-28T14:05:00Z")
 	String createdAt,
 
+	@Schema(description = "남긴 사람의 회원 번호. 프로필을 여는 데 쓴다", example = "7")
+	Long memberId,
+
 	@Schema(description = "남긴 사람의 지금 닉네임", example = "별지기")
 	String nickname,
+
+	@Schema(description = "남긴 사람의 달 단계. 다녀온 밤의 수로 정해진다", example = "HALF")
+	MoonStage moon,
 
 	@Schema(description = "그 밤이 어땠는지", example = "CLEAR")
 	ReportOutcome outcome,

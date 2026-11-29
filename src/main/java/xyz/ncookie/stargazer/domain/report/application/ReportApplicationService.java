@@ -152,7 +152,7 @@ public class ReportApplicationService {
 			ObservationReport report = reportDomainService.saveAt(member, command.latitude(), command.longitude(),
 				command.locationPublic(), areaName, command.nightDate(), command.outcome(), command.conditions(),
 				command.text());
-			return toPlaced(report, mediaOf(Stream.of(report)), command.memberId(), null);
+			return toPlaced(report, mediaOf(Stream.of(report)), moonsOf(List.of(report)), command.memberId(), null);
 		});
 	}
 
@@ -187,7 +187,7 @@ public class ReportApplicationService {
 				report.changeLocationPublic(command.locationPublic());
 			}
 			reportDomainService.rewrite(report, command.outcome(), command.conditions(), command.text());
-			return toPlaced(report, mediaOf(Stream.of(report)), command.memberId(), null);
+			return toPlaced(report, mediaOf(Stream.of(report)), moonsOf(List.of(report)), command.memberId(), null);
 		});
 	}
 
@@ -203,7 +203,7 @@ public class ReportApplicationService {
 	@Transactional(readOnly = true)
 	public PlacedReportResponse getOne(Long reportId, Long memberId) {
 		ObservationReport report = reportDomainService.findById(reportId);
-		return toPlaced(report, mediaOf(Stream.of(report)), memberId, null);
+		return toPlaced(report, mediaOf(Stream.of(report)), moonsOf(List.of(report)), memberId, null);
 	}
 
 	/**
@@ -232,11 +232,13 @@ public class ReportApplicationService {
 		}
 
 		ReportPage nearby = reportDomainService.findNearby(latitude, longitude, radiusKm, command.spotId(), page);
-		Map<Long, List<ReportMedia>> media = mediaOf(Stream.concat(hereReports.stream(), nearby.reports().stream()));
+		List<ObservationReport> all = Stream.concat(hereReports.stream(), nearby.reports().stream()).toList();
+		Map<Long, List<ReportMedia>> media = mediaOf(all.stream());
+		Map<Long, MoonStage> moons = moonsOf(all);
 		double[] center = {latitude, longitude};
 		return new NearbyReportsResponse(latitude, longitude, radiusKm, command.spotId(),
-			hereReports.stream().map(report -> toPlaced(report, media, memberId, null)).toList(),
-			nearby.reports().stream().map(report -> toPlaced(report, media, memberId, center)).toList(),
+			hereReports.stream().map(report -> toPlaced(report, media, moons, memberId, null)).toList(),
+			nearby.reports().stream().map(report -> toPlaced(report, media, moons, memberId, center)).toList(),
 			page, nearby.hasNext());
 	}
 
@@ -245,8 +247,9 @@ public class ReportApplicationService {
 	public RecentReportsResponse getRecent(int page, Long memberId) {
 		ReportPage recent = reportDomainService.findRecentPage(page);
 		Map<Long, List<ReportMedia>> media = mediaOf(recent.reports().stream());
+		Map<Long, MoonStage> moons = moonsOf(recent.reports());
 		return new RecentReportsResponse(page, recent.hasNext(),
-			recent.reports().stream().map(report -> toPlaced(report, media, memberId, null)).toList());
+			recent.reports().stream().map(report -> toPlaced(report, media, moons, memberId, null)).toList());
 	}
 
 	@Transactional(readOnly = true)
@@ -272,9 +275,10 @@ public class ReportApplicationService {
 	 * 자리가 함께 있는 후기. 남의 후기는 위치를 공개했거나 명소 후기일 때만 좌표를 싣는다.
 	 * 붙은 사진이 신고로 가려진 좌표 후기는 공개했어도 싣지 않는다(ObservationReport.isLocationShown).
 	 * 거리는 남에게 보이는 자리에서 재고 1km 단위로 올린다. center가 null이면 거리를 싣지 않는다.
+	 * 작성자의 달은 목록 하나에 대해 moonsOf로 한 번에 구해 넘긴다.
 	 */
 	private PlacedReportResponse toPlaced(ObservationReport report, Map<Long, List<ReportMedia>> media,
-		Long viewerId, double[] center) {
+		Map<Long, MoonStage> moons, Long viewerId, double[] center) {
 		boolean mine = viewerId != null && report.getMember().getId().equals(viewerId);
 		Content content = mine ? mineContent(report, media) : publicContent(report, media);
 		boolean showCoordinates = mine || report.isLocationShown();
@@ -285,7 +289,9 @@ public class ReportApplicationService {
 			report.getId(),
 			report.getNightDate().toString(),
 			report.getCreatedAt().toString(),
+			report.getMember().getId(),
 			report.getMember().getNickname(),
+			moons.get(report.getMember().getId()),
 			report.getOutcome(),
 			List.copyOf(report.getConditions()),
 			content.text(),
