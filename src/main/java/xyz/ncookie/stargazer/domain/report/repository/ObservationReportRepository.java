@@ -66,18 +66,20 @@ public interface ObservationReportRepository extends JpaRepository<ObservationRe
 
 	/**
 	 * 정확한 자리가 보이는 후기의 수. 명소 후기는 명소마다, 위치를 공개한 좌표 후기는 좌표마다 묶는다.
+	 * 신고로 위치를 거둔 후기는 공개했어도 빠진다.
 	 * [spotId, spotTitle, shownLatitude, shownLongitude, count]이고 좌표 후기는 앞의 둘이 null이다.
 	 */
 	@Query("select s.id, s.title, r.shownLatitude, r.shownLongitude, count(r) from ObservationReport r "
-		+ "left join r.spot s where s.id is not null or r.locationPublic = true "
+		+ "left join r.spot s where s.id is not null or (r.locationPublic = true and r.locationWithheld = false) "
 		+ "group by s.id, s.title, r.shownLatitude, r.shownLongitude")
 	List<Object[]> countShownPoints();
 
 	/**
-	 * 위치를 공개하지 않은 좌표 후기의 수. 지역 이름과 칸마다 묶는다. [areaName, shownLatitude, shownLongitude, count]다.
+	 * 위치를 공개하지 않았거나 신고로 위치를 거둔 좌표 후기의 수. 지역 이름과 칸마다 묶는다.
+	 * [areaName, shownLatitude, shownLongitude, count]다.
 	 */
 	@Query("select r.areaName, r.shownLatitude, r.shownLongitude, count(r) from ObservationReport r "
-		+ "where r.spot is null and r.locationPublic = false "
+		+ "where r.spot is null and (r.locationPublic = false or r.locationWithheld = true) "
 		+ "group by r.areaName, r.shownLatitude, r.shownLongitude")
 	List<Object[]> countHiddenCells();
 

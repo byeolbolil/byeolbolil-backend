@@ -1199,7 +1199,7 @@ GET /api/v1/spots/{spotId}/reports
 | `createdAt` | string | 처음 남긴 시각(UTC). 고쳐 써도 바뀌지 않는다 |
 | `spotId`, `spotTitle` | integer, string \| null | 명소 후기면 그 명소. 좌표 후기는 `null` |
 | `areaName` | string \| null | 좌표 후기의 지역 이름. 남길 때 찾고, 지명 서버가 답하지 않으면 `null`로 저장한 뒤 고칠 때 다시 찾는다. 명소 후기는 `null` |
-| `locationPublic` | boolean | 남에게 정확한 자리가 보이는지. 명소 후기는 늘 `true` |
+| `locationPublic` | boolean | 남에게 정확한 자리가 보이는지. 명소 후기는 늘 `true`. 붙은 사진이 신고로 가려진 좌표 후기는 공개로 남겼어도 `false`다(내 후기에서도) |
 | `latitude`, `longitude` | number \| null | 자리. `locationPublic`이 `false`인 남의 후기에서는 `null`. 내 후기에는 늘 온다 |
 | `distanceKm` | integer \| null | 중심에서 대략의 거리. 1km 단위로 올리고 가장 가까워도 1이다. 근처 후기의 `nearby`에만 오고 나머지는 `null` |
 | `mine` | boolean | 내가 남긴 후기인지 |
@@ -1322,7 +1322,7 @@ GET /api/v1/reports/map
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `points` | array | 정확한 자리가 보이는 후기. 명소 후기는 명소마다, 위치를 공개한 좌표 후기는 좌표마다 하나. 항목은 `spotId`, `spotTitle`(좌표 후기면 `null`), `latitude`, `longitude`, `count` |
-| `areas` | array | 위치를 공개하지 않은 좌표 후기. 지역 이름마다 하나이고, 이름을 모르는 후기는 칸마다 하나. 항목은 `areaName`(모르면 `null`), `latitude`, `longitude`(그 지역 후기들이 든 칸 가운데의 평균), `count` |
+| `areas` | array | 위치를 공개하지 않았거나 신고로 위치를 거둔 좌표 후기. 지역 이름마다 하나이고, 이름을 모르는 후기는 칸마다 하나. 항목은 `areaName`(모르면 `null`), `latitude`, `longitude`(그 지역 후기들이 든 칸 가운데의 평균), `count` |
 
 ```json
 {
@@ -1429,7 +1429,9 @@ POST /api/v1/media/{mediaId}/flags
 
 내용 자체가 부적절할 때만 받는다. 장비나 글이 실제와 다르다는 것으로는 받지 않는다. 한 사람이 한 장에 한 번, 남이 올린
 것만 신고한다. 세 건이 쌓이면 가려져 `recent`에서 빠지고, 그 후기의 글도 남에게 보이지 않는다. 글은 따로 신고하지 않고
-사진과 함께 신고된 것으로 본다. 성공하면 `data` 없이 200이다.
+사진과 함께 신고된 것으로 본다. 좌표 후기라면 정확한 위치도 남에게서 거둬 공개하지 않은 후기처럼 지역 이름과 대략의
+거리만 보인다. 관리자가 그 후기의 가려진 사진을 모두 되살리면 돌아온다. 사진이 없는 좌표 후기는 신고할 수 없다.
+성공하면 `data` 없이 200이다.
 
 #### 가려진 사진 (관리자)
 

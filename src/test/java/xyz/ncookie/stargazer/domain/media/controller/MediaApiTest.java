@@ -640,6 +640,52 @@ class MediaApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
+		@DisplayName("위치를 공개한 좌표 후기의 사진이 가려지면 그 후기의 좌표도 남에게서 거두고, 관리자가 되살리면 돌아온다")
+		void withholdsLocation() {
+			externalApi.photonReverseReturns("reverse-anbandegi-20261125.json");
+			long reportId = reportIdOf(mvc.post().uri("/api/v1/reports").header("Authorization", bearer(member))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"latitude\": 37.6227, \"longitude\": 128.7392, \"nightDate\": \"" + NIGHT
+					+ "\", \"outcome\": \"CLEAR\", \"locationPublic\": true }")
+				.exchange());
+			MvcTestResult upload = mvc.post().uri("/api/v1/reports/" + reportId + "/media")
+				.header("Authorization", bearer(member)).contentType(MediaType.APPLICATION_JSON).content(photo(null))
+				.exchange();
+			long id = mediaIdOf(upload);
+			mediaStorage.put(FakeMediaStorage.keyOf(read(upload, "$.data.uploadUrl")), PHOTO_SIZE, "image/jpeg");
+			mediaStorage.put(FakeMediaStorage.keyOf(read(upload, "$.data.thumbUploadUrl")), THUMB_SIZE, "image/jpeg");
+			assertThat(complete(member, id)).hasStatusOk();
+			Member third = memberRepository.save(Member.local("photo-third@example.com", "password", "셋째"));
+
+			flag(stranger, id, "PRIVATE_LOCATION");
+			flag(admin, id, "PRIVATE_LOCATION");
+			flag(third, id, "PRIVATE_LOCATION");
+
+			assertThat(mvc.get().uri("/api/v1/reports/" + reportId).exchange()).hasStatusOk().bodyJson()
+				.isLenientlyEqualTo("""
+					{ "data": { "locationPublic": false, "latitude": null, "longitude": null, "media": [] } }
+					""");
+			assertThat(mvc.get().uri("/api/v1/reports/" + reportId).header("Authorization", bearer(member))
+				.exchange()).bodyJson().isLenientlyEqualTo("""
+					{ "data": { "locationPublic": false, "latitude": 37.6227, "longitude": 128.7392 } }
+					""");
+			assertThat(mvc.get().uri("/api/v1/reports/map").exchange()).hasStatusOk().bodyJson()
+				.isLenientlyEqualTo("""
+					{ "data": { "points": [], "areas": [ { "latitude": 37.63, "longitude": 128.73, "count": 1 } ] } }
+					""");
+
+			assertThat(mvc.post().uri("/api/v1/admin/media/" + id + "/restore").header("Authorization", bearer(admin))
+				.exchange()).hasStatusOk();
+
+			assertThat(mvc.get().uri("/api/v1/reports/" + reportId).exchange()).bodyJson().isLenientlyEqualTo("""
+				{ "data": { "locationPublic": true, "latitude": 37.6227, "longitude": 128.7392 } }
+				""");
+			assertThat(mvc.get().uri("/api/v1/reports/map").exchange()).bodyJson().isLenientlyEqualTo("""
+				{ "data": { "points": [ { "latitude": 37.6227, "count": 1 } ], "areas": [] } }
+				""");
+		}
+
+		@Test
 		@DisplayName("세 건이 쌓이면 가린다. 남에게는 사진과 그 후기의 글이 보이지 않고, 내 후기에는 hidden으로 온다")
 		void hidesAfterThreeFlags() {
 			putReport(member, "글도 함께 가려진다");

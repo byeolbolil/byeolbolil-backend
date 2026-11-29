@@ -73,6 +73,11 @@ public class ObservationReport {
 	@Column(name = "location_public", nullable = false)
 	private boolean locationPublic;
 
+	// 붙은 사진이 신고로 가려져 정확한 위치를 남에게서 거둔 것. 작성자가 공개로 두어도 이 값이 켜져 있으면 숨긴다.
+	// 관리자가 가려진 사진을 모두 되살리면 꺼진다(docs/decisions.md 2026-11-29 "좌표 후기의 남용 막기")
+	@Column(name = "location_withheld", nullable = false)
+	private boolean locationWithheld;
+
 	// 좌표 후기가 어디쯤인지 알려 주는 행정구역 이름(예: "강릉시 왕산면"). 저장할 때 찾고, 찾지 못하면 비어 있다
 	@Column(name = "area_name", length = 100)
 	private String areaName;
@@ -137,7 +142,7 @@ public class ObservationReport {
 
 	/** 남에게 정확한 자리가 보이는지. 명소 후기는 명소 좌표이므로 늘 보인다 */
 	public boolean isLocationShown() {
-		return isSpotReport() || locationPublic;
+		return isSpotReport() || (locationPublic && !locationWithheld);
 	}
 
 	/** 좌표 후기의 자리를 옮긴다. 지역 이름도 새 자리의 것으로 바꾼다. 명소 후기에는 부르지 않는다 */
@@ -156,6 +161,24 @@ public class ObservationReport {
 		refreshShown();
 	}
 
+	/** 신고로 정확한 위치를 거둔다. 명소 후기는 명소 좌표라 그대로 둔다 */
+	public void withholdLocation() {
+		if (isSpotReport()) {
+			return;
+		}
+		this.locationWithheld = true;
+		refreshShown();
+	}
+
+	/** 거둔 위치를 되돌린다. 작성자가 고른 공개 여부를 다시 따른다 */
+	public void releaseLocation() {
+		if (isSpotReport()) {
+			return;
+		}
+		this.locationWithheld = false;
+		refreshShown();
+	}
+
 	/** 저장할 때 찾지 못한 지역 이름을 나중에 채운다 */
 	public void fillAreaName(String areaName) {
 		requireCoordinateReport();
@@ -166,8 +189,9 @@ public class ObservationReport {
 		if (latitude == null || longitude == null) {
 			return;
 		}
-		this.shownLatitude = locationPublic ? latitude : ReportLocation.cellCenter(latitude);
-		this.shownLongitude = locationPublic ? longitude : ReportLocation.cellCenter(longitude);
+		boolean shown = isLocationShown();
+		this.shownLatitude = shown ? latitude : ReportLocation.cellCenter(latitude);
+		this.shownLongitude = shown ? longitude : ReportLocation.cellCenter(longitude);
 	}
 
 	private void requireCoordinateReport() {

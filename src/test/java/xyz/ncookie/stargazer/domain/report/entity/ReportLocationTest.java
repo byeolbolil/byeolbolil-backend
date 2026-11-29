@@ -119,5 +119,38 @@ class ReportLocationTest {
 			assertThat(report.getShownLatitude()).isEqualTo(37.51);
 			assertThat(report.getAreaName()).isNull();
 		}
+
+		@Test
+		@DisplayName("신고로 위치를 거두면 공개했어도 칸의 가운데이고, 되돌리면 작성자가 고른 대로 돌아간다")
+		void withheld() {
+			ObservationReport report = ObservationReport.at(member, 37.62633, 128.73942, true, "강릉시 왕산면", NIGHT,
+				ReportOutcome.CLEAR, Set.of(), null, NOW);
+
+			report.withholdLocation();
+			assertThat(report.isLocationShown()).isFalse();
+			assertThat(report.getShownLatitude()).isEqualTo(37.63);
+
+			// 거둔 동안에는 작성자가 다시 공개해도 보이지 않는다
+			report.changeLocationPublic(true);
+			report.moveTo(37.5, 128.5, null);
+			assertThat(report.isLocationShown()).isFalse();
+			assertThat(report.getShownLatitude()).isEqualTo(37.51);
+
+			report.releaseLocation();
+			assertThat(report.isLocationShown()).isTrue();
+			assertThat(report.getShownLatitude()).isEqualTo(37.5);
+		}
+
+		@Test
+		@DisplayName("명소 후기는 거둘 것이 없다")
+		void spotReportNotWithheld() {
+			ObservationSpot spot = new ObservationSpot("강릉 안반데기", 37.62633, 128.73942);
+			ObservationReport report = new ObservationReport(member, spot, NIGHT, ReportOutcome.CLEAR, Set.of(), null,
+				NOW);
+
+			report.withholdLocation();
+			assertThat(report.isLocationShown()).isTrue();
+			assertThat(report.getShownLatitude()).isEqualTo(37.62633);
+		}
 	}
 }

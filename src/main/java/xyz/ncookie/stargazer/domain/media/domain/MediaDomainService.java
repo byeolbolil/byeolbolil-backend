@@ -249,6 +249,11 @@ public class MediaDomainService {
 		fresh.restore();
 	}
 
+	/** 그 후기에 가려진 사진이 남아 있는지 */
+	public boolean hasHidden(Long reportId) {
+		return mediaRepository.existsByReport_IdAndHiddenTrue(reportId);
+	}
+
 	public void delete(ReportMedia media) {
 		deleteAll(List.of(media));
 	}

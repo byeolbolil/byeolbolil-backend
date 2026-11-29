@@ -22,6 +22,8 @@ public interface ReportMediaRepository extends JpaRepository<ReportMedia, Long> 
 
 	List<ReportMedia> findAllByReport_Id(Long reportId);
 
+	boolean existsByReport_IdAndHiddenTrue(Long reportId);
+
 	List<ReportMedia> findAllByMember_Id(Long memberId);
 
 	/** 한 후기에 붙었거나 붙는 중인 것의 수. 완료되지 않은 것도 자리를 차지한다 */

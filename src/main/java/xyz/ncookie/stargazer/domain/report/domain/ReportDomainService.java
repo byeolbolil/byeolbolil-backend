@@ -109,6 +109,16 @@ public class ReportDomainService {
 			areaName, nightDate, outcome, conditions, text, clock.instant()));
 	}
 
+	/** 붙은 사진이 신고로 가려졌을 때 그 후기의 정확한 위치를 남에게서 거둔다 */
+	public void withholdLocation(Long reportId) {
+		observationReportRepository.findById(reportId).ifPresent(ObservationReport::withholdLocation);
+	}
+
+	/** 가려진 사진이 하나도 남지 않았을 때 거둔 위치를 되돌린다 */
+	public void releaseLocation(Long reportId) {
+		observationReportRepository.findById(reportId).ifPresent(ObservationReport::releaseLocation);
+	}
+
 	private static double distanceKm(ObservationReport report, double latitude, double longitude) {
 		return ReportLocation.distanceKm(report.getLatitude(), report.getLongitude(), latitude, longitude);
 	}

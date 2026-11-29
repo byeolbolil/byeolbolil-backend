@@ -134,8 +134,11 @@ public class MediaApplicationService {
 	@Transactional
 	public void flag(Long memberId, Long mediaId, FlagReason reason) {
 		ReportMedia media = mediaDomainService.findById(mediaId);
+		Long reportId = media.getReport().getId();
 		Member member = memberDomainService.findById(memberId);
 		if (mediaDomainService.flag(media, member, reason)) {
+			// 사진이 개인 위치를 드러낸다는 신고일 수 있으니 그 후기의 정확한 위치도 함께 거둔다
+			reportDomainService.withholdLocation(reportId);
 			log.info("사진 {}이 신고 {}건으로 가려졌다", mediaId, MediaDomainService.HIDE_THRESHOLD);
 		}
 	}
@@ -165,7 +168,12 @@ public class MediaApplicationService {
 	@Transactional
 	public void restore(Long adminId, Long mediaId) {
 		memberDomainService.validateAdmin(memberDomainService.findById(adminId));
-		mediaDomainService.restore(mediaDomainService.findById(mediaId));
+		ReportMedia media = mediaDomainService.findById(mediaId);
+		Long reportId = media.getReport().getId();
+		mediaDomainService.restore(media);
+		if (!mediaDomainService.hasHidden(reportId)) {
+			reportDomainService.releaseLocation(reportId);
+		}
 		log.info("관리자 {}가 사진 {}을 되살렸다", adminId, mediaId);
 	}
 

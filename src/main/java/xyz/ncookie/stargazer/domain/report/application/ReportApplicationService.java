@@ -251,6 +251,7 @@ public class ReportApplicationService {
 
 	/**
 	 * 자리가 함께 있는 후기. 남의 후기는 위치를 공개했거나 명소 후기일 때만 좌표를 싣는다.
+	 * 붙은 사진이 신고로 가려진 좌표 후기는 공개했어도 싣지 않는다(ObservationReport.isLocationShown).
 	 * 거리는 남에게 보이는 자리에서 재고 1km 단위로 올린다. center가 null이면 거리를 싣지 않는다.
 	 */
 	private PlacedReportResponse toPlaced(ObservationReport report, Map<Long, List<ReportMedia>> media,
