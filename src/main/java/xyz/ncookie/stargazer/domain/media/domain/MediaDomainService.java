@@ -190,6 +190,11 @@ public class MediaDomainService {
 		return media;
 	}
 
+	/** 한 회원의 남에게 보이는 사진 수. 가려진 것과 올리는 중인 것, 영상은 세지 않는다 */
+	public long countVisiblePhotos(Long memberId) {
+		return mediaRepository.countVisibleByMemberId(memberId, MediaKind.PHOTO, MediaStatus.READY);
+	}
+
 	/** 후기 여럿에 붙은 완료된 것을 후기별로 묶는다. 가린 것도 들어 있다 */
 	public Map<Long, List<ReportMedia>> findReadyByReport(Collection<Long> reportIds) {
 		Map<Long, List<ReportMedia>> byReport = new HashMap<>();

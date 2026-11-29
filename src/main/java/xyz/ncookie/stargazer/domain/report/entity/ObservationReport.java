@@ -39,7 +39,9 @@ import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 	indexes = {
 		@Index(name = "idx_observation_report_spot_night", columnList = "spot_id, night_date"),
 		@Index(name = "idx_observation_report_shown", columnList = "shown_latitude, shown_longitude"),
-		@Index(name = "idx_observation_report_created", columnList = "created_at")
+		@Index(name = "idx_observation_report_created", columnList = "created_at"),
+		// 회원별 다녀온 밤을 세고 프로필의 후기를 늦은 밤부터 읽는다
+		@Index(name = "idx_observation_report_member_night", columnList = "member_id, night_date")
 	})
 public class ObservationReport {
 

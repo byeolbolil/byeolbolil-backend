@@ -96,6 +96,7 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 | 관측 후기 | 장소 화면에서 `GET /api/v1/spots/{spotId}/reports`, 남기기와 지우기는 `PUT`, `DELETE /api/v1/spots/{spotId}/reports/{nightDate}`. 명소(`spotId`가 있는 장소)에만 있고, 체험 시설은 400이라 버튼을 두지 않는다 |
 | 좌표 후기와 근처 후기 | 지도에서 고른 자리에 `POST /api/v1/reports`로 남기고 `PUT`, `DELETE /api/v1/reports/{reportId}`로 고치고 지운다. 근처는 `GET /api/v1/reports/nearby`(명소는 `spotId`, 지도 카드는 `lat`, `lon`), 전국은 `GET /api/v1/reports/recent`, 지도 레이어는 `GET /api/v1/reports/map`. 규칙은 [API.md 7장](./API.md#좌표-후기와-근처-후기) |
 | 후기 사진과 영상 | 후기를 `PUT`으로 남긴 뒤 `POST /api/v1/spots/{spotId}/reports/{nightDate}/media`로 주소 둘을 받아 저장소에 바로 `PUT` 하고 `POST /api/v1/media/{mediaId}/complete`로 알린다. 지우기는 `DELETE /api/v1/media/{mediaId}`, 신고는 `POST /api/v1/media/{mediaId}/flags`. 순서와 규칙은 [API.md 7장](./API.md#사진과-영상-붙이기) |
+| 닉네임 옆의 달, 프로필 | 후기 객체의 `moon`을 닉네임 옆에 모양으로만 보인다. 닉네임을 누르면 `memberId`로 `GET /api/v1/members/{memberId}/profile?page=`를 부른다. 달과 다녀온 밤, 사진 수, 그 사람의 후기가 한 번에 온다. 순위는 없다 |
 | 장비 묶음 | 내 정보 화면에서 `GET`, `POST /api/v1/members/me/gear-sets`, `PUT`, `DELETE /api/v1/members/me/gear-sets/{gearSetId}` |
 | 설정의 추천 기준 | 값을 앱에 저장해 두고 추천을 부를 때 `minClearHours`, `preferBefore`, `maxTravelMinutes`로 보낸다 |
 | 좋은 밤 알림 | `GET /api/v1/push/key`로 받은 키로 구독하고 `PUT /api/v1/push/subscriptions`로 등록한 뒤 `PUT /api/v1/alerts/settings`로 켠다([API.md 15장](./API.md#15-좋은-밤-알림)). 웹 푸시만 있고 네이티브 앱의 푸시는 아직 없다 |
