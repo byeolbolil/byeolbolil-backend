@@ -18,6 +18,9 @@ public record ReportResponse(
 	@Schema(description = "다녀온 밤이 시작한 날짜", example = "2026-11-28")
 	String nightDate,
 
+	@Schema(description = "처음 남긴 시각(UTC). 고쳐 써도 바뀌지 않는다", example = "2026-11-28T14:05:00Z")
+	String createdAt,
+
 	@Schema(description = "명소 ID. 좌표 후기(프로필에만 온다)는 null", example = "1")
 	Long spotId,
 
@@ -52,6 +55,7 @@ public record ReportResponse(
 		return new ReportResponse(
 			report.getId(),
 			report.getNightDate().toString(),
+			report.getCreatedAt().toString(),
 			report.getSpot() != null ? report.getSpot().getId() : null,
 			report.getSpot() != null ? report.getSpot().getTitle() : null,
 			report.getMember().getId(),

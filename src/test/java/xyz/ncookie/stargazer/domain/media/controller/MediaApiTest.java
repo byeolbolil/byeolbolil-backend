@@ -410,6 +410,7 @@ class MediaApiTest extends IntegrationTestSupport {
 				      {
 				        "reportId": %d,
 				        "nightDate": "2026-11-27",
+				        "createdAt": "2026-11-28T12:00:00Z",
 				        "spotId": 1,
 				        "spotName": "강릉 안반데기",
 				        "memberId": %d,

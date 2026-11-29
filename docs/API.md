@@ -1090,6 +1090,7 @@ GET /api/v1/spots?kind=OPEN_SITE
 |---|---|---|
 | `reportId` | integer | 같은 밤에 고쳐 써도 바뀌지 않는다. 지웠다가 다시 남기면 새 번호다 |
 | `nightDate` | string | 밤이 시작한 날짜(`YYYY-MM-DD`) |
+| `createdAt` | string | 처음 남긴 시각(UTC). 고쳐 써도 바뀌지 않는다. 다녀온 밤(`nightDate`)과 올린 날을 따로 보일 때 쓴다 |
 | `spotId` | integer \| null | 후기를 남긴 명소. 프로필에 실린 좌표 후기는 `null` |
 | `spotName` | string \| null | 그 명소의 이름. `spotId`가 `null`이면 `null` |
 | `memberId` | integer | 남긴 사람의 회원 번호. [프로필](#회원의-프로필)을 여는 데 쓴다 |
@@ -1160,7 +1161,7 @@ GET /api/v1/spots/{spotId}/reports
     "counts": { "CLEAR": 2, "PARTLY": 0, "CLOUDED": 0, "NO_ACCESS": 1 },
     "recent": [
       {
-        "reportId": 14, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 7, "nickname": "별지기", "moon": "HALF", "outcome": "CLEAR", "conditions": [],
+        "reportId": 14, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 7, "nickname": "별지기", "moon": "HALF", "outcome": "CLEAR", "conditions": [],
         "text": "주차장 왼쪽 끝이 가장 어두웠어요",
         "media": [
           {
@@ -1179,8 +1180,8 @@ GET /api/v1/spots/{spotId}/reports
           }
         ]
       },
-      { "reportId": 13, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 9, "nickname": "지나가는 사람", "moon": "CRESCENT", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
-      { "reportId": 12, "nightDate": "2026-11-25", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 7, "nickname": "별지기", "moon": "HALF", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
+      { "reportId": 13, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 9, "nickname": "지나가는 사람", "moon": "CRESCENT", "outcome": "CLEAR", "conditions": ["STREETLIGHTS"], "text": null, "media": [] },
+      { "reportId": 12, "nightDate": "2026-11-25", "createdAt": "2026-11-26T12:00:00Z", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 7, "nickname": "별지기", "moon": "HALF", "outcome": "NO_ACCESS", "conditions": ["ICY_ROAD"], "text": null, "media": [] }
     ],
     "mine": []
   }
@@ -1390,7 +1391,7 @@ GET /api/v1/members/{memberId}/profile?page=0&size=20
     "memberId": 7, "nickname": "별지기", "moon": "HALF", "nights": 8, "photos": 12,
     "page": 0, "size": 20, "hasNext": false,
     "reports": [
-      { "reportId": 14, "nightDate": "2026-11-27", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 7,
+      { "reportId": 14, "nightDate": "2026-11-27", "createdAt": "2026-11-28T12:00:00Z", "spotId": 1, "spotName": "강릉 안반데기", "memberId": 7,
         "nickname": "별지기", "moon": "HALF", "outcome": "CLEAR", "conditions": [], "text": null, "media": [] }
     ]
   }
