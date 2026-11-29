@@ -42,6 +42,8 @@ public class ReportDomainService {
 	// 정책: 프로필의 후기는 한 쪽에 20개, 한 번에 50개까지 달라고 할 수 있다
 	static final int PROFILE_PAGE_DEFAULT = 20;
 	static final int PROFILE_PAGE_MAX = 50;
+	/** 쪽 번호 상한. 쪽 번호 x 크기가 int를 넘으면 JPA가 오류를 내므로 그 앞에서 막는다 */
+	static final int PROFILE_PAGE_LIMIT = 10_000;
 
 	private final ObservationReportRepository observationReportRepository;
 	private final Clock clock;
@@ -98,7 +100,7 @@ public class ReportDomainService {
 	/** 한 회원의 후기 한 쪽. 범위 밖의 쪽 번호와 크기는 고쳐 읽는다 */
 	public Slice<ObservationReport> findPageOfMember(Long memberId, int page, int size) {
 		int safeSize = size < 1 ? PROFILE_PAGE_DEFAULT : Math.min(size, PROFILE_PAGE_MAX);
-		return observationReportRepository.findSliceByMemberId(memberId, PageRequest.of(Math.max(page, 0), safeSize));
+		return observationReportRepository.findSliceByMemberId(memberId, PageRequest.of(Math.min(Math.max(page, 0), PROFILE_PAGE_LIMIT), safeSize));
 	}
 
 	/**

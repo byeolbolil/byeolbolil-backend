@@ -88,26 +88,9 @@ class MemberProfileApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("후기가 없는 회원은 빈 달이고 로그인 없이 볼 수 있다")
-	void emptyProfile() {
-		assertThat(profile(newcomer.getId(), "")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-			{
-			  "success": true,
-			  "status": 200,
-			  "message": "요청이 성공적으로 처리되었습니다.",
-			  "data": {
-			    "memberId": %d,
-			    "nickname": "새내기",
-			    "moon": "NEW",
-			    "nights": 0,
-			    "photos": 0,
-			    "page": 0,
-			    "size": 20,
-			    "hasNext": false,
-			    "reports": []
-			  }
-			}
-			""".formatted(newcomer.getId()));
+	@DisplayName("후기를 남긴 적 없는 회원은 닉네임이 새지 않도록 프로필이 없다")
+	void memberWithoutReportsHasNoProfile() {
+		assertThat(profile(newcomer.getId(), "")).hasStatus(404);
 	}
 
 	@Test
@@ -171,11 +154,15 @@ class MemberProfileApiTest extends IntegrationTestSupport {
 	@Test
 	@DisplayName("쪽 크기는 50으로 막고, 잘못된 쪽 번호와 크기는 고쳐 읽는다")
 	void clampsPaging() {
+		report(walker, anbandegi, "2026-11-28");
 		assertThat(profile(walker.getId(), "?size=500")).bodyJson().isLenientlyEqualTo("""
 			{ "data": { "size": 50 } }
 			""");
 		assertThat(profile(walker.getId(), "?size=0&page=-4")).bodyJson().isLenientlyEqualTo("""
 			{ "data": { "size": 20, "page": 0 } }
+			""");
+		assertThat(profile(walker.getId(), "?size=50&page=2147483647")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+			{ "data": { "hasNext": false, "reports": [] } }
 			""");
 	}
 

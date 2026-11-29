@@ -17,6 +17,8 @@ import xyz.ncookie.stargazer.domain.media.dto.response.MediaResponse;
 import xyz.ncookie.stargazer.domain.media.entity.ReportMedia;
 import xyz.ncookie.stargazer.domain.member.domain.MemberDomainService;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
+import xyz.ncookie.stargazer.domain.member.exception.MemberErrorCode;
+import xyz.ncookie.stargazer.domain.member.exception.MemberException;
 import xyz.ncookie.stargazer.domain.report.application.dto.SaveReportCommand;
 import xyz.ncookie.stargazer.domain.report.domain.ReportDomainService;
 import xyz.ncookie.stargazer.domain.report.dto.response.MemberProfileResponse;
@@ -113,14 +115,17 @@ public class ReportApplicationService {
 	}
 
 	/**
-	 * 회원의 공개 프로필과 그 사람의 후기 한 쪽. 후기는 남에게 보이는 모습 그대로다. 탈퇴했거나 없는 회원은 404다.
+	 * 회원의 공개 프로필과 그 사람의 후기 한 쪽. 후기는 남에게 보이는 모습 그대로다. 탈퇴했거나 없는 회원,
+	 * 후기를 한 번도 남기지 않은 회원은 404다(후기 작성자로 이미 공개된 사람만 프로필이 있다).
 	 */
 	@Transactional(readOnly = true)
 	public MemberProfileResponse getProfile(Long memberId, int page, int size) {
 		Member member = memberDomainService.findById(memberId);
-		Slice<ObservationReport> slice = reportDomainService.findPageOfMember(memberId, page, size);
-
 		long nights = reportDomainService.countNights(List.of(memberId)).get(memberId);
+		if (nights == 0) {
+			throw new MemberException(MemberErrorCode.MEMBER_NOT_FOUND);
+		}
+		Slice<ObservationReport> slice = reportDomainService.findPageOfMember(memberId, page, size);
 		MoonStage moon = MoonStage.of(nights);
 		Map<Long, MoonStage> moons = Map.of(memberId, moon);
 		Map<Long, List<ReportMedia>> media = mediaDomainService.findReadyByReport(
