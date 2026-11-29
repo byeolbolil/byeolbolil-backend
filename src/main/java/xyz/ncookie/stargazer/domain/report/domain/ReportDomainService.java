@@ -58,6 +58,10 @@ public class ReportDomainService {
 	// (docs/decisions.md 2026-11-29 "좌표 후기의 남용 막기")
 	public static final int DAILY_PLACE_REPORTS = 10;
 
+	// 정책: 지도에서 이름이 같은 지역을 한 표식으로 모으는 칸(도). 약 11km다. 전국에 같은 이름의 동이 여럿이라
+	// 이름만으로 모으면 표식이 두 도시 사이에 놓인다. 근거 자료는 없다
+	static final double AREA_GROUP_DEGREES = 0.1;
+
 	// 위도 1도의 길이(km). 지구 둘레 40,075km를 360으로 나눈 값이다
 	private static final double KM_PER_DEGREE = 111.32;
 
@@ -220,8 +224,10 @@ public class ReportDomainService {
 				((Number) row[4]).longValue()))
 			.toList();
 
-		// 지역 이름이 같은 칸들은 하나로 모으고, 자리는 칸 가운데들의 개수 가중 평균이다. 이름을 모르는 칸은 칸마다 둔다
+		// 지역 이름이 같고 0.1도 칸도 같은 칸들은 하나로 모으고, 자리는 칸 가운데들의 개수 가중 평균이다.
+		// 이름을 모르는 칸은 칸마다 둔다
 		Map<String, double[]> named = new LinkedHashMap<>();
+		Map<String, String> names = new HashMap<>();
 		List<HiddenArea> areas = new ArrayList<>();
 		for (Object[] row : observationReportRepository.countHiddenCells()) {
 			String name = (String) row[0];
@@ -232,13 +238,16 @@ public class ReportDomainService {
 				areas.add(new HiddenArea(null, lat, lon, count));
 				continue;
 			}
-			double[] sum = named.computeIfAbsent(name, key -> new double[3]);
+			String key = name + "|" + (long) Math.floor(lat / AREA_GROUP_DEGREES) + "|"
+				+ (long) Math.floor(lon / AREA_GROUP_DEGREES);
+			names.put(key, name);
+			double[] sum = named.computeIfAbsent(key, k -> new double[3]);
 			sum[0] += lat * count;
 			sum[1] += lon * count;
 			sum[2] += count;
 		}
-		named.forEach((name, sum) -> areas.add(new HiddenArea(name, round4(sum[0] / sum[2]), round4(sum[1] / sum[2]),
-			(long) sum[2])));
+		named.forEach((key, sum) -> areas.add(new HiddenArea(names.get(key), round4(sum[0] / sum[2]),
+			round4(sum[1] / sum[2]), (long) sum[2])));
 		return new ReportMap(points, areas);
 	}
 

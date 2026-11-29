@@ -1325,7 +1325,7 @@ GET /api/v1/reports/map
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `points` | array | 정확한 자리가 보이는 후기. 명소 후기는 명소마다, 위치를 공개한 좌표 후기는 좌표마다 하나. 항목은 `spotId`, `spotTitle`(좌표 후기면 `null`), `latitude`, `longitude`, `count` |
-| `areas` | array | 위치를 공개하지 않았거나 신고로 위치를 거둔 좌표 후기. 지역 이름마다 하나이고, 이름을 모르는 후기는 칸마다 하나. 항목은 `areaName`(모르면 `null`), `latitude`, `longitude`(그 지역 후기들이 든 칸 가운데의 평균), `count` |
+| `areas` | array | 위치를 공개하지 않았거나 신고로 위치를 거둔 좌표 후기. 지역 이름과 0.1도 칸(약 11km)이 같은 것마다 하나이고(같은 이름의 동이 여러 도시에 있어서다), 이름을 모르는 후기는 0.02도 칸마다 하나. 항목은 `areaName`(모르면 `null`), `latitude`, `longitude`(그 지역 후기들이 든 칸 가운데의 평균), `count` |
 
 ```json
 {

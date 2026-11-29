@@ -590,7 +590,7 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 	class MapLayer {
 
 		@Test
-		@DisplayName("명소 후기는 명소마다, 공개한 좌표 후기는 좌표마다, 공개하지 않은 후기는 지역마다 센다")
+		@DisplayName("명소 후기는 명소마다, 공개한 좌표 후기는 좌표마다, 공개하지 않은 후기는 이름과 0.1도 칸이 같은 지역마다 센다")
 		void layers() {
 			externalApi.photonReverseFails();
 			post(member, body(37.405, 128.405, "2026-11-27", false));
@@ -601,6 +601,8 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 			putSpot(stranger, "2026-11-27", "CLOUDED");
 			post(member, body(37.645, 128.73942, "2026-11-26", true));
 			post(member, body(37.6227, 128.7392, "2026-11-25", false));
+			post(stranger, body(37.6427, 128.7392, "2026-11-25", false));
+			// 지명 서버가 같은 이름을 주지만 30km 떨어진 곳이라 따로 센다
 			post(stranger, body(37.505, 128.505, "2026-11-25", false));
 
 			MvcTestResult result = get(null, "/api/v1/reports/map");
@@ -612,14 +614,15 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 				    { "spotId": null, "spotTitle": null, "latitude": 37.645, "longitude": 128.73942, "count": 1 }
 				  ],
 				  "areas": [
-				    { "areaName": "강릉시 왕산면", "latitude": 37.57, "longitude": 128.62, "count": 2 },
+				    { "areaName": "강릉시 왕산면", "latitude": 37.64, "longitude": 128.73, "count": 2 },
+				    { "areaName": "강릉시 왕산면", "latitude": 37.51, "longitude": 128.51, "count": 1 },
 				    { "areaName": null, "latitude": 37.41, "longitude": 128.41, "count": 1 }
 				  ]
 				} }
 				""");
 			assertThat((List<Object>) JsonPath.read(bodyOf(result), "$.data.points")).hasSize(2);
-			assertThat((List<Object>) JsonPath.read(bodyOf(result), "$.data.areas")).hasSize(2);
-			assertNoExactCoordinates(result, "37.6227", "128.7392", "37.505", "37.405");
+			assertThat((List<Object>) JsonPath.read(bodyOf(result), "$.data.areas")).hasSize(3);
+			assertNoExactCoordinates(result, "37.6227", "128.7392", "37.6427", "37.505", "37.405");
 		}
 
 		@Test
