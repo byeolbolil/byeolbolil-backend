@@ -11,6 +11,7 @@ import xyz.ncookie.stargazer.domain.recommend.model.RecommendationPolicy;
  * @param originLatitude   출발지 위도. 없으면 null
  * @param originLongitude  출발지 경도. 없으면 null
  * @param maxTravelMinutes 이동 시간 한도. 없으면 null
+ * @param detail           false면 응답에서 날짜와 상관없는 명소 소개를 뺀다
  */
 public record GetNightRecommendationCommand(
 	Long memberId,
@@ -18,7 +19,8 @@ public record GetNightRecommendationCommand(
 	Double originLatitude,
 	Double originLongitude,
 	RecommendationPolicy policy,
-	Integer maxTravelMinutes
+	Integer maxTravelMinutes,
+	boolean detail
 ) {
 
 	public static GetNightRecommendationCommand from(Long memberId, LocalDate date, GetNightRecommendationRequest request) {
@@ -34,7 +36,8 @@ public record GetNightRecommendationCommand(
 			request.lat(),
 			request.lon(),
 			policy,
-			request.maxTravelMinutes()
+			request.maxTravelMinutes(),
+			!Boolean.FALSE.equals(request.detail())
 		);
 	}
 

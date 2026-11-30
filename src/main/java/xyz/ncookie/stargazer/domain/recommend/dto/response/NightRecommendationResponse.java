@@ -191,11 +191,13 @@ public record NightRecommendationResponse(
 		List<Hour> hours
 	) {
 		/**
-		 * @param sky 그 장소에서 본 그 밤의 하늘. 날씨와 상관없는 은하수와 현상이다
+		 * @param sky    그 장소에서 본 그 밤의 하늘. 날씨와 상관없는 은하수와 현상이다
+		 * @param detail false면 날짜와 상관없는 명소 소개를 뺀다. viewpoint는 목록에도 쓰여 남긴다
 		 */
-		public static Place of(PlaceRecommendation recommendation, NightSky sky, ZoneId zone) {
+		public static Place of(PlaceRecommendation recommendation, NightSky sky, ZoneId zone, boolean detail) {
 			NightAssessment night = recommendation.night();
-			PlaceGuide guide = recommendation.place().guide();
+			PlaceGuide placeGuide = recommendation.place().guide();
+			PlaceGuide guide = detail ? placeGuide : null;
 			return new Place(
 				recommendation.place().type().name(),
 				recommendation.place().id(),
@@ -205,7 +207,7 @@ public record NightRecommendationResponse(
 				recommendation.place().latitude(),
 				recommendation.place().longitude(),
 				recommendation.place().tags(),
-				guide != null ? guide.viewpoint() : null,
+				placeGuide != null ? placeGuide.viewpoint() : null,
 				guide != null ? guide.description() : null,
 				guide != null ? guide.guide() : null,
 				guide != null ? guide.caution() : null,

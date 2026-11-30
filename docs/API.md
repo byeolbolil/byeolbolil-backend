@@ -377,6 +377,7 @@ GET /api/v1/recommendations/nights/{date}
 | `minClearHours` | integer, 1~8 | 3 | 맑은 시간이 이만큼 이어지면 `STRONG`으로 본다 |
 | `preferBefore` | `HH:mm` | `02:00` | 이 시각 전의 맑은 시간을 우선한다. 정오 전의 값은 다음 날 새벽으로 읽는다 |
 | `maxTravelMinutes` | integer, 0 이상 | 없음 | 이동 시간이 이보다 긴 장소를 뺀다. 이동 시간이 어림값이라 한도의 6분의 1만큼은 넘어도 남긴다(120이면 140분까지). 출발지를 보냈을 때만 쓰인다 |
+| `detail` | boolean | `true` | `false`면 날짜와 상관없는 명소 소개(`description`, `guide`, `caution`, `links`, `points`, `videos`, `amenities`)를 빼고 보낸다. `viewpoint`와 그 밤의 평가는 그대로다. 여러 밤을 미리 받아 둘 때 같은 소개를 밤마다 받지 않으려고 쓴다. 소개를 뺀 응답은 전체 응답의 약 3분의 1 크기다(gzip 기준). 밤마다의 등급(`/nights`)에서는 쓰이지 않는다 |
 
 ### 응답 `data`
 

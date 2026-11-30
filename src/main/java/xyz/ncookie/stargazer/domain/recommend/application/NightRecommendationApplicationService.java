@@ -157,7 +157,8 @@ public class NightRecommendationApplicationService {
 				recommendation,
 				nightSkyDomainService.nightSky(
 					recommendation.place().latitude(), recommendation.place().longitude(), date, ZONE, events),
-				ZONE))
+				ZONE,
+				command.detail()))
 			.toList();
 
 		return new NightRecommendationResponse(
@@ -382,7 +383,7 @@ public class NightRecommendationApplicationService {
 			return command;
 		}
 		return new GetNightRecommendationCommand(
-			command.memberId(), command.date(), null, null, command.policy(), command.maxTravelMinutes());
+			command.memberId(), command.date(), null, null, command.policy(), command.maxTravelMinutes(), command.detail());
 	}
 
 	private LightCondition lightOf(CandidatePlace place) {
