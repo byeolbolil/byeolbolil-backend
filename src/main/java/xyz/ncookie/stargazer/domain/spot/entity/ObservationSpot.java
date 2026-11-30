@@ -2,7 +2,9 @@ package xyz.ncookie.stargazer.domain.spot.entity;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import org.hibernate.annotations.BatchSize;
 
@@ -114,12 +116,25 @@ public class ObservationSpot {
 	@BatchSize(size = 100)
 	private List<SpotVideo> videos = new ArrayList<>();
 
+	// 성격 태그. data.sql이 원본이고 매번 비우고 다시 채운다. 없는 곳은 비어 있다
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "observation_spot_tag", joinColumns = @JoinColumn(name = "spot_id"))
+	@Enumerated(EnumType.STRING)
+	@Column(name = "tag", nullable = false, length = 30)
+	@BatchSize(size = 100)
+	private Set<SpotTag> tags = EnumSet.noneOf(SpotTag.class);
+
 	public RestroomStatus getRestroomStatus() {
 		return restroomStatus != null ? restroomStatus : RestroomStatus.UNKNOWN;
 	}
 
 	public OvernightPolicy getOvernightPolicy() {
 		return overnightPolicy != null ? overnightPolicy : OvernightPolicy.UNKNOWN;
+	}
+
+	/** 태그의 코드를 글자순으로 늘어놓은 것. 응답에는 늘 이 순서로 싣는다 */
+	public List<String> getTagCodes() {
+		return tags.stream().map(SpotTag::name).sorted().toList();
 	}
 
 	/** 컬럼을 더하기 전에 들어간 행은 값이 비어 있다. 비어 있으면 열린 관측지로 본다 */
