@@ -25,7 +25,7 @@ import xyz.ncookie.stargazer.support.IntegrationTestSupport;
  */
 class ObservationSpotApiTest extends IntegrationTestSupport {
 
-	private static final int OPEN_SITES = 130;
+	private static final int OPEN_SITES = 129;
 	private static final int FACILITIES = 17;
 
 	@Autowired
@@ -51,7 +51,7 @@ class ObservationSpotApiTest extends IntegrationTestSupport {
 		List<String> openNames = JsonPath.read(openSites, "$.data[*].title");
 
 		assertThat(facilityNames).hasSize(FACILITIES).contains("영월 별마로천문대", "양평 중미산천문대");
-		assertThat(openNames).hasSize(OPEN_SITES).contains("강릉 안반데기", "합천 오도산").doesNotContain("양평 중미산천문대");
+		assertThat(openNames).hasSize(OPEN_SITES).contains("강릉 안반데기", "합천 오도산").doesNotContain("양평 중미산천문대", "함양 오도재 지리산조망공원");
 	}
 
 	@Test
