@@ -25,7 +25,7 @@ import xyz.ncookie.stargazer.support.IntegrationTestSupport;
  */
 class ObservationSpotApiTest extends IntegrationTestSupport {
 
-	private static final int OPEN_SITES = 46;
+	private static final int OPEN_SITES = 130;
 	private static final int FACILITIES = 17;
 
 	@Autowired
@@ -94,11 +94,24 @@ class ObservationSpotApiTest extends IntegrationTestSupport {
 
 		List<Map<String, Object>> hwangmae = JsonPath.read(body, "$.data[?(@.title == '합천 황매산')].points[*]");
 
-		assertThat(hwangmae).hasSize(2);
-		assertThat(hwangmae.get(0)).containsEntry("name", "군립공원 정상 주차장").containsKeys("access", "latitude", "longitude");
-		assertThat(hwangmae.get(1)).containsEntry("name", "별빛언덕").doesNotContainKeys("latitude", "longitude");
-		assertThat((String) hwangmae.get(1).get("access")).contains("20분");
+		assertThat(hwangmae).extracting(point -> point.get("name"))
+			.containsExactly("군립공원 정상 주차장", "황매산성", "별빛언덕", "하늘계단과 산불감시초소", "산청 미리내파크 주차장");
+		assertThat(hwangmae.get(0)).containsKeys("access", "latitude", "longitude");
+		assertThat(hwangmae.get(2)).doesNotContainKeys("latitude", "longitude");
+		assertThat((String) hwangmae.get(2).get("access")).contains("20분");
 		assertThat(spotNamed(body, "제천 덕주산성")).doesNotContainKey("points");
+	}
+
+	@Test
+	@DisplayName("태그는 코드의 글자순으로 오고, 태그가 없는 명소와 시설에도 빈 배열로 실린다")
+	void tags() {
+		String body = bodyOf(mvc.get().uri("/api/v1/spots").exchange());
+
+		assertThat(spotNamed(body, "고성 상족암군립공원")).containsEntry("tags", List.of("CAMPING", "DATE", "PHOTO", "SEA"));
+		assertThat(spotNamed(body, "양평 벗고개")).containsEntry("tags", List.of("DATE", "EASY_ACCESS", "PHOTO"));
+		assertThat(spotNamed(body, "양구 국토정중앙천문대")).containsEntry("tags", List.of("CAMPING"));
+		assertThat(spotNamed(body, "강릉 안반데기")).containsEntry("tags", List.of());
+		assertThat(spotNamed(body, "남원 항공우주천문대")).containsEntry("tags", List.of());
 	}
 
 	@Test
