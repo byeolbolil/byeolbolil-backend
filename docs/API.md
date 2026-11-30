@@ -196,7 +196,7 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 404 | 사용자를 찾을 수 없습니다 | 토큰의 회원이 지워졌을 때 |
 | 409 | 이미 사용 중인 이메일입니다. | 회원가입 |
 | 409 | 이미 쓰는 닉네임입니다. | 회원가입, 닉네임 수정 |
-| 409 | 이미 해당 명소는 북마크 되어있습니다. | 북마크 추가 |
+| 409 | 이미 해당 명소는 북마크 되어있습니다. | 북마크 추가. 같은 명소, 또는 50m 안에 이미 저장한 `CUSTOM` |
 | 409 | 이미 신고한 사진입니다. | 신고 |
 | 429 | 지명 검색 요청이 많습니다. 잠시 후 다시 시도해 주세요. | 지명 검색 |
 | 429 | 인증 코드는 1분에 한 번 받을 수 있습니다. | 가입 인증 코드 받기 |
@@ -294,6 +294,7 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | GET | `/api/v1/recommendations/week` | 없음 | 한 위치의 이번 주 밤 |
 | GET | `/api/v1/recommendations/week/mine` | 선택 | 저장한 장소들의 이번 주 밤 |
 | GET | `/api/v1/recommendations/sky` | 없음 | 한 좌표의 하늘 밝기 |
+| GET | `/api/v1/recommendations/darker` | 없음 | 한 좌표보다 어두운 가까운 곳 (실험) |
 | GET | `/api/v1/recommendations/moon` | 없음 | 한 좌표의 6주 달력 |
 | GET | `/api/v1/recommendations/events` | 없음 | 다가오는 유성우와 월식 |
 | GET | `/api/v1/spots` | 없음 | 관측지와 천문대 목록 |
@@ -813,6 +814,84 @@ GET /api/v1/recommendations/sky?lat=37.62633&lon=128.73942
 
 자료가 있는 범위(한국 둘레) 밖이면 400이다(지원 범위 밖). 예전에는 하늘 값을 빼고 200으로 답했다. 직접 보이는 불빛
 (`LIGHTS_IN_VIEW`)은 명소마다 미리 계산한 값이라 이 API에는 없다.
+
+### 더 어두운 가까운 곳 (실험)
+
+```
+GET /api/v1/recommendations/darker?lat=37.5665&lon=126.978
+```
+
+고른 자리보다 뚜렷하게 어두우면서 차로 닿을 수 있는 곳을 가까운 순서로 준다. 직선거리 10, 25, 50, 100km 구간마다
+그 안에서 가장 어두운 곳을 하나씩 고르므로 많아야 네 곳이고, 뒤로 갈수록 멀고 어둡다. 예보를 받지 않고 서버 메모리의
+격자만 읽는다. `lat`, `lon`은 필수이고, 빠지거나 범위를 벗어나면 400이다.
+
+사람이 가 보고 고른 명소가 아니라 OpenStreetMap의 도로, 주차장, 전망대에서 찾은 자리다. 갓길이 있는지, 하늘이
+트였는지, 사유지인지는 알 수 없으니 화면에서 실험 기능으로 표시하고 로드뷰로 확인할 길을 함께 준다.
+
+```json
+{
+  "latitude": 37.5665,
+  "longitude": 126.978,
+  "skyBrightness": 66.94,
+  "skyClass": "URBAN",
+  "places": [
+    {
+      "latitude": 37.652686,
+      "longitude": 126.962809,
+      "distanceKm": 9.7,
+      "travelMinutes": 13,
+      "withinKm": 10,
+      "skyBrightness": 43.37,
+      "skyClass": "SUBURBAN",
+      "skyRank": 98,
+      "parking": true,
+      "viewpoint": false,
+      "smallRoad": true
+    },
+    {
+      "latitude": 38.231169,
+      "longitude": 127.670687,
+      "distanceKm": 95.7,
+      "travelMinutes": 124,
+      "withinKm": 100,
+      "skyBrightness": 2.42,
+      "skyClass": "RURAL",
+      "skyRank": 14,
+      "parking": true,
+      "viewpoint": false,
+      "smallRoad": true
+    }
+  ]
+}
+```
+
+위는 `data`의 내용이고 `places`의 가운데 두 곳은 줄였다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `latitude`, `longitude` | number | 요청한 좌표 |
+| `skyBrightness`, `skyClass` | number, string | 요청한 좌표의 하늘. 밤 추천과 같다 |
+| `places` | array | 가까운 구간의 답부터. 더 어두운 곳이 없으면 빈 배열이다 |
+| `places[].latitude`, `longitude` | number | 그 자리. 주차장이 있으면 주차장, 없으면 도로 위의 한 점이다 |
+| `places[].distanceKm` | number | 요청한 좌표에서의 직선거리 |
+| `places[].travelMinutes` | integer | 직선거리로 어림한 이동 시간. 밤 추천의 `travelMinutes`와 같은 어림이다 |
+| `places[].withinKm` | integer | 어느 구간의 답인지. 10, 25, 50, 100 가운데 하나 |
+| `places[].skyBrightness`, `skyClass`, `skyRank` | number, string, integer | 그 자리의 하늘. 밤 추천과 같다 |
+| `places[].parking` | boolean | 가까이에 주차장이 있는지 |
+| `places[].viewpoint` | boolean | 가까이에 전망대가 있는지 |
+| `places[].smallRoad` | boolean | 작은 도로가 지나는지. `false`면 큰 도로뿐이라 지나는 차가 잦을 수 있다 |
+
+- 앞 구간의 답(첫 구간은 요청한 좌표)보다 0.1 mag/arcsec² 넘게 어둡지 않은 구간은 빠진다. 이미 어두운 곳에서 찾으면
+  두세 곳만 오거나 빈 배열이 온다.
+- 후보는 요청한 좌표와 길로 이어진 곳이다. 제주에서 찾으면 제주 안에서만, 뭍에서 찾으면 다리가 놓인 섬까지만 나온다.
+  둘레 5km에 길이 없으면(바다 한가운데) 빈 배열이다.
+- 둘레 1km가 밝은 곳(`litSurroundings`가 `true`일 곳)은 나오지 않는다.
+- 찾은 곳의 밤은 그 좌표로 `GET /api/v1/recommendations/week`를 불러서 본다. 내 장소로 담는 것도 좌표 북마크 그대로다.
+- 로드뷰와 길찾기는 클라이언트가 좌표로 주소를 만든다. 카카오맵의 `https://map.kakao.com/link/roadview/{위도},{경도}`와
+  `https://map.kakao.com/link/to/{이름},{위도},{경도}`가 키 없이 열린다([카카오맵 지도 URL 안내](https://apis.map.kakao.com/web/guide/)).
+- 자료가 있는 범위(한국 둘레) 밖이면 400이다(지원 범위 밖).
+- 도로 자료는 OpenStreetMap이다. 이 결과를 보여 주는 화면에 "© OpenStreetMap contributors"가 있어야 한다. 지도에 이미
+  이 표기가 있으면 따로 더 적지 않아도 된다.
 
 ### 한 좌표의 달력
 
@@ -1782,7 +1861,8 @@ POST /api/v1/bookmarks
 | 400 | `CUSTOM`에 `address`가 없다. 이때는 `data` 없이 "북마크 타입과 데이터가 일치하지 않습니다."만 온다 |
 | 400 | `type`이 `SPOT`, `CUSTOM`이 아니다 |
 | 404 | `spotId`의 명소가 없다 |
-| 409 | 이미 저장한 명소다. 같은 좌표의 `CUSTOM`은 여러 번 저장할 수 있다 |
+| 409 | 이미 저장한 명소다 |
+| 409 | `CUSTOM`인데 내 `CUSTOM` 북마크가 50m 안에 이미 있다. 이름과 주소가 달라도 같은 곳으로 본다. 메시지는 명소와 같은 "이미 해당 명소는 북마크 되어있습니다."다. 명소를 저장한 `SPOT` 북마크와는 비교하지 않는다 |
 
 ### 수정
 

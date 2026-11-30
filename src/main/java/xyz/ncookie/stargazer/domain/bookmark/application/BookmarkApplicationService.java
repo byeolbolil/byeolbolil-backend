@@ -43,13 +43,23 @@ public class BookmarkApplicationService {
 			.toList();
 	}
 
+	/**
+	 * SPOT은 (회원, 명소) 유니크 제약이 중복을 막는다. CUSTOM은 좌표가 조금씩 달라 제약으로 막을 수 없으므로 근처에
+	 * 저장한 것이 있는지 세고 나서 쓴다. 두 번 누른 요청이 동시에 세기를 통과하지 않게 회원 줄을 먼저 잠근다.
+	 */
 	@Transactional
 	public BookmarkResponse create(AddBookmarkCommand command) {
-		if (command.type() == BookmarkType.CUSTOM) {
+		boolean custom = command.type() == BookmarkType.CUSTOM;
+		if (custom) {
 			skyLightDomainService.requireSupported(command.latitude(), command.longitude());
 		}
 
-		Member member = memberDomainService.findById(command.memberId());
+		Member member = custom
+			? memberDomainService.findByIdForUpdate(command.memberId())
+			: memberDomainService.findById(command.memberId());
+		if (custom) {
+			bookmarkDomainService.validateNoNearbyCustom(command.memberId(), command.latitude(), command.longitude());
+		}
 		ObservationSpot spot = command.type() == BookmarkType.SPOT
 			? observationSpotDomainService.findById(command.spotId())
 			: null;

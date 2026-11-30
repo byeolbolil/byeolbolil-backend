@@ -29,6 +29,8 @@ import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"member_id", "spot_id"}))
 public class Bookmark {
 
+	private static final double EARTH_RADIUS_METERS = 6_371_000.0;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -116,6 +118,27 @@ public class Bookmark {
 			return spot.getAddress();
 		}
 		return address;
+	}
+
+	/**
+	 * 이 북마크의 위치가 주어진 좌표에서 meters 안에 있는지. 지구를 반지름 6371km의 구로 본 대권 거리로 잰다.
+	 * 수십 미터를 가리는 데에는 타원체와의 차이가 0.5%를 넘지 않아 충분하다.
+	 */
+	public boolean isWithin(double lat, double lon, double meters) {
+		Double myLat = getLatitude();
+		Double myLon = getLongitude();
+		if (myLat == null || myLon == null) {
+			return false;
+		}
+		return distanceMeters(myLat, myLon, lat, lon) <= meters;
+	}
+
+	static double distanceMeters(double lat1, double lon1, double lat2, double lon2) {
+		double dLat = Math.toRadians(lat2 - lat1);
+		double dLon = Math.toRadians(lon2 - lon1);
+		double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+			+ Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+		return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1.0, Math.sqrt(a)));
 	}
 
 	private Long getMemberId() {
