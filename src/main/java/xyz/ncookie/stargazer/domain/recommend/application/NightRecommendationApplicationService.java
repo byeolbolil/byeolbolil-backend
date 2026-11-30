@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import xyz.ncookie.stargazer.domain.bookmark.domain.BookmarkDomainService;
 import xyz.ncookie.stargazer.domain.bookmark.entity.Bookmark;
+import xyz.ncookie.stargazer.domain.recommend.application.dto.GetDarkerPlacesCommand;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetMoonCalendarCommand;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetNightRecommendationCommand;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetSkyCommand;
@@ -27,12 +28,15 @@ import xyz.ncookie.stargazer.domain.recommend.application.dto.GetSkyEventsComman
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetWeekOutlookCommand;
 import xyz.ncookie.stargazer.domain.recommend.domain.NightRecommendationDomainService;
 import xyz.ncookie.stargazer.domain.recommend.domain.NightSkyDomainService;
+import xyz.ncookie.stargazer.domain.recommend.dto.response.DarkerPlacesResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.MoonCalendarResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightRecommendationResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightSummaryResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.SkyEventsResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.SkyResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.WeekOutlookResponse;
+import xyz.ncookie.stargazer.domain.recommend.engine.NightAssessmentEngine;
+import xyz.ncookie.stargazer.domain.recommend.engine.TravelEstimator;
 import xyz.ncookie.stargazer.domain.recommend.exception.RecommendErrorCode;
 import xyz.ncookie.stargazer.domain.recommend.exception.RecommendException;
 import xyz.ncookie.stargazer.domain.recommend.model.CandidatePlace;
@@ -58,6 +62,7 @@ import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 import xyz.ncookie.stargazer.domain.spot.entity.OvernightPolicy;
 import xyz.ncookie.stargazer.domain.spot.entity.RestroomStatus;
 import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
+import xyz.ncookie.stargazer.domain.skylight.model.ReachableCell;
 import xyz.ncookie.stargazer.domain.weather.domain.WeatherDomainService;
 import xyz.ncookie.stargazer.domain.weather.exception.WeatherException;
 import xyz.ncookie.stargazer.domain.weather.model.WeatherForecast;
@@ -232,6 +237,33 @@ public class NightRecommendationApplicationService {
 		skyLightDomainService.requireSupported(command.latitude(), command.longitude());
 		CandidatePlace place = new CandidatePlace(null, null, null, null, null, command.latitude(), command.longitude());
 		return SkyResponse.of(command.latitude(), command.longitude(), lightOf(place));
+	}
+
+	/**
+	 * 한 좌표보다 어두우면서 차로 닿을 수 있는 가까운 곳. 지도에서 고른 자리의 둘레에서 자기만의 자리를 찾을 때 쓴다.
+	 * 예보를 받지 않는다. 찾은 곳의 밤은 화면이 그 좌표로 이번 주 평가를 따로 묻는다.
+	 */
+	public DarkerPlacesResponse darkerPlacesAt(GetDarkerPlacesCommand command) {
+		double latitude = command.latitude();
+		double longitude = command.longitude();
+		skyLightDomainService.requireSupported(latitude, longitude);
+
+		// 둘레가 밝은 칸은 밤 평가가 "별 보기 아쉬워요"까지만 주는 곳이라 권하지 않는다
+		List<DarkerPlacesResponse.Place> places = skyLightDomainService
+			.findDarkerPlaces(latitude, longitude, sky -> NightAssessmentEngine.hasLitSurroundings(
+				new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), null)))
+			.stream()
+			.map(place -> {
+				ReachableCell cell = place.cell();
+				LightCondition light = new LightCondition(place.sky().skyBrightness(), place.sky().nearbyRadiance(),
+					null, skyLightDomainService.koreaRankOf(place.sky().skyBrightness()));
+				TravelEstimate travel = TravelEstimator.estimate(latitude, longitude, cell.latitude(), cell.longitude());
+				return DarkerPlacesResponse.Place.of(cell.latitude(), cell.longitude(), travel, place.withinKm(),
+					light, cell.parking(), cell.viewpoint(), cell.smallRoad());
+			})
+			.toList();
+		CandidatePlace origin = new CandidatePlace(null, null, null, null, null, latitude, longitude);
+		return DarkerPlacesResponse.of(latitude, longitude, lightOf(origin), places);
 	}
 
 	/**

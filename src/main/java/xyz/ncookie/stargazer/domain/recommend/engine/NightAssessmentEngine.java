@@ -96,7 +96,7 @@ public class NightAssessmentEngine {
 	// 건에 맞춘 값이다: 불빛이 거의 없던 제천 덕주산성 0.16과 남원 정령치휴게소 0.08, 아래 시가지 불빛이 그대로
 	// 들어오던 부여 성흥산성 2.4.
 	static final double LIGHTS_IN_VIEW_NONE = 0.2;
-	static final double LIGHTS_IN_VIEW_STRONG = 2.0;
+	public static final double LIGHTS_IN_VIEW_STRONG = 2.0;
 
 	// 정책: 직접 보이는 불빛의 나쁜 정도(0~1)가 이 값 이상이면 주의 사항으로 알린다.
 	static final double LIGHTS_IN_VIEW_NOTE_MIN = 0.5;

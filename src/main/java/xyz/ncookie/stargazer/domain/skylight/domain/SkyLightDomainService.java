@@ -1,13 +1,20 @@
 package xyz.ncookie.stargazer.domain.skylight.domain;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightErrorCode;
 import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightException;
+import xyz.ncookie.stargazer.domain.skylight.model.DarkerPlace;
+import xyz.ncookie.stargazer.domain.skylight.model.ReachableCell;
 import xyz.ncookie.stargazer.domain.skylight.model.SkyLight;
+import xyz.ncookie.stargazer.domain.skylight.provider.AccessGrid;
 import xyz.ncookie.stargazer.domain.skylight.provider.KoreaSkyRank;
 import xyz.ncookie.stargazer.domain.skylight.provider.SkyBrightnessGrid;
 
@@ -18,8 +25,16 @@ import xyz.ncookie.stargazer.domain.skylight.provider.SkyBrightnessGrid;
 @RequiredArgsConstructor
 public class SkyLightDomainService {
 
+	// 정책: 기준 좌표에서 이 거리(km) 안의 가장 가까운 길이 속한 도로망을 출발지의 도로망으로 본다. 근거 자료가 없다.
+	// 길이 없는 산속이나 물가에서 찾아도 둘레의 길로 이어지게 하되, 바다 한가운데는 답이 없게 하는 값이다.
+	static final double ORIGIN_ROAD_REACH_KM = 5.0;
+
+	// 지구 평균 반지름 (km)
+	private static final double EARTH_RADIUS_KM = 6371.0;
+
 	private final SkyBrightnessGrid skyBrightnessGrid;
 	private final KoreaSkyRank koreaSkyRank;
+	private final AccessGrid accessGrid;
 
 	/**
 	 * 좌표의 하늘 밝기와 둘레의 불빛. 자료가 있는 범위(한국 둘레) 밖이면 비어 있다.
@@ -43,6 +58,43 @@ public class SkyLightDomainService {
 		if (!isSupported(lat, lon)) {
 			throw new SkyLightException(SkyLightErrorCode.UNSUPPORTED_AREA);
 		}
+	}
+
+	/**
+	 * 좌표보다 어두우면서 차로 닿을 수 있는 곳을 가까운 구간부터 찾는다. 고르는 규칙은 {@link DarkerPlaceFinder}에 있다.
+	 *
+	 * 후보는 좌표와 길로 이어진 칸이다. 배를 타야 닿는 섬은 뭍에서 찾을 때 나오지 않고, 섬에서 찾으면 그 섬 안에서만
+	 * 나온다. 좌표 둘레에 길이 없거나 자료 범위 밖이면 비어 있다.
+	 *
+	 * @param tooBright 후보에서 뺄 곳. 둘레가 가로등과 건물로 밝은 칸을 가리는 기준은 밤 평가가 갖고 있어서 받아 쓴다
+	 */
+	public List<DarkerPlace> findDarkerPlaces(double lat, double lon, Predicate<SkyLight> tooBright) {
+		Optional<SkyLight> origin = skyBrightnessGrid.lookup(lat, lon);
+		OptionalInt network = accessGrid.networkNear(lat, lon, ORIGIN_ROAD_REACH_KM);
+		if (origin.isEmpty() || network.isEmpty()) {
+			return List.of();
+		}
+		int radiusKm = DarkerPlaceFinder.searchRadiusKm();
+		List<DarkerPlaceFinder.Candidate> candidates = new ArrayList<>();
+		for (ReachableCell cell : accessGrid.cellsAround(lat, lon, radiusKm, network.getAsInt())) {
+			double distanceKm = distanceKm(lat, lon, cell.latitude(), cell.longitude());
+			if (distanceKm > radiusKm) {
+				continue;
+			}
+			skyBrightnessGrid.lookup(cell.latitude(), cell.longitude())
+				.filter(sky -> !tooBright.test(sky))
+				.ifPresent(sky -> candidates.add(new DarkerPlaceFinder.Candidate(cell, sky, distanceKm)));
+		}
+		return DarkerPlaceFinder.find(origin.get().skyBrightness(), candidates);
+	}
+
+	private static double distanceKm(double lat1, double lon1, double lat2, double lon2) {
+		double dLat = Math.toRadians(lat2 - lat1);
+		double dLon = Math.toRadians(lon2 - lon1);
+		double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+			+ Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+			* Math.sin(dLon / 2) * Math.sin(dLon / 2);
+		return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
 	}
 
 	/**
