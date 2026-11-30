@@ -48,10 +48,11 @@ import xyz.ncookie.stargazer.global.time.NightDates;
 @RequiredArgsConstructor
 public class MediaDomainService {
 
-	// 정책: 후기 하나에 사진과 영상을 합쳐 세 개
-	public static final int MAX_PER_REPORT = 3;
-	// 정책: 한 사람이 하루(한국 시간 자정부터)에 올리는 사진 20장, 영상 다섯 개
-	public static final int DAILY_PHOTOS = 20;
+	// 정책: 후기 하나에 사진과 영상을 합쳐 20개. 한 밤에 찍은 사진을 한 번에 올릴 만큼이다
+	// (docs/decisions.md 2026-12-01 "후기 하나에 붙이는 사진 수")
+	public static final int MAX_PER_REPORT = 20;
+	// 정책: 한 사람이 하루(한국 시간 자정부터)에 올리는 사진 60장(후기 셋을 가득 채울 만큼), 영상 다섯 개
+	public static final int DAILY_PHOTOS = 60;
 	public static final int DAILY_VIDEOS = 5;
 	// 정책: 사진은 긴 변 2048px JPEG 한 장 3MB, 영상은 원본 50MB
 	public static final long PHOTO_MAX_BYTES = 3L * 1024 * 1024;
@@ -100,7 +101,7 @@ public class MediaDomainService {
 		}
 	}
 
-	/** 후기 하나에 세 개까지. 올리는 중인 것도 센다. 하루 개수와 같이 회원 줄을 잠근 뒤 부른다 */
+	/** 후기 하나에 20개까지. 올리는 중인 것도 센다. 하루 개수와 같이 회원 줄을 잠근 뒤 부른다 */
 	public void validateReportSlots(Long reportId) {
 		if (mediaRepository.countByReport_Id(reportId) >= MAX_PER_REPORT) {
 			throw new MediaException(MediaErrorCode.MEDIA_LIMIT_PER_REPORT, "reportId=" + reportId);
