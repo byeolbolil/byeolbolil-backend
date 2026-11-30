@@ -341,19 +341,30 @@ SET lights_in_view = CASE id
         ELSE NULL END;
 
 -- 길이 막히거나 주차장을 닫아 갈 수 없는 기간. 이 기간의 밤에는 추천 후보에서 뺀다. 겨울마다 날짜가 달라지므로
--- 해마다 여기를 고친다. 2번은 평창군이 알린 날짜다. 68번은 올겨울의 통제 고시를 찾지 못해, 눈으로 통행이 제한된
--- 2026년 11월 하순부터 예년에 길이 열린 3월 말까지로 잡았다. 70번도 올겨울 날짜를 찾지 못해 2015년의 통제 기간에
--- 맞춰 잡았다. 통제가 잦지만 기간이 정해져 있지 않은 곳(미시령 옛길, 만항재)은 caution에 글로만 적는다.
+-- 해마다 여기를 고친다. 2번은 평창군이 알린 날짜다. 68번은 국립공원공단이 지방도 737호선을 2026년 11월 19일 15시부터
+-- 양방향 통제한다고 알렸고 끝나는 날은 적지 않아서, 예년에 길이 열린 3월 말까지로 잡았다. 70번은 올겨울 공지를 찾지
+-- 못해 2015년의 통제 기간에 맞춰 잡았다. 통제가 잦지만 기간이 정해져 있지 않은 곳(미시령 옛길, 만항재)은 caution에
+-- 글로만 적는다.
+-- closure_notice_*는 올겨울 통제를 직접 알린 글이다. 공지를 찾은 곳에만 적고, 화면은 이 공지가 있는 통제를 경고창으로
+-- 크게 알린다. 예년 날짜로 잡은 곳(70번)은 비워 둔다.
 UPDATE observation_spot
 SET closed_from = CASE id
         WHEN 2 THEN '2026-11-30'   -- 평창 육백마지기
-        WHEN 68 THEN '2026-11-24'  -- 남원 정령치휴게소
+        WHEN 68 THEN '2026-11-19'  -- 남원 정령치휴게소
         WHEN 70 THEN '2026-12-01'  -- 무주 적상산 전망대
         ELSE NULL END,
     closed_until = CASE id
         WHEN 2 THEN '2027-04-01'
         WHEN 68 THEN '2027-03-31'
         WHEN 70 THEN '2027-03-31'
+        ELSE NULL END,
+    closure_notice_title = CASE id
+        WHEN 2 THEN '평창군, 육백마지기 11월 30일부터 4월 1일까지 운영 중단'
+        WHEN 68 THEN '[지리산전북] 탐방로 통제구간 알림 (지방도 737호선 양방향 통제)'
+        ELSE NULL END,
+    closure_notice_url = CASE id
+        WHEN 2 THEN 'https://www.ajunews.com/view/20261122082933262'
+        WHEN 68 THEN 'https://m.knps.or.kr/main/ctrlDtl.do?rstId=0002'
         ELSE NULL END;
 
 -- 명소 편의 정보. 화장실, 주차, 밤샘과 그것을 마지막으로 확인한 날이다(docs/decisions.md "명소 편의 정보", 근거는

@@ -217,7 +217,7 @@ class WeekOutlookApiTest extends IntegrationTestSupport {
 				.containsEntry("latitude", anbandegi.getLatitude())
 				.containsEntry("skyClass", "RURAL")
 				.containsKeys("address", "forecastIssuedAt")
-				.doesNotContainKeys("closedFrom", "closedUntil");
+				.doesNotContainKeys("closedFrom", "closedUntil", "closureNotice");
 			assertThat((List<String>) JsonPath.read(body, "$.data.places[0].nights[*].level"))
 				.containsExactly("STRONG", "NO", "STRONG", "NO", "NO", "STRONG", "STRONG");
 		}
@@ -273,6 +273,8 @@ class WeekOutlookApiTest extends IntegrationTestSupport {
 				.containsExactly("2026-11-29");
 			assertThat((String) JsonPath.read(body, "$.data.places[0].closedFrom")).isEqualTo("2026-11-30");
 			assertThat((String) JsonPath.read(body, "$.data.places[0].closedUntil")).isEqualTo("2027-04-01");
+			assertThat((String) JsonPath.read(body, "$.data.places[0].closureNotice.url"))
+				.isEqualTo("https://www.ajunews.com/view/20261122082933262");
 			assertThat((List<?>) JsonPath.read(body, "$.data.dates")).hasSize(7);
 		}
 
