@@ -71,6 +71,8 @@ public record WeekOutlookResponse(
 		String closedFrom,
 		@Schema(description = "길이 막히는 마지막 날. 이 기간의 밤은 nights에서 빠진다", example = "2027-04-01")
 		String closedUntil,
+		@Schema(description = "올겨울 통제를 알린 공지. 통제 기간이 있어도 공지를 찾지 못해 예년 날짜로 잡은 곳이면 빠진다")
+		NightRecommendationResponse.Notice closureNotice,
 		double latitude,
 		double longitude,
 		@Schema(description = "명소의 성격 태그 코드. 글자순이고, 태그가 없는 명소와 명소가 아닌 위치에서는 빈 배열이다. "
@@ -105,6 +107,7 @@ public record WeekOutlookResponse(
 				place.kind() != null ? place.kind().name() : null,
 				place.closed() != null ? place.closed().from().toString() : null,
 				place.closed() != null ? place.closed().until().toString() : null,
+				NightRecommendationResponse.Notice.of(place.closed()),
 				place.latitude(),
 				place.longitude(),
 				place.tags(),

@@ -9,7 +9,9 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import xyz.ncookie.stargazer.domain.recommend.model.CandidatePlace;
 import xyz.ncookie.stargazer.domain.recommend.model.ClearWindow;
+import xyz.ncookie.stargazer.domain.recommend.model.ClosedPeriod;
 import xyz.ncookie.stargazer.domain.recommend.model.NightAssessment;
 import xyz.ncookie.stargazer.domain.recommend.model.NightHour;
 import xyz.ncookie.stargazer.domain.recommend.model.NightMoon;
@@ -17,6 +19,7 @@ import xyz.ncookie.stargazer.domain.recommend.model.NightSky;
 import xyz.ncookie.stargazer.domain.recommend.model.PlaceGuide;
 import xyz.ncookie.stargazer.domain.recommend.model.PlaceRecommendation;
 import xyz.ncookie.stargazer.domain.recommend.model.RecommendationPolicy;
+import xyz.ncookie.stargazer.domain.recommend.model.TravelEstimate;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "하룻밤의 장소별 추천. places는 추천 순서대로이고 첫 번째가 가장 좋은 곳이다")
@@ -37,8 +40,60 @@ public record NightRecommendationResponse(
 	@Schema(description = "이동 시간 한도를 넘어 뺀 장소 수")
 	int excludedByTravelCount,
 
-	List<Place> places
+	List<Place> places,
+
+	@Schema(description = "그 밤에 길이 막혀 후보에서 뺀 명소. 이동 시간 한도 안의 곳만 이동 시간 순으로 싣고, 없으면 빈 배열이다")
+	List<ClosedPlace> closedPlaces
 ) {
+
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	@Schema(description = "그 밤에 길이 막혀 갈 수 없는 명소")
+	public record ClosedPlace(
+		@Schema(description = "명소 ID")
+		Long spotId,
+		String name,
+		String address,
+		double latitude,
+		double longitude,
+		@Schema(description = "길이 막히는 첫날(그날 포함)", example = "2026-11-19")
+		String closedFrom,
+		@Schema(description = "길이 막히는 마지막 날(그날 포함)", example = "2027-03-31")
+		String closedUntil,
+		@Schema(description = "올겨울 통제를 알린 공지. 공지를 찾지 못해 예년 날짜로 잡은 기간이면 빠진다")
+		Notice notice,
+		@Schema(description = "이동 추정. 출발지를 보내지 않았으면 빠진다")
+		Travel travel
+	) {
+		public static ClosedPlace of(CandidatePlace place, TravelEstimate travel) {
+			ClosedPeriod closed = place.closed();
+			return new ClosedPlace(
+				place.spotId(),
+				place.name(),
+				place.address(),
+				place.latitude(),
+				place.longitude(),
+				closed.from().toString(),
+				closed.until().toString(),
+				Notice.of(closed),
+				travel != null ? new Travel(round1(travel.distanceKm()), travel.minutes()) : null
+			);
+		}
+	}
+
+	@Schema(description = "통제를 알린 공지")
+	public record Notice(
+		@Schema(example = "[지리산전북] 가을철 산불조심기간 탐방로 통제구간 알림")
+		String title,
+		String url
+	) {
+		/** 공지가 없는 기간이면 null */
+		public static Notice of(ClosedPeriod closed) {
+			if (closed == null || !closed.hasNotice()) {
+				return null;
+			}
+			return new Notice(closed.noticeTitle(), closed.noticeUrl());
+		}
+	}
 
 	private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
@@ -136,11 +191,13 @@ public record NightRecommendationResponse(
 		List<Hour> hours
 	) {
 		/**
-		 * @param sky 그 장소에서 본 그 밤의 하늘. 날씨와 상관없는 은하수와 현상이다
+		 * @param sky    그 장소에서 본 그 밤의 하늘. 날씨와 상관없는 은하수와 현상이다
+		 * @param detail false면 날짜와 상관없는 명소 소개를 뺀다. viewpoint는 목록에도 쓰여 남긴다
 		 */
-		public static Place of(PlaceRecommendation recommendation, NightSky sky, ZoneId zone) {
+		public static Place of(PlaceRecommendation recommendation, NightSky sky, ZoneId zone, boolean detail) {
 			NightAssessment night = recommendation.night();
-			PlaceGuide guide = recommendation.place().guide();
+			PlaceGuide placeGuide = recommendation.place().guide();
+			PlaceGuide guide = detail ? placeGuide : null;
 			return new Place(
 				recommendation.place().type().name(),
 				recommendation.place().id(),
@@ -150,7 +207,7 @@ public record NightRecommendationResponse(
 				recommendation.place().latitude(),
 				recommendation.place().longitude(),
 				recommendation.place().tags(),
-				guide != null ? guide.viewpoint() : null,
+				placeGuide != null ? placeGuide.viewpoint() : null,
 				guide != null ? guide.description() : null,
 				guide != null ? guide.guide() : null,
 				guide != null ? guide.caution() : null,

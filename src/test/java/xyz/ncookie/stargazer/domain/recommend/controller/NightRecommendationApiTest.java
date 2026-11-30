@@ -311,6 +311,31 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
+		@DisplayName("detail=false면 명소 소개를 빼고 관측 지점과 그 밤의 평가는 그대로 싣는다")
+		void withoutDetail() {
+			String full = bodyOf(tonight(true));
+			String brief = bodyOf(mvc.get().uri("/api/v1/recommendations/tonight")
+				.param("lat", ORIGIN_LAT)
+				.param("lon", ORIGIN_LON)
+				.param("detail", "false")
+				.header("Authorization", bearer())
+				.exchange());
+
+			Map<String, Object> spot = placeNamed(brief, "강릉 안반데기");
+			assertThat(spot)
+				.containsEntry("viewpoint", "멍에전망대 주차장")
+				.doesNotContainKeys("description", "guide", "caution", "links", "points", "videos", "amenities");
+
+			Map<String, Object> fullSpot = placeNamed(full, "강릉 안반데기");
+			for (String key : List.of("level", "pattern", "notes", "bestWindow", "travel", "skyGrade", "moon", "hours")) {
+				assertThat(spot.get(key)).as(key).isEqualTo(fullSpot.get(key));
+			}
+			List<String> fullOrder = JsonPath.read(full, "$.data.places[*].name");
+			List<String> briefOrder = JsonPath.read(brief, "$.data.places[*].name");
+			assertThat(briefOrder).isEqualTo(fullOrder);
+		}
+
+		@Test
 		@DisplayName("명소에는 확인한 편의 정보가 실리고, 확인하지 못한 항목은 빠진다")
 		void placeAmenities() {
 			String body = bodyOf(tonight(true));
@@ -504,6 +529,48 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
+		@DisplayName("길이 막힌 명소는 closedPlaces로 따로 오고, 올겨울 공지를 찾은 곳에만 공지가 실린다")
+		void closedPlacesComeSeparately() {
+			String body = bodyOf(tonight(false));
+
+			List<String> closedNames = JsonPath.read(body, "$.data.closedPlaces[*].name");
+			assertThat(closedNames)
+				.containsExactlyInAnyOrder("평창 육백마지기", "남원 정령치휴게소", "무주 적상산 전망대");
+
+			Map<String, Object> jeongnyeongchi = closedNamed(body, "남원 정령치휴게소");
+			assertThat(jeongnyeongchi)
+				.containsEntry("closedFrom", "2026-11-19")
+				.containsEntry("closedUntil", "2027-03-31")
+				.containsKeys("spotId", "latitude", "longitude", "travel");
+			assertThat((Map<String, Object>) jeongnyeongchi.get("notice"))
+				.containsEntry("url", "https://m.knps.or.kr/main/ctrlDtl.do?rstId=0002");
+			assertThat(closedNamed(body, "평창 육백마지기")).containsKey("notice");
+			// 적상산은 올겨울 공지를 찾지 못해 예년 날짜로 잡았다
+			assertThat(closedNamed(body, "무주 적상산 전망대")).doesNotContainKey("notice");
+		}
+
+		@Test
+		@DisplayName("이동 시간 한도를 넘는 막힌 명소는 closedPlaces에서도 빠진다")
+		void closedPlacesRespectTravelLimit() {
+			String body = bodyOf(mvc.get().uri("/api/v1/recommendations/tonight")
+				.param("lat", ORIGIN_LAT)
+				.param("lon", ORIGIN_LON)
+				.param("maxTravelMinutes", "150")
+				.exchange());
+
+			// 서울에서 평창 육백마지기는 세 시간 안쪽이고 남원 정령치는 그보다 멀다
+			List<String> closedNames = JsonPath.read(body, "$.data.closedPlaces[*].name");
+			assertThat(closedNames).doesNotContain("남원 정령치휴게소");
+		}
+
+		@SuppressWarnings("unchecked")
+		private Map<String, Object> closedNamed(String body, String name) {
+			List<Map<String, Object>> found = JsonPath.read(body, "$.data.closedPlaces[?(@.name == '" + name + "')]");
+			assertThat(found).hasSize(1);
+			return found.get(0);
+		}
+
+		@Test
 		@DisplayName("명소에는 올겨울의 통제 기간이 실려 있다")
 		void closedPeriodsOfSpots() {
 			ObservationSpot yukbaek = spotNamed("평창 육백마지기");
@@ -536,6 +603,8 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 			List<String> names = JsonPath.read(bodyOf(tonight(false)), "$.data.places[*].name");
 
 			assertThat(names).contains("평창 육백마지기").doesNotContain("남원 정령치휴게소");
+			assertThat((List<String>) JsonPath.read(bodyOf(tonight(false)), "$.data.closedPlaces[*].name"))
+				.contains("남원 정령치휴게소").doesNotContain("평창 육백마지기");
 		}
 	}
 

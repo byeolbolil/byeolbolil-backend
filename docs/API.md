@@ -377,6 +377,7 @@ GET /api/v1/recommendations/nights/{date}
 | `minClearHours` | integer, 1~8 | 3 | 맑은 시간이 이만큼 이어지면 `STRONG`으로 본다 |
 | `preferBefore` | `HH:mm` | `02:00` | 이 시각 전의 맑은 시간을 우선한다. 정오 전의 값은 다음 날 새벽으로 읽는다 |
 | `maxTravelMinutes` | integer, 0 이상 | 없음 | 이동 시간이 이보다 긴 장소를 뺀다. 이동 시간이 어림값이라 한도의 6분의 1만큼은 넘어도 남긴다(120이면 140분까지). 출발지를 보냈을 때만 쓰인다 |
+| `detail` | boolean | `true` | `false`면 날짜와 상관없는 명소 소개(`description`, `guide`, `caution`, `links`, `points`, `videos`, `amenities`)를 빼고 보낸다. `viewpoint`와 그 밤의 평가는 그대로다. 여러 밤을 미리 받아 둘 때 같은 소개를 밤마다 받지 않으려고 쓴다. 소개를 뺀 응답은 전체 응답의 약 3분의 1 크기다(gzip 기준). 밤마다의 등급(`/nights`)에서는 쓰이지 않는다 |
 
 ### 응답 `data`
 
@@ -390,9 +391,20 @@ GET /api/v1/recommendations/nights/{date}
 | `evaluatedCount` | integer | 예보를 받아 평가한 수. `candidateCount`보다 작으면 일부 장소의 예보를 받지 못한 것이다 |
 | `excludedByTravelCount` | integer | 이동 시간 한도로 뺀 수 |
 | `places` | array | 추천 순서대로. 첫 번째가 가장 좋은 곳이다 |
+| `closedPlaces` | array | 그 밤에 길이 막혀 후보에서 뺀 명소. 늘 오고, 없으면 빈 배열이다. 아래 표 |
 
 `places`의 길이는 `evaluatedCount`에서 `excludedByTravelCount`를 뺀 값이다. 등급이 `NO`인 장소도 목록에 들어 있다.
 예보를 전혀 받지 못하면 오류가 아니라 `evaluatedCount`가 0이고 `places`가 빈 배열인 200이 온다.
+
+`closedPlaces`는 지도에 막힌 명소를 따로 그리라고 싣는다. 예보를 받지 않으므로 등급과 시간 칸이 없다. 이동 시간 한도를
+넘는 곳은 빠지고, 이동 시간이 짧은 순서다(출발지가 없으면 명소 순서). `candidateCount`와 다른 개수 필드에는 들어가지 않는다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `spotId`, `name`, `address`, `latitude`, `longitude` | | 명소 |
+| `closedFrom`, `closedUntil` | string | 길이 막히는 첫날과 마지막 날(`yyyy-MM-dd`, 둘 다 그날을 포함) |
+| `notice` | object | 올겨울 통제를 알린 공지 `{ title, url }`. 지자체 발표나 국립공원공단 통제 안내를 찾은 곳에만 온다. 예년 날짜로 잡은 기간이면 빠진다. 웹은 이 값이 있으면 통제를 경고창으로 크게 알린다 |
+| `travel` | object | `places[].travel`과 같다. 출발지를 보내지 않았으면 빠진다 |
 
 `places`의 항목은 이렇다.
 
@@ -694,6 +706,7 @@ GET /api/v1/recommendations/week/mine
 | `type`, `id`, `spotId`, `name`, `address` | | 좌표로 물은 위치에서는 빠진다. `spotId`로 물으면 `type`은 `SPOT`, `id`와 `spotId`는 명소 ID다. `/week/mine`에서는 `type`이 `BOOKMARK`, `id`가 북마크 ID이고, `spotId`는 명소를 저장한 북마크에만 있다 |
 | `kind` | string | `spotId`로 물었을 때만 온다. `OPEN_SITE`(열린 관측지) 또는 `FACILITY`(천문대, 과학관) |
 | `closedFrom`, `closedUntil` | string | `spotId`로 물었을 때, 올겨울 길이 막히는 기간이 있는 명소에만 온다(`yyyy-MM-dd`, 둘 다 그날을 포함). 이 기간의 밤은 `nights`에 없다 |
+| `closureNotice` | object | `spotId`로 물었을 때, 올겨울 통제를 알린 공지를 찾은 명소에만 온다. 모양은 밤 추천 `closedPlaces[].notice`와 같다 |
 | `latitude`, `longitude` | number | |
 | `tags` | string[] | 명소의 성격 태그 코드. 늘 온다. 좌표로 물은 위치와 직접 찍은 내 장소처럼 명소가 아니면 빈 배열이다 |
 | `skyBrightness`, `skyClass`, `skyRank`, `skyGrade` | | 밤 추천과 같다 |

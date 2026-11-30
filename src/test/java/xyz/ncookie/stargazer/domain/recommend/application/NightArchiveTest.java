@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import xyz.ncookie.stargazer.domain.bookmark.repository.BookmarkRepository;
@@ -175,12 +174,5 @@ class NightArchiveTest extends IntegrationTestSupport {
 	private void stubNight(int cloud) {
 		externalApi.openMeteoModelMetaReturns("meta-ecmwf-ifs-20261123.json");
 		externalApi.openMeteoForecastReturnsBodyForOthers(OpenMeteoNight.uniform(NIGHT, cloud));
-	}
-
-	private void flushRedis() {
-		redis.execute((RedisCallback<Void>) connection -> {
-			connection.serverCommands().flushDb();
-			return null;
-		});
 	}
 }

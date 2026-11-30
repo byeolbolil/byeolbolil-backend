@@ -95,6 +95,13 @@ public class ObservationSpot {
 	private LocalDate closedFrom;
 	private LocalDate closedUntil;
 
+	// 올겨울 통제를 알린 공지의 제목과 주소. 지자체 발표나 국립공원공단 통제 안내처럼 그해의 통제를 직접 알린 글만 적는다.
+	// 공지를 찾지 못해 예년 날짜로 잡은 기간이면 비어 있다. 화면은 공지가 있는 통제를 더 강하게 알린다
+	@Column(length = 200)
+	private String closureNoticeTitle;
+	@Column(length = 500)
+	private String closureNoticeUrl;
+
 	// 참고 링크. 명소 목록을 통째로 읽는 일이 대부분이라 명소마다 따로 조회하지 않도록 묶어서 가져온다
 	@ElementCollection(fetch = FetchType.EAGER)
 	@CollectionTable(name = "observation_spot_link", joinColumns = @JoinColumn(name = "spot_id"))
