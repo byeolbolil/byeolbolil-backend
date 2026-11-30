@@ -3,6 +3,12 @@ package xyz.ncookie.stargazer.domain.bookmark.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +20,10 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.jayway.jsonpath.JsonPath;
 
+import xyz.ncookie.stargazer.domain.bookmark.application.BookmarkApplicationService;
+import xyz.ncookie.stargazer.domain.bookmark.application.dto.AddBookmarkCommand;
+import xyz.ncookie.stargazer.domain.bookmark.entity.BookmarkType;
+import xyz.ncookie.stargazer.domain.bookmark.exception.BookmarkException;
 import xyz.ncookie.stargazer.domain.bookmark.repository.BookmarkRepository;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
 import xyz.ncookie.stargazer.domain.member.repository.MemberRepository;
@@ -44,6 +54,9 @@ class BookmarkApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	private BookmarkRepository bookmarkRepository;
+
+	@Autowired
+	private BookmarkApplicationService bookmarkApplicationService;
 
 	@Autowired
 	private JwtTokenProvider jwtTokenProvider;
@@ -133,6 +146,86 @@ class BookmarkApiTest extends IntegrationTestSupport {
 				  "message": "이미 해당 명소는 북마크 되어있습니다."
 				}
 				""");
+		}
+
+		@Test
+		@DisplayName("같은 곳을 CUSTOM으로 두 번 저장하면 409이고 목록에는 하나만 남는다")
+		void duplicateCustom() {
+			add(member, CUSTOM);
+
+			MvcTestResult result = add(member, CUSTOM);
+
+			assertThat(result).hasStatus(409).bodyJson().isStrictlyEqualTo("""
+				{
+				  "success": false,
+				  "status": 409,
+				  "message": "이미 해당 명소는 북마크 되어있습니다."
+				}
+				""");
+			assertThat(list(member)).bodyJson().extractingPath("$.data").asArray().hasSize(1);
+		}
+
+		@Test
+		@DisplayName("CUSTOM은 50m 안이면 이름과 주소가 달라도 같은 곳으로 본다. 약 33m 떨어진 곳은 409다")
+		void nearbyCustom() {
+			add(member, CUSTOM);
+
+			assertThat(add(member, customAt(37.5503, 126.91, "옆 건물"))).hasStatus(409);
+		}
+
+		@Test
+		@DisplayName("CUSTOM은 50m 밖이면 따로 저장한다. 약 111m 떨어진 곳은 저장된다")
+		void farCustom() {
+			add(member, CUSTOM);
+
+			assertThat(add(member, customAt(37.551, 126.91, "한 블록 위"))).hasStatusOk();
+			assertThat(list(member)).bodyJson().extractingPath("$.data").asArray().hasSize(2);
+		}
+
+		@Test
+		@DisplayName("다른 회원이 같은 곳을 저장한 것은 상관없다")
+		void otherMembersCustom() {
+			add(stranger, CUSTOM);
+
+			assertThat(add(member, CUSTOM)).hasStatusOk();
+		}
+
+		@Test
+		@DisplayName("명소를 저장한 SPOT 북마크는 근처 CUSTOM을 막지 않는다")
+		void spotDoesNotBlockCustom() {
+			add(member, """
+				{ "type": "SPOT", "spotId": 1, "name": "안반데기" }
+				""");
+
+			assertThat(add(member, customAt(37.62633, 128.73942, "멍에전망대 옆"))).hasStatusOk();
+		}
+
+		@Test
+		@DisplayName("같은 CUSTOM을 동시에 여러 번 보내도 하나만 저장된다. 회원 줄을 잠가 한 번에 하나씩 센다")
+		void concurrentCustom() throws Exception {
+			AddBookmarkCommand command = new AddBookmarkCommand(member.getId(), BookmarkType.CUSTOM, null,
+				"우리집 옥상", 37.55, 126.91, "서울 마포구", null);
+			List<Callable<Boolean>> calls = IntStream.range(0, 5).<Callable<Boolean>>mapToObj(i -> () -> {
+				try {
+					bookmarkApplicationService.create(command);
+					return true;
+				} catch (BookmarkException duplicate) {
+					return false;
+				}
+			}).toList();
+			ExecutorService pool = Executors.newFixedThreadPool(5);
+			try {
+				long accepted = 0;
+				for (Future<Boolean> result : pool.invokeAll(calls)) {
+					if (result.get()) {
+						accepted++;
+					}
+				}
+				assertThat(accepted).isEqualTo(1);
+			} finally {
+				pool.shutdown();
+			}
+			assertThat(bookmarkRepository.findAllByMember_Id(member.getId())).hasSize(1);
 		}
 
 		@Test
@@ -340,6 +433,12 @@ class BookmarkApiTest extends IntegrationTestSupport {
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(body)
 			.exchange();
+	}
+
+	private static String customAt(double latitude, double longitude, String name) {
+		return """
+			{ "type": "CUSTOM", "name": "%s", "latitude": %s, "longitude": %s, "address": "근처" }
+			""".formatted(name, latitude, longitude);
 	}
 
 	private MvcTestResult list(Member who) {
