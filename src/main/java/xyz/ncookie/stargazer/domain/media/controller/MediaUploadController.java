@@ -34,7 +34,7 @@ public class MediaUploadController {
 		summary = "사진이나 영상 올릴 주소 받기",
 		description = "그 밤에 내가 남긴 후기에 붙일 자리를 만들고 한 번 쓰는 업로드 주소 둘(본 파일, 작은 사진)을 준다. "
 			+ "두 파일을 PUT 한 뒤 POST /api/v1/media/{mediaId}/complete 로 알린다. "
-			+ "후기 하나에 세 개, 한 사람이 하루 사진 20장과 영상 다섯 개까지다."
+			+ "후기 하나에 20개, 한 사람이 하루 사진 60장과 영상 다섯 개까지다."
 	)
 	@ApiResponses({
 		@ApiResponse(responseCode = "200", description = "업로드 주소"),

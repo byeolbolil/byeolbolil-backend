@@ -176,27 +176,28 @@ class MediaApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
-		@DisplayName("후기 하나에 사진과 영상을 합쳐 세 개까지다. 올리는 중인 것도 센다")
+		@DisplayName("후기 하나에 사진과 영상을 합쳐 20개까지다. 올리는 중인 것도 센다")
 		void limitsPerReport() {
 			putReport(member, null);
-			upload(member, photo(null));
-			upload(member, photo(null));
-			upload(member, video("video/mp4", 10.0));
+			for (int i = 0; i < 19; i++) {
+				assertThat(upload(member, photo(null))).hasStatusOk();
+			}
+			assertThat(upload(member, video("video/mp4", 10.0))).hasStatusOk();
 
 			assertThat(upload(member, photo(null))).hasStatus(400).bodyJson().extractingPath("$.message")
-				.isEqualTo("후기 하나에 사진과 영상을 합쳐 세 개까지 붙일 수 있습니다.");
+				.isEqualTo("후기 하나에 사진과 영상을 합쳐 20개까지 붙일 수 있습니다.");
 		}
 
 		@Test
-		@DisplayName("한 사람이 오늘(한국 시간 자정부터) 사진 20장을 올렸으면 429다. 어제 올린 것은 세지 않는다")
+		@DisplayName("한 사람이 오늘(한국 시간 자정부터) 사진 60장을 올렸으면 429다. 어제 올린 것은 세지 않는다")
 		void dailyPhotoLimit() {
 			saveGrants(member, MediaKind.PHOTO, 5, Instant.parse("2026-11-27T14:59:59Z"));
-			saveGrants(member, MediaKind.PHOTO, 19, Instant.parse("2026-11-27T15:00:00Z"));
+			saveGrants(member, MediaKind.PHOTO, 59, Instant.parse("2026-11-27T15:00:00Z"));
 			putReport(member, "2026-11-26", null);
 
 			assertThat(upload(member, "2026-11-26", photo(null))).hasStatusOk();
 			assertThat(upload(member, "2026-11-26", photo(null))).hasStatus(429).bodyJson()
-				.extractingPath("$.message").isEqualTo("사진은 하루 20장까지 올릴 수 있습니다.");
+				.extractingPath("$.message").isEqualTo("사진은 하루 60장까지 올릴 수 있습니다.");
 			// 사진과 영상은 따로 센다
 			assertThat(upload(member, "2026-11-26", video("video/mp4", 5.0))).hasStatusOk();
 		}
@@ -204,7 +205,7 @@ class MediaApiTest extends IntegrationTestSupport {
 		@Test
 		@DisplayName("지운 사진도 하루 개수에 든다. 올렸다 지우기를 되풀이해 한도를 넘기지 못한다")
 		void deletedCountsTowardDailyLimit() {
-			saveGrants(member, MediaKind.PHOTO, 19, clock.instant());
+			saveGrants(member, MediaKind.PHOTO, 59, clock.instant());
 			putReport(member, null);
 			long id = mediaIdOf(upload(member, photo(null)));
 			assertThat(mvc.delete().uri("/api/v1/media/" + id).header("Authorization", bearer(member)).exchange())
@@ -214,13 +215,13 @@ class MediaApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
-		@DisplayName("같은 후기에 동시에 여섯 번 요청해도 세 개만 받는다. 회원 줄을 잠가 한 번에 하나씩 센다")
+		@DisplayName("같은 후기에 동시에 스물네 번 요청해도 20개만 받는다. 회원 줄을 잠가 한 번에 하나씩 센다")
 		void concurrentRequestsKeepSlots() throws Exception {
 			putReport(member, null);
 			CreateMediaUploadCommand command = new CreateMediaUploadCommand(member.getId(), null, ANBANDEGI,
 				LocalDate.parse(NIGHT), MediaKind.PHOTO, "image/jpeg", PHOTO_SIZE, THUMB_SIZE, 2048, 1365, null,
 				ReportMedia.ShotInfo.EMPTY, null);
-			List<Callable<Boolean>> calls = IntStream.range(0, 6).<Callable<Boolean>>mapToObj(i -> () -> {
+			List<Callable<Boolean>> calls = IntStream.range(0, 24).<Callable<Boolean>>mapToObj(i -> () -> {
 				try {
 					mediaApplicationService.createUpload(command);
 					return true;
@@ -236,8 +237,8 @@ class MediaApiTest extends IntegrationTestSupport {
 						accepted++;
 					}
 				}
-				assertThat(accepted).isEqualTo(3);
-				assertThat(mediaRepository.count()).isEqualTo(3);
+				assertThat(accepted).isEqualTo(20);
+				assertThat(mediaRepository.count()).isEqualTo(20);
 			} finally {
 				pool.shutdownNow();
 			}
