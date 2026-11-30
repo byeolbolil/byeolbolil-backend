@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -125,10 +126,12 @@ public class NightRecommendationApplicationService {
 			throw new RecommendException(RecommendErrorCode.DATE_OUT_OF_RANGE);
 		}
 
-		// 그 밤에 길이 막혀 있는 명소는 후보에서 뺀다
-		List<CandidatePlace> candidates = candidates(command.memberId()).stream()
+		// 그 밤에 길이 막혀 있는 명소는 후보에서 빼고, 지도에 따로 보이도록 closedPlaces로 돌려준다
+		List<CandidatePlace> all = candidates(command.memberId());
+		List<CandidatePlace> candidates = all.stream()
 			.filter(place -> !place.isClosedOn(date))
 			.toList();
+		List<NightRecommendationResponse.ClosedPlace> closedPlaces = closedPlaces(all, date, command);
 
 		// 외부 호출인 예보를 병렬로 받는다.
 		List<CompletableFuture<Optional<PlaceRecommendation>>> futures = new ArrayList<>();
@@ -164,7 +167,8 @@ public class NightRecommendationApplicationService {
 			candidates.size(),
 			evaluated.size(),
 			evaluated.size() - withinReach.size(),
-			places
+			places,
+			closedPlaces
 		);
 	}
 
@@ -453,11 +457,27 @@ public class NightRecommendationApplicationService {
 		return places;
 	}
 
+	/** 그 밤에 길이 막힌 명소 가운데 이동 시간 한도 안의 곳. 예보를 받지 않으므로 이동 추정만 계산한다 */
+	private List<NightRecommendationResponse.ClosedPlace> closedPlaces(
+		List<CandidatePlace> places, LocalDate date, GetNightRecommendationCommand command
+	) {
+		return places.stream()
+			.filter(place -> place.isClosedOn(date))
+			.map(place -> Map.entry(place, Optional.ofNullable(nightRecommendationDomainService.travelTo(
+				place, command.originLatitude(), command.originLongitude()))))
+			.filter(entry -> nightRecommendationDomainService.isWithinReach(
+				entry.getValue().orElse(null), command.maxTravelMinutes()))
+			.sorted(Comparator.comparing(entry -> entry.getValue().map(TravelEstimate::minutes).orElse(0)))
+			.map(entry -> NightRecommendationResponse.ClosedPlace.of(entry.getKey(), entry.getValue().orElse(null)))
+			.toList();
+	}
+
 	private static ClosedPeriod closedPeriodOf(ObservationSpot spot) {
 		if (spot.getClosedFrom() == null || spot.getClosedUntil() == null) {
 			return null;
 		}
-		return new ClosedPeriod(spot.getClosedFrom(), spot.getClosedUntil());
+		return new ClosedPeriod(
+			spot.getClosedFrom(), spot.getClosedUntil(), spot.getClosureNoticeTitle(), spot.getClosureNoticeUrl());
 	}
 
 	private static PlaceGuide guideOf(ObservationSpot spot) {
