@@ -311,6 +311,31 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
+		@DisplayName("detail=false면 명소 소개를 빼고 관측 지점과 그 밤의 평가는 그대로 싣는다")
+		void withoutDetail() {
+			String full = bodyOf(tonight(true));
+			String brief = bodyOf(mvc.get().uri("/api/v1/recommendations/tonight")
+				.param("lat", ORIGIN_LAT)
+				.param("lon", ORIGIN_LON)
+				.param("detail", "false")
+				.header("Authorization", bearer())
+				.exchange());
+
+			Map<String, Object> spot = placeNamed(brief, "강릉 안반데기");
+			assertThat(spot)
+				.containsEntry("viewpoint", "멍에전망대 주차장")
+				.doesNotContainKeys("description", "guide", "caution", "links", "points", "videos", "amenities");
+
+			Map<String, Object> fullSpot = placeNamed(full, "강릉 안반데기");
+			for (String key : List.of("level", "pattern", "notes", "bestWindow", "travel", "skyGrade", "moon", "hours")) {
+				assertThat(spot.get(key)).as(key).isEqualTo(fullSpot.get(key));
+			}
+			List<String> fullOrder = JsonPath.read(full, "$.data.places[*].name");
+			List<String> briefOrder = JsonPath.read(brief, "$.data.places[*].name");
+			assertThat(briefOrder).isEqualTo(fullOrder);
+		}
+
+		@Test
 		@DisplayName("명소에는 확인한 편의 정보가 실리고, 확인하지 못한 항목은 빠진다")
 		void placeAmenities() {
 			String body = bodyOf(tonight(true));

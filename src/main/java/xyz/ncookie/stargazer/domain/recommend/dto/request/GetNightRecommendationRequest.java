@@ -35,7 +35,11 @@ public record GetNightRecommendationRequest(
 
 	@Schema(description = "이 시간(분)보다 오래 걸리는 장소는 뺀다. 출발지를 보냈을 때만 쓴다", example = "180")
 	@Min(value = 0, message = "이동 시간 한도는 0 이상이어야 합니다.")
-	Integer maxTravelMinutes
+	Integer maxTravelMinutes,
+
+	@Schema(description = "false면 날짜와 상관없는 명소 소개(description, guide, caution, links, points, videos, amenities)를 "
+		+ "빼고 보낸다. 여러 밤을 미리 받아 둘 때 같은 소개를 거듭 받지 않으려고 쓴다. 기본 true", example = "false")
+	Boolean detail
 ) {
 
 	@Schema(hidden = true)
