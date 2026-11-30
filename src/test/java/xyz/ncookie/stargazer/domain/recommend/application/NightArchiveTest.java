@@ -100,8 +100,10 @@ class NightArchiveTest extends IntegrationTestSupport {
 		List<NightArchive> rows = nightArchiveRepository.findAllByNightDate(NIGHT);
 		assertThat(recorded).isEqualTo(openSites);
 		assertThat(rows).hasSize(openSites);
+		assertThat(rows).filteredOn(row -> row.getLevel() == RecommendationLevel.STRONG).isNotEmpty();
 		assertThat(rows).allSatisfy(row -> {
-			assertThat(row.getLevel()).isEqualTo(RecommendationLevel.STRONG);
+			// 수도권 가까운 명소처럼 하늘이 밝은 곳은 맑아도 MAYBE에서 멈춘다(도시 불빛 상한)
+			assertThat(row.getLevel()).isIn(RecommendationLevel.STRONG, RecommendationLevel.MAYBE);
 			assertThat(row.getPattern()).isEqualTo(NightPattern.CLEAR_ALL_NIGHT);
 			assertThat(row.getBestStart()).isNotNull();
 			assertThat(row.getBestEnd()).isAfter(row.getBestStart());

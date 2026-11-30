@@ -73,6 +73,9 @@ public record WeekOutlookResponse(
 		String closedUntil,
 		double latitude,
 		double longitude,
+		@Schema(description = "명소의 성격 태그 코드. 글자순이고, 태그가 없는 명소와 명소가 아닌 위치에서는 빈 배열이다. "
+			+ "DATE, PHOTO, NIGHT_VIEW, CAMPING, SEA, EASY_ACCESS")
+		List<String> tags,
 
 		@Schema(description = "하늘 전체의 인공 밝기가 자연 밤하늘의 몇 배인지(ALR). 자료가 없는 곳이면 빠진다", example = "3.99")
 		Double skyBrightness,
@@ -104,6 +107,7 @@ public record WeekOutlookResponse(
 				place.closed() != null ? place.closed().until().toString() : null,
 				place.latitude(),
 				place.longitude(),
+				place.tags(),
 				SkyValues.brightness(outlook.light()),
 				SkyValues.className(outlook.light()),
 				SkyValues.rank(outlook.light()),

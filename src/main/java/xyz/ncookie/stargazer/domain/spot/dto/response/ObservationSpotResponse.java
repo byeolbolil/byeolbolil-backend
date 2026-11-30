@@ -57,6 +57,10 @@ public record ObservationSpotResponse(
 	@JsonInclude(JsonInclude.Include.NON_EMPTY)
 	List<Video> videos,
 
+	@Schema(description = "성격 태그의 코드. 글자순이고 없으면 빈 배열이다. DATE, PHOTO, NIGHT_VIEW, CAMPING, SEA, EASY_ACCESS",
+		example = "[\"PHOTO\", \"SEA\"]")
+	List<String> tags,
+
 	@Schema(description = "보틀 등급 (1-9, 낮을수록 좋음)", example = "3")
 	Integer bortleScale,
 
@@ -87,6 +91,7 @@ public record ObservationSpotResponse(
 				.map(video -> new Video(
 					video.getTitle(), video.getChannel(), video.getUrl(), video.getThumbnailUrl(), video.isShortForm()))
 				.toList())
+			.tags(spot.getTagCodes())
 			.bortleScale(spot.getLightPollutionLevel())
 			.amenities(amenitiesOf(spot))
 			.thumbnailImage(spot.getThumbnailImage())

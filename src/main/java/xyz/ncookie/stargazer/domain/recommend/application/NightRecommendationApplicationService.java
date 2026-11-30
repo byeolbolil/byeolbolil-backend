@@ -415,7 +415,8 @@ public class NightRecommendationApplicationService {
 			}
 			candidates.add(new CandidatePlace(
 				PlaceType.SPOT, spot.getId(), spot.getId(), spot.getTitle(), spot.getAddress(),
-				spot.getLatitude(), spot.getLongitude(), guideOf(spot), spot.getLightsInView(), closedPeriodOf(spot)));
+				spot.getLatitude(), spot.getLongitude(), guideOf(spot), spot.getLightsInView(), closedPeriodOf(spot),
+				null, spot.getTagCodes()));
 		}
 		return candidates;
 	}
@@ -429,7 +430,7 @@ public class NightRecommendationApplicationService {
 		return new CandidatePlace(
 			PlaceType.SPOT, spot.getId(), spot.getId(), spot.getTitle(), spot.getAddress(),
 			spot.getLatitude(), spot.getLongitude(), null, spot.getLightsInView(), closedPeriodOf(spot),
-			spot.getKind());
+			spot.getKind(), spot.getTagCodes());
 	}
 
 	/** 회원이 저장한 장소. 좌표가 없는 북마크는 평가할 수 없어 뺀다 */
@@ -445,7 +446,8 @@ public class NightRecommendationApplicationService {
 				bookmark.getLatitude(), bookmark.getLongitude(),
 				bookmark.getSpot() != null ? guideOf(bookmark.getSpot()) : null,
 				bookmark.getSpot() != null ? bookmark.getSpot().getLightsInView() : null,
-				null));
+				null, null,
+				bookmark.getSpot() != null ? bookmark.getSpot().getTagCodes() : List.of()));
 		}
 		return places;
 	}

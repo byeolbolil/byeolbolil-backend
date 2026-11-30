@@ -73,6 +73,9 @@ public record NightRecommendationResponse(
 		String address,
 		double latitude,
 		double longitude,
+		@Schema(description = "명소의 성격 태그 코드. 글자순이고, 태그가 없는 명소와 직접 찍은 내 장소에서는 빈 배열이다. "
+			+ "DATE, PHOTO, NIGHT_VIEW, CAMPING, SEA, EASY_ACCESS")
+		List<String> tags,
 
 		@Schema(description = "실제로 차를 대고 보는 지점. 좌표가 가리키는 곳이다. 명소에만 있다", example = "멍에전망대 주차장")
 		String viewpoint,
@@ -146,6 +149,7 @@ public record NightRecommendationResponse(
 				recommendation.place().address(),
 				recommendation.place().latitude(),
 				recommendation.place().longitude(),
+				recommendation.place().tags(),
 				guide != null ? guide.viewpoint() : null,
 				guide != null ? guide.description() : null,
 				guide != null ? guide.guide() : null,
