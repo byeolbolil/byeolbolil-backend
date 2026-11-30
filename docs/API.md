@@ -410,6 +410,7 @@ GET /api/v1/recommendations/nights/{date}
 | `links` | array | 참고 링크. 항목은 `title`, `url`, `imageUrl`이다. 7장 관측지의 `links`와 같다. 명소가 아니거나 링크가 없으면 빠진다 |
 | `points` | array | 이 명소 안에서 서서 보는 자리들. 항목은 `name`, `access`(어떻게 가는지와 어떤 자리인지), `latitude`, `longitude`다. 첫 항목이 차를 대는 곳이고 나머지는 거기서 차로 조금 가거나 30분 안쪽으로 걸어가는 곳이다. 좌표는 아는 자리에만 있다. 자리가 하나뿐인 명소에서는 빠진다 |
 | `videos` | array | 이 명소에서 별을 본 유튜브 영상. 항목은 `title`(영상 제목), `channel`(올린 채널), `url`(여는 주소), `thumbnailUrl`(320×180 미리보기 그림), `shortForm`(쇼츠인지)이다. 골라 둔 순서대로 최대 4개가 오고, 영상을 찾지 못한 명소와 시설에서는 빠진다 |
+| `tags` | string[] | 명소의 성격 태그 코드. 글자순이고 늘 온다. 태그가 없으면 빈 배열이다. 코드와 화면 문구는 [명소 태그](#명소-태그)에 있다 |
 | `amenities` | object | 화장실, 주차, 밤샘. 7장 관측지의 `amenities`와 같다. 하나도 확인하지 못한 명소와 직접 찍은 내 장소에서는 빠진다 |
 | `level` | string | 추천 등급. 아래 표 |
 | `pattern` | string | 그 밤의 날씨 흐름. 아래 표 |
@@ -694,6 +695,7 @@ GET /api/v1/recommendations/week/mine
 | `kind` | string | `spotId`로 물었을 때만 온다. `OPEN_SITE`(열린 관측지) 또는 `FACILITY`(천문대, 과학관) |
 | `closedFrom`, `closedUntil` | string | `spotId`로 물었을 때, 올겨울 길이 막히는 기간이 있는 명소에만 온다(`yyyy-MM-dd`, 둘 다 그날을 포함). 이 기간의 밤은 `nights`에 없다 |
 | `latitude`, `longitude` | number | |
+| `tags` | string[] | 명소의 성격 태그 코드. 늘 온다. 좌표로 물은 위치와 직접 찍은 내 장소처럼 명소가 아니면 빈 배열이다 |
 | `skyBrightness`, `skyClass`, `skyRank`, `skyGrade` | | 밤 추천과 같다 |
 | `forecastSource`, `forecastIssuedAt` | string | 밤 추천과 같다. 예보를 받지 못한 장소에서는 빠진다 |
 | `nights` | array | 날짜순의 밤. 예보가 닿지 않는 밤과 길이 막혀 있는 밤은 빠져서 7개보다 적을 수 있다. 예보를 받지 못한 장소는 빈 배열이다 |
@@ -1079,6 +1081,7 @@ GET /api/v1/spots
 | `links` | array | 참고 링크. 항목은 `title`(그 글의 제목), `url`, `imageUrl`(그 글의 대표 이미지, 없으면 빠진다)이다. 가는 길과 서는 자리를 더 자세히 적은 기사, 관광 안내, 후기이고 `FACILITY`에서는 공식 페이지다. 적어 둔 순서대로 오고, 없으면 빠진다 |
 | `points` | array | 이 명소 안에서 서서 보는 자리들. 항목은 `name`, `access`(어떻게 가는지와 어떤 자리인지), `latitude`, `longitude`다. 첫 항목이 차를 대는 곳이고 나머지는 거기서 차로 조금 가거나 30분 안쪽으로 걸어가는 곳이다. 좌표는 아는 자리에만 있다. 자리가 하나뿐인 명소에서는 빠진다 |
 | `videos` | array | 이 명소에서 별을 본 유튜브 영상. 항목은 `title`(영상 제목), `channel`(올린 채널), `url`(여는 주소), `thumbnailUrl`(320×180 미리보기 그림), `shortForm`(쇼츠인지)이다. 골라 둔 순서대로 최대 4개가 오고, 영상을 찾지 못한 명소와 시설에서는 빠진다 |
+| `tags` | string[] | 명소의 성격 태그 코드. 글자순이고 늘 온다. 태그가 없으면 빈 배열이다. 코드와 화면 문구는 [명소 태그](#명소-태그)에 있다 |
 | `bortleScale` | integer | 지금은 모든 명소에서 빠져 있다. 하늘이 얼마나 어두운지는 밤 추천의 `skyBrightness`를 본다 |
 | `amenities` | object | 화장실, 주차, 밤샘. 확인한 항목만 있고, 셋 다 확인하지 못한 명소와 `FACILITY`에서는 객체째 빠진다 |
 | `amenities.restroom` | string | `AVAILABLE` 있음, `LOCKED_AT_NIGHT` 밤에는 잠김, `NONE` 없음. 확인하지 못했으면 빠진다. `AVAILABLE`은 있다는 근거가 있다는 뜻이고 밤 개방까지 확인한 것은 아니다 |
@@ -1151,6 +1154,21 @@ GET /api/v1/spots?kind=OPEN_SITE
 그리지 않는다.
 
 같은 장소의 이름이 여기서는 `title`, 밤 추천과 북마크에서는 `name`이다.
+
+#### 명소 태그
+
+`tags`는 화면에서 명소를 골라 볼 때 쓰는 성격 표시이고, 코드로 온다. 명소 목록(`/spots`), 밤 추천(`/tonight`,
+`/nights/{date}`)과 이번 주(`/week`, `/week/mine`)의 장소에 있고, 늘 오며 해당하는 것이 없으면 빈 배열이다.
+`/week`와 `/week/mine`에서는 직접 찍은 위치와 내 장소에도 오는데 이때는 빈 배열이다. 모르는 코드가 오면 건너뛰고 그린다.
+
+| 코드 | 화면 문구 | 뜻 |
+|---|---|---|
+| `DATE` | 데이트 | 연인과 가는 곳으로 소개한 글이 있다 |
+| `PHOTO` | 사진 | 나무, 탑, 다리처럼 별과 함께 찍는 대상이 있다 |
+| `NIGHT_VIEW` | 야경 | 도시나 항구, 다리의 불빛이 함께 보인다 |
+| `CAMPING` | 캠핑장 | 그 자리나 바로 옆에 공식 야영장이 있다. 노지 차박이 된다는 뜻이 아니다. 차박과 취사는 `amenities.overnight`를 본다 |
+| `SEA` | 바다 | 바닷가에 있어 바다가 보인다 |
+| `EASY_ACCESS` | 수도권 가까움 | 서울시청에서 차로 120분 안이고 주차 뒤 걷는 길이 15분 안쪽이다 |
 
 ### 관측 후기
 
