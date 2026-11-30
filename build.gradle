@@ -53,6 +53,8 @@ dependencies {
     implementation 'org.hibernate.orm:hibernate-spatial'
 
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    // Redis에서 읽은 예보를 잠깐 메모리에 둔다 (ForecastCache)
+    implementation 'com.github.ben-manes.caffeine:caffeine'
 
     runtimeOnly 'com.mysql:mysql-connector-j'
 

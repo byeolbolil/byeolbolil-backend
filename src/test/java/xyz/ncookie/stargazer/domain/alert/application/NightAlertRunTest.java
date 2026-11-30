@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.client.MockClientHttpRequest;
 
@@ -249,10 +248,7 @@ class NightAlertRunTest extends IntegrationTestSupport {
 
 	/** 예보는 모델 실행 시각으로 캐시되므로, 다른 날씨를 주려면 캐시와 대체 응답을 비운다 */
 	private void freshForecast(String body) {
-		redis.execute((RedisCallback<Void>) connection -> {
-			connection.serverCommands().flushDb();
-			return null;
-		});
+		flushRedis();
 		externalApi.reset();
 		forecast(body);
 	}
