@@ -233,20 +233,22 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
-		@DisplayName("장소마다 하늘의 세 단계가 실린다. 직접 보이는 불빛이 많은 성흥산성은 한 단계 내려간다")
+		@DisplayName("장소마다 국내 순위로 나눈 하늘의 세 단계가 실린다. 직접 보이는 불빛이 많은 성흥산성은 한 단계 내려간다")
 		void skyGrade() {
 			String body = bodyOf(tonight(true));
 
-			// 하늘 밝기 1.5
-			assertThat(placeNamed(body, "영양 반딧불이생태공원")).containsEntry("skyGrade", "MILKY_WAY_CLEAR");
-			// 하늘 밝기 4.1
-			assertThat(placeNamed(body, "화천 조경철천문대")).containsEntry("skyGrade", "MILKY_WAY");
-			// 하늘 밝기 5.9는 은하수가 보이는 구간이지만 직접 보이는 불빛이 2.36이다
-			assertThat(placeNamed(body, "부여 성흥산성"))
-				.containsEntry("skyClass", "RURAL")
-				.containsEntry("skyGrade", "BRIGHT_STARS");
+			// 국내 순위 2
+			assertThat(placeNamed(body, "영양 반딧불이생태공원")).containsEntry("skyGrade", "DARKEST");
+			// 국내 순위 37
+			assertThat(placeNamed(body, "화천 조경철천문대")).containsEntry("skyGrade", "DARKER");
+			// 국내 순위 56에 직접 보이는 불빛이 2.36이다. 맨 아래라 더 내려가지 않는다
+			assertThat(placeNamed(body, "부여 성흥산성")).containsEntry("skyGrade", "OTHER");
+			// 국내 순위 28인데 직접 보이는 불빛이 3.08이라 한 단계 내려간다
+			assertThat(placeNamed(body, "철원 백마고지 전적지"))
+				.containsEntry("skyRank", 28)
+				.containsEntry("skyGrade", "OTHER");
 			// 서울 도심의 북마크
-			assertThat(placeNamed(body, "우리집 옥상")).containsEntry("skyGrade", "BRIGHT_STARS");
+			assertThat(placeNamed(body, "우리집 옥상")).containsEntry("skyGrade", "OTHER");
 		}
 
 		@Test

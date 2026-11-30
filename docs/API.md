@@ -423,7 +423,7 @@ GET /api/v1/recommendations/nights/{date}
 | `skyBrightness` | number | 하늘 전체에서 평균한 인공 밝기가 자연 밤하늘의 몇 배인지. 0에 가까울수록 어둡다. 불빛 자료가 없는 좌표(한국 둘레 밖)에서는 빠진다 |
 | `skyClass` | string | 하늘 밝기로 나눈 등급. 아래 표. `skyBrightness`가 없으면 같이 빠진다 |
 | `skyRank` | integer | 하늘 밝기가 남한 땅에서 몇 번째 칸으로 어두운지(1~100). 1이면 가장 어두운 1% 안이고, 21이면 "국내 상위 21%"다. 등급이 미국 국립공원 기준이라 한국은 거의 아래 두 칸에 몰려서, 국내에서 어느 정도인지를 따로 준다. `skyBrightness`가 없으면 같이 빠진다 |
-| `skyGrade` | string | 장소의 하늘을 세 단계로 묶은 것. 지도와 목록에서 장소를 고르는 데 쓴다. 아래 표. `skyBrightness`가 없으면 같이 빠진다 |
+| `skyGrade` | string | 장소의 하늘을 국내 순위로 나눈 세 단계. 지도와 목록에서 장소를 고르는 데 쓴다. 아래 표. `skyRank`가 없으면 같이 빠진다 |
 | `moonBrightness` | number | 보름달을 1로 본 그 밤의 달 밝기 |
 | `moon.illuminatedFraction` | number | 달에서 밝게 보이는 면의 비율. 삭 0, 보름 1. 그 밤 자정의 값이다 |
 | `moon.waxing` | boolean | 차오르는 중이면 `true`, 기우는 중이면 `false`. 북반구에서는 차오르는 달의 오른쪽이 밝다 |
@@ -494,12 +494,12 @@ GET /api/v1/recommendations/nights/{date}
 
 | `skyGrade` | 정하는 법 | 웹 문구 |
 |---|---|---|
-| `MILKY_WAY_CLEAR` | `skyClass`가 `NATURAL`, `DARK`(하늘 밝기 2 미만) | 은하수가 잘 보이는 곳 |
-| `MILKY_WAY` | `RURAL`(2 이상 10 미만) | 은하수가 보이는 곳 |
-| `BRIGHT_STARS` | `SUBURBAN`, `URBAN`(10 이상), 또는 둘레 1km가 가로등과 건물로 밝은 곳(`notes`의 `CITY_LIGHTS`와 같은 기준) | 밝은 별 위주 |
+| `DARKEST` | `skyRank` 20 이하 | 국내 상위 20% 어두운 하늘 |
+| `DARKER` | `skyRank` 21~40 | 국내 상위 20~40% 어두운 하늘 |
+| `OTHER` | `skyRank` 41 이상, 또는 둘레 1km가 가로등과 건물로 밝은 곳(`notes`의 `CITY_LIGHTS`와 같은 기준) | 그 밖의 곳 |
 
-경계는 `skyClass`의 것을 묶었다. 명소에서 지형 너머로 직접 보이는 먼 불빛의 지수가 2 이상이면 한 단계 내린다(정책, [SCORING.md](./SCORING.md) "광해"). 그래서 `skyClass`가 `RURAL`이어도 `skyGrade`가 `BRIGHT_STARS`일 수 있다(부여 성흥산성).
-밤마다 바뀌지 않고 등급과 점수에는 쓰지 않는다. 지금 명소는 대부분 `MILKY_WAY`이고, `MILKY_WAY_CLEAR`는 영양처럼 아주 어두운 몇 곳뿐이다.
+경계는 별볼일의 정책이다([SCORING.md](./SCORING.md) "광해"). 명소에서 지형 너머로 직접 보이는 먼 불빛의 지수가 2 이상이면 한 단계 내린다. 그래서 `skyRank`가 28이어도 `skyGrade`가 `OTHER`일 수 있다(철원 백마고지 전적지).
+국내에서 어느 정도인지만 말하므로 은하수가 보이는지는 `skyClass`로 본다. 밤마다 바뀌지 않고 등급과 점수에는 쓰지 않는다.
 
 값 목록은 늘어날 수 있다. 모르는 값이 와도 앱이 죽지 않게 기본 처리를 둔다.
 
