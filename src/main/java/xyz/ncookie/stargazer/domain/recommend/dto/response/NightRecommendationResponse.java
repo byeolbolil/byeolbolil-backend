@@ -111,6 +111,9 @@ public record NightRecommendationResponse(
 		String skyClass,
 		@Schema(description = "하늘 밝기가 남한 땅에서 몇 번째 칸으로 어두운지(1~100). 1이면 가장 어두운 1% 안이다. 자료가 없는 곳이면 빠진다", example = "21")
 		Integer skyRank,
+		@Schema(description = "장소의 하늘을 국내 순위로 나눈 세 단계. DARKEST 국내 상위 20%, DARKER 상위 40%, OTHER 그 밖. "
+			+ "둘레가 밝거나 지형 너머의 불빛이 많으면 내린다. 자료가 없는 곳이면 빠진다", example = "DARKER")
+		String skyGrade,
 		@Schema(description = "보름달을 1로 본 그 밤의 달 밝기", example = "0.09")
 		double moonBrightness,
 		@Schema(description = "그 밤의 달 모양과 뜨고 지는 시각")
@@ -173,6 +176,7 @@ public record NightRecommendationResponse(
 				SkyValues.brightness(recommendation.light()),
 				SkyValues.className(recommendation.light()),
 				SkyValues.rank(recommendation.light()),
+				SkyValues.gradeName(recommendation.light()),
 				moonBrightness(night),
 				Moon.of(night.moon(), zone),
 				NightSkyViews.milkyWayOf(sky, zone),

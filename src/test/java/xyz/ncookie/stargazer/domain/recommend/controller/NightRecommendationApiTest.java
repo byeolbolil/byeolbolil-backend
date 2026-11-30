@@ -233,6 +233,25 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
+		@DisplayName("장소마다 국내 순위로 나눈 하늘의 세 단계가 실린다. 직접 보이는 불빛이 많은 성흥산성은 한 단계 내려간다")
+		void skyGrade() {
+			String body = bodyOf(tonight(true));
+
+			// 국내 순위 2
+			assertThat(placeNamed(body, "영양 반딧불이생태공원")).containsEntry("skyGrade", "DARKEST");
+			// 국내 순위 37
+			assertThat(placeNamed(body, "화천 조경철천문대")).containsEntry("skyGrade", "DARKER");
+			// 국내 순위 56에 직접 보이는 불빛이 2.36이다. 맨 아래라 더 내려가지 않는다
+			assertThat(placeNamed(body, "부여 성흥산성")).containsEntry("skyGrade", "OTHER");
+			// 국내 순위 28인데 직접 보이는 불빛이 3.08이라 한 단계 내려간다
+			assertThat(placeNamed(body, "철원 백마고지 전적지"))
+				.containsEntry("skyRank", 28)
+				.containsEntry("skyGrade", "OTHER");
+			// 서울 도심의 북마크
+			assertThat(placeNamed(body, "우리집 옥상")).containsEntry("skyGrade", "OTHER");
+		}
+
+		@Test
 		@DisplayName("명소에는 지형 너머로 직접 보이는 불빛의 값이 실려 있다. 좌표가 대략인 곳은 비어 있다")
 		void lightsInViewOfSpots() {
 			Map<String, Double> lightsInView = new java.util.HashMap<>();

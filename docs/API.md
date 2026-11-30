@@ -423,6 +423,7 @@ GET /api/v1/recommendations/nights/{date}
 | `skyBrightness` | number | 하늘 전체에서 평균한 인공 밝기가 자연 밤하늘의 몇 배인지. 0에 가까울수록 어둡다. 불빛 자료가 없는 좌표(한국 둘레 밖)에서는 빠진다 |
 | `skyClass` | string | 하늘 밝기로 나눈 등급. 아래 표. `skyBrightness`가 없으면 같이 빠진다 |
 | `skyRank` | integer | 하늘 밝기가 남한 땅에서 몇 번째 칸으로 어두운지(1~100). 1이면 가장 어두운 1% 안이고, 21이면 "국내 상위 21%"다. 등급이 미국 국립공원 기준이라 한국은 거의 아래 두 칸에 몰려서, 국내에서 어느 정도인지를 따로 준다. `skyBrightness`가 없으면 같이 빠진다 |
+| `skyGrade` | string | 장소의 하늘을 국내 순위로 나눈 세 단계. 지도와 목록에서 장소를 고르는 데 쓴다. 아래 표. `skyRank`가 없으면 같이 빠진다 |
 | `moonBrightness` | number | 보름달을 1로 본 그 밤의 달 밝기 |
 | `moon.illuminatedFraction` | number | 달에서 밝게 보이는 면의 비율. 삭 0, 보름 1. 그 밤 자정의 값이다 |
 | `moon.waxing` | boolean | 차오르는 중이면 `true`, 기우는 중이면 `false`. 북반구에서는 차오르는 달의 오른쪽이 밝다 |
@@ -490,6 +491,15 @@ GET /api/v1/recommendations/nights/{date}
 
 한국의 추천 후보지는 1.5(영양)에서 9.5 사이이고 서울 한복판이 68쯤이다. 한국 본토는 거의 `DARK`와 `RURAL`에 들어서,
 국내에서 어느 정도인지는 `skyRank`로 본다.
+
+| `skyGrade` | 정하는 법 | 웹 문구 |
+|---|---|---|
+| `DARKEST` | `skyRank` 20 이하 | 국내 상위 20% 어두운 하늘 |
+| `DARKER` | `skyRank` 21~40 | 국내 상위 20~40% 어두운 하늘 |
+| `OTHER` | `skyRank` 41 이상, 또는 둘레 1km가 가로등과 건물로 밝은 곳(`notes`의 `CITY_LIGHTS`와 같은 기준) | 그 밖의 곳 |
+
+경계는 별볼일의 정책이다([SCORING.md](./SCORING.md) "광해"). 명소에서 지형 너머로 직접 보이는 먼 불빛의 지수가 2 이상이면 한 단계 내린다. 그래서 `skyRank`가 28이어도 `skyGrade`가 `OTHER`일 수 있다(철원 백마고지 전적지).
+국내에서 어느 정도인지만 말하므로 은하수가 보이는지는 `skyClass`로 본다. 밤마다 바뀌지 않고 등급과 점수에는 쓰지 않는다.
 
 값 목록은 늘어날 수 있다. 모르는 값이 와도 앱이 죽지 않게 기본 처리를 둔다.
 
@@ -684,7 +694,7 @@ GET /api/v1/recommendations/week/mine
 | `kind` | string | `spotId`로 물었을 때만 온다. `OPEN_SITE`(열린 관측지) 또는 `FACILITY`(천문대, 과학관) |
 | `closedFrom`, `closedUntil` | string | `spotId`로 물었을 때, 올겨울 길이 막히는 기간이 있는 명소에만 온다(`yyyy-MM-dd`, 둘 다 그날을 포함). 이 기간의 밤은 `nights`에 없다 |
 | `latitude`, `longitude` | number | |
-| `skyBrightness`, `skyClass`, `skyRank` | | 밤 추천과 같다 |
+| `skyBrightness`, `skyClass`, `skyRank`, `skyGrade` | | 밤 추천과 같다 |
 | `forecastSource`, `forecastIssuedAt` | string | 밤 추천과 같다. 예보를 받지 못한 장소에서는 빠진다 |
 | `nights` | array | 날짜순의 밤. 예보가 닿지 않는 밤과 길이 막혀 있는 밤은 빠져서 7개보다 적을 수 있다. 예보를 받지 못한 장소는 빈 배열이다 |
 

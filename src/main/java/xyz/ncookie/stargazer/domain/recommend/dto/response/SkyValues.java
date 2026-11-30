@@ -2,6 +2,7 @@ package xyz.ncookie.stargazer.domain.recommend.dto.response;
 
 import xyz.ncookie.stargazer.domain.recommend.model.LightCondition;
 import xyz.ncookie.stargazer.domain.recommend.model.SkyClass;
+import xyz.ncookie.stargazer.domain.recommend.model.SkyGrade;
 
 /**
  * 하늘 밝기를 응답에 싣는 모양. 밤 추천과 이번 주 응답이 같은 값을 준다.
@@ -26,5 +27,10 @@ final class SkyValues {
 	static String className(LightCondition light) {
 		SkyClass skyClass = light.skyClass();
 		return (skyClass != null) ? skyClass.name() : null;
+	}
+
+	static String gradeName(LightCondition light) {
+		SkyGrade grade = SkyGrade.of(light);
+		return (grade != null) ? grade.name() : null;
 	}
 }

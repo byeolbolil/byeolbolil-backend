@@ -352,11 +352,13 @@ class WeekOutlookApiTest extends IntegrationTestSupport {
 			assertThat((List<String>) JsonPath.read(body, "$.data.places[*].type")).containsOnly("BOOKMARK");
 
 			Map<String, Object> spot = placeNamed(body, "강릉 안반데기");
-			assertThat(spot).containsEntry("skyClass", "RURAL").containsKeys("id", "spotId", "address");
+			assertThat(spot).containsEntry("skyClass", "RURAL").containsEntry("skyGrade", "DARKER")
+				.containsKeys("id", "spotId", "address");
 			assertThat(levelsOf(body, "강릉 안반데기"))
 				.containsExactly("STRONG", "NO", "STRONG", "NO", "NO", "STRONG", "STRONG");
 
-			assertThat(placeNamed(body, "우리집 옥상")).containsEntry("skyClass", "URBAN").doesNotContainKey("spotId");
+			assertThat(placeNamed(body, "우리집 옥상")).containsEntry("skyClass", "URBAN").containsEntry("skyGrade", "OTHER")
+				.doesNotContainKey("spotId");
 			assertThat(levelsOf(body, "우리집 옥상"))
 				.containsExactly("MAYBE", "NO", "MAYBE", "NO", "NO", "MAYBE", "MAYBE");
 		}

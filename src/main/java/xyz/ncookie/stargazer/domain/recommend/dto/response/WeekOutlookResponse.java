@@ -80,6 +80,9 @@ public record WeekOutlookResponse(
 		String skyClass,
 		@Schema(description = "하늘 밝기가 남한 땅에서 몇 번째 칸으로 어두운지(1~100). 1이면 가장 어두운 1% 안이다. 자료가 없는 곳이면 빠진다", example = "21")
 		Integer skyRank,
+		@Schema(description = "장소의 하늘을 국내 순위로 나눈 세 단계. DARKEST 국내 상위 20%, DARKER 상위 40%, OTHER 그 밖. "
+			+ "둘레가 밝거나 지형 너머의 불빛이 많으면 내린다. 자료가 없는 곳이면 빠진다", example = "DARKER")
+		String skyGrade,
 		@Schema(description = "예보 출처. OPEN_METEO 또는 MET_NORWAY. 예보를 받지 못했으면 빠진다")
 		String forecastSource,
 		@Schema(description = "예보가 만들어진 시각. 모르면 빠진다")
@@ -104,6 +107,7 @@ public record WeekOutlookResponse(
 				SkyValues.brightness(outlook.light()),
 				SkyValues.className(outlook.light()),
 				SkyValues.rank(outlook.light()),
+				SkyValues.gradeName(outlook.light()),
 				outlook.forecastSource() != null ? outlook.forecastSource().name() : null,
 				outlook.forecastIssuedAt() != null
 					? outlook.forecastIssuedAt().atZone(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
