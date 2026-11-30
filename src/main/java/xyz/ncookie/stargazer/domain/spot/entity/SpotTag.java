@@ -2,7 +2,7 @@ package xyz.ncookie.stargazer.domain.spot.entity;
 
 /**
  * 명소에 붙이는 성격 태그. 화면에서 명소를 골라 볼 때 쓴다. 어느 명소에 무엇을 붙였는지는 data.sql이 원본이고,
- * 붙이는 기준은 docs/decisions.md 2026-11-30 "명소 태그"에 있다. 하늘이 얼마나 어두운지는 태그가 아니라
+ * 붙이는 기준은 docs/decisions.md 2026-11-30 "명소 84곳 추가와 태그"에 있다. 하늘이 얼마나 어두운지는 태그가 아니라
  * 좌표로 계산하는 값이 말한다.
  */
 public enum SpotTag {
