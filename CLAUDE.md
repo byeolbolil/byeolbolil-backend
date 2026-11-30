@@ -112,6 +112,10 @@ Cross-domain communication always goes through Application-layer orchestration �
   DB table. The frontend's light-pollution map layer is drawn from the same file. `KoreaSkyRank` reads
   `skyglow/korea_rank.csv` (built by `korea_rank.py`) and turns a sky brightness into a 1–100 rank among South Korean
   land, sent as `skyRank` because the five sky classes (US national-park scale) put almost all of Korea in two classes.
+  `AccessGrid` loads `skyglow/access_korea.bin.gz` (built by `access_grid.py` from an OpenStreetMap extract, ODbL):
+  per grid cell, whether an ordinary road passes, whether a parking lot or viewpoint is there, one representative
+  point, and a road-network id that separates ferry-only islands. `DarkerPlaceFinder` uses it for the experimental
+  `GET /api/v1/recommendations/darker?lat&lon`, which returns the darkest drivable place within 10, 25, 50 and 100 km.
 - `spot/` — observation spot lookup by lat/lng + radius, backed by MySQL spatial indexing (Hibernate Spatial).
   Spots are either `OPEN_SITE` (free night access, the only recommendation candidates) or `FACILITY`
   (observatories and science museums, served separately via `?kind=FACILITY`). `src/main/resources/data.sql` is the

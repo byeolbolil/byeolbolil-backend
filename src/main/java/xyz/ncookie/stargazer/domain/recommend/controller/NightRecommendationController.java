@@ -16,16 +16,19 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import xyz.ncookie.stargazer.domain.recommend.application.NightRecommendationApplicationService;
+import xyz.ncookie.stargazer.domain.recommend.application.dto.GetDarkerPlacesCommand;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetMoonCalendarCommand;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetNightRecommendationCommand;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetSkyCommand;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetSkyEventsCommand;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetWeekOutlookCommand;
+import xyz.ncookie.stargazer.domain.recommend.dto.request.GetDarkerPlacesRequest;
 import xyz.ncookie.stargazer.domain.recommend.dto.request.GetMoonCalendarRequest;
 import xyz.ncookie.stargazer.domain.recommend.dto.request.GetNightRecommendationRequest;
 import xyz.ncookie.stargazer.domain.recommend.dto.request.GetSkyEventsRequest;
 import xyz.ncookie.stargazer.domain.recommend.dto.request.GetSkyRequest;
 import xyz.ncookie.stargazer.domain.recommend.dto.request.GetWeekOutlookRequest;
+import xyz.ncookie.stargazer.domain.recommend.dto.response.DarkerPlacesResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.MoonCalendarResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightRecommendationResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightSummaryResponse;
@@ -104,6 +107,18 @@ public class NightRecommendationController {
 	@GetMapping("/sky")
 	public SkyResponse getSky(@Valid @ModelAttribute GetSkyRequest request) {
 		return nightRecommendationApplicationService.skyAt(GetSkyCommand.from(request));
+	}
+
+	@Operation(
+		summary = "더 어두운 가까운 곳 (실험)",
+		description = "lat, lon보다 뚜렷하게 어두우면서 차로 닿을 수 있는 곳을 가까운 거리 구간부터 돌려준다. "
+			+ "10, 25, 50, 100km 구간마다 가장 어두운 곳을 하나씩 고르므로 많아야 네 곳이고, 뒤로 갈수록 멀고 어둡다. "
+			+ "OpenStreetMap의 도로에서 찾은 자리라 사람이 확인한 명소가 아니다. 예보는 보지 않는다. "
+			+ "자료가 있는 범위(한국 둘레) 밖이면 400이다. 인증 없이 쓸 수 있다."
+	)
+	@GetMapping("/darker")
+	public DarkerPlacesResponse getDarkerPlaces(@Valid @ModelAttribute GetDarkerPlacesRequest request) {
+		return nightRecommendationApplicationService.darkerPlacesAt(GetDarkerPlacesCommand.from(request));
 	}
 
 	@Operation(
