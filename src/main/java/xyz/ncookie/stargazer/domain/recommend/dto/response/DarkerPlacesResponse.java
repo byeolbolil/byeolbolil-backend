@@ -18,6 +18,9 @@ public record DarkerPlacesResponse(
 	@Schema(description = "요청한 경도")
 	double longitude,
 
+	@Schema(description = "찾은 범위(km, 직선거리). 요청에 없으면 100", example = "100")
+	int radiusKm,
+
 	@Schema(description = "기준 좌표의 하늘 밝기(ALR)", example = "118.4")
 	Double skyBrightness,
 
@@ -44,8 +47,8 @@ public record DarkerPlacesResponse(
 		@Schema(description = "직선거리로 어림한 이동 시간(분). 밤 추천의 이동 시간과 같은 어림이다", example = "30")
 		int travelMinutes,
 
-		@Schema(description = "어느 거리 구간의 답인지(km). 이 거리 안에서 가장 어두운 곳이다. 10, 25, 50, 100 가운데 하나",
-			example = "25")
+		@Schema(description = "어느 거리 구간의 답인지(km). 이 거리 안에서 가장 어두운 곳이다. 범위의 1/10, 1/4, 1/2, "
+			+ "전체(반올림) 가운데 하나로, 범위가 100이면 10, 25, 50, 100이다", example = "25")
 		int withinKm,
 
 		@Schema(description = "하늘 밝기(ALR)", example = "9.84")
@@ -79,9 +82,9 @@ public record DarkerPlacesResponse(
 		}
 	}
 
-	public static DarkerPlacesResponse of(double latitude, double longitude, LightCondition light,
+	public static DarkerPlacesResponse of(double latitude, double longitude, int radiusKm, LightCondition light,
 		List<Place> places) {
-		return new DarkerPlacesResponse(latitude, longitude, SkyValues.brightness(light),
+		return new DarkerPlacesResponse(latitude, longitude, radiusKm, SkyValues.brightness(light),
 			SkyValues.className(light), places);
 	}
 }

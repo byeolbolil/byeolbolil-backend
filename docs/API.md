@@ -837,9 +837,16 @@ GET /api/v1/recommendations/sky?lat=37.62633&lon=128.73942
 GET /api/v1/recommendations/darker?lat=37.5665&lon=126.978
 ```
 
-고른 자리보다 뚜렷하게 어두우면서 차로 닿을 수 있는 곳을 가까운 순서로 준다. 직선거리 10, 25, 50, 100km 구간마다
-그 안에서 가장 어두운 곳을 하나씩 고르므로 많아야 네 곳이고, 뒤로 갈수록 멀고 어둡다. 예보를 받지 않고 서버 메모리의
-격자만 읽는다. `lat`, `lon`은 필수이고, 빠지거나 범위를 벗어나면 400이다.
+고른 자리보다 뚜렷하게 어두우면서 차로 닿을 수 있는 곳을 가까운 순서로 준다. 찾는 범위의 1/10, 1/4, 1/2, 전체를
+직선거리 구간으로 나눠 구간마다 그 안에서 가장 어두운 곳을 하나씩 고르므로 많아야 네 곳이고, 뒤로 갈수록 멀고 어둡다.
+범위가 기본값 100km이면 구간은 10, 25, 50, 100km다. 예보를 받지 않고 서버 메모리의 격자만 읽는다.
+
+| 파라미터 | 필수 | 설명 |
+|---|---|---|
+| `lat`, `lon` | 예 | 기준 좌표 |
+| `radiusKm` | 아니오 | 찾는 범위(km, 직선거리). 10~200의 정수, 빠지면 100 |
+
+빠지거나 범위를 벗어난 값은 400이다.
 
 사람이 가 보고 고른 명소가 아니라 OpenStreetMap의 도로, 주차장, 전망대에서 찾은 자리다. 갓길이 있는지, 하늘이
 트였는지, 사유지인지는 알 수 없으니 화면에서 실험 기능으로 표시하고 로드뷰로 확인할 길을 함께 준다.
@@ -848,6 +855,7 @@ GET /api/v1/recommendations/darker?lat=37.5665&lon=126.978
 {
   "latitude": 37.5665,
   "longitude": 126.978,
+  "radiusKm": 100,
   "skyBrightness": 66.94,
   "skyClass": "URBAN",
   "places": [
@@ -886,12 +894,13 @@ GET /api/v1/recommendations/darker?lat=37.5665&lon=126.978
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `latitude`, `longitude` | number | 요청한 좌표 |
+| `radiusKm` | integer | 찾은 범위. 요청에 없으면 100 |
 | `skyBrightness`, `skyClass` | number, string | 요청한 좌표의 하늘. 밤 추천과 같다 |
 | `places` | array | 가까운 구간의 답부터. 더 어두운 곳이 없으면 빈 배열이다 |
 | `places[].latitude`, `longitude` | number | 그 자리. 주차장이 있으면 주차장, 없으면 도로 위의 한 점이다 |
 | `places[].distanceKm` | number | 요청한 좌표에서의 직선거리 |
 | `places[].travelMinutes` | integer | 직선거리로 어림한 이동 시간. 밤 추천의 `travelMinutes`와 같은 어림이다 |
-| `places[].withinKm` | integer | 어느 구간의 답인지. 10, 25, 50, 100 가운데 하나 |
+| `places[].withinKm` | integer | 어느 구간의 답인지. 범위의 1/10, 1/4, 1/2, 전체를 반올림한 값 가운데 하나다(범위가 30이면 3, 8, 15, 30) |
 | `places[].skyBrightness`, `skyClass`, `skyRank` | number, string, integer | 그 자리의 하늘. 밤 추천과 같다 |
 | `places[].parking` | boolean | 가까이에 주차장이 있는지 |
 | `places[].viewpoint` | boolean | 가까이에 전망대가 있는지 |
