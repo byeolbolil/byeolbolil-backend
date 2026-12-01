@@ -32,7 +32,7 @@ public class AlertApplicationService {
 
 	/** 처음 켰을 때 보내는 확인 알림. 이 기기로 알림이 오는지 바로 알 수 있게 한다 */
 	static final AlertMessage ENABLED_CONFIRMATION = new AlertMessage(
-		null, null, "별볼일 알림을 켰어요", "저장한 장소에 별 보기 좋은 밤이 오면 알려 드릴게요.", "/", "", 0);
+		null, null, "별볼일 알림을 켰어요", "북마크한 곳에 별 보기 좋은 밤이 오면 알려 드릴게요.", "/", "", 0);
 
 	private final AlertDomainService alertDomainService;
 	private final MemberDomainService memberDomainService;

@@ -184,7 +184,7 @@ public class NightAlertApplicationService {
 		ObservationSpot spot = bookmark.getSpot();
 		ClosedPeriod closed = (spot != null && spot.getClosedFrom() != null && spot.getClosedUntil() != null)
 			? new ClosedPeriod(spot.getClosedFrom(), spot.getClosedUntil()) : null;
-		String name = bookmark.getName() != null && !bookmark.getName().isBlank() ? bookmark.getName() : "저장한 장소";
+		String name = bookmark.getName() != null && !bookmark.getName().isBlank() ? bookmark.getName() : "북마크한 곳";
 		AlertPlace place = new AlertPlace(name, spot != null ? spot.getId() : null,
 			bookmark.getLatitude(), bookmark.getLongitude(), closed);
 		return new Placed(place, spot != null ? spot.getLightsInView() : null);

@@ -95,7 +95,7 @@ class AuthApiTest extends IntegrationTestSupport {
 			register(EMAIL, PASSWORD, NICKNAME);
 
 			assertThat(sendCode(EMAIL)).hasStatus(409).bodyJson()
-				.extractingPath("$.message").isEqualTo("이미 사용 중인 이메일입니다.");
+				.extractingPath("$.message").isEqualTo("이미 가입한 이메일입니다.");
 		}
 
 		@Test
@@ -113,7 +113,7 @@ class AuthApiTest extends IntegrationTestSupport {
 			externalApi.resendFails();
 
 			assertThat(sendCode(EMAIL)).hasStatus(503).bodyJson()
-				.extractingPath("$.message").isEqualTo("인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.");
+				.extractingPath("$.message").isEqualTo("인증 메일을 보내지 못했습니다. 잠시 뒤에 다시 시도해 주세요.");
 			assertThat(emailCodeRedisRepository.findCode(EMAIL)).isNull();
 
 			externalApi.reset();
@@ -173,7 +173,7 @@ class AuthApiTest extends IntegrationTestSupport {
 				{
 				  "success": false,
 				  "status": 409,
-				  "message": "이미 사용 중인 이메일입니다."
+				  "message": "이미 가입한 이메일입니다."
 				}
 				""");
 		}
@@ -367,7 +367,7 @@ class AuthApiTest extends IntegrationTestSupport {
 				{
 				  "success": false,
 				  "status": 401,
-				  "message": "이메일 또는 비밀번호가 일치하지 않습니다."
+				  "message": "이메일이나 비밀번호가 맞지 않습니다."
 				}
 				""");
 		}
@@ -376,7 +376,7 @@ class AuthApiTest extends IntegrationTestSupport {
 		@DisplayName("가입하지 않은 이메일도 비밀번호가 틀렸을 때와 같은 응답이다")
 		void unknownEmail() {
 			assertThat(login("nobody@example.com", PASSWORD)).hasStatus(401).bodyJson()
-				.extractingPath("$.message").isEqualTo("이메일 또는 비밀번호가 일치하지 않습니다.");
+				.extractingPath("$.message").isEqualTo("이메일이나 비밀번호가 맞지 않습니다.");
 		}
 
 		@Test
@@ -438,7 +438,7 @@ class AuthApiTest extends IntegrationTestSupport {
 				{
 				  "success": false,
 				  "status": 401,
-				  "message": "유효하지 않은 Refresh Token 입니다."
+				  "message": "Refresh Token이 올바르지 않습니다."
 				}
 				""");
 			assertThat(reissueWithCookie(rotated)).hasStatusOk();

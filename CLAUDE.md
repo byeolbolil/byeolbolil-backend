@@ -318,6 +318,10 @@ they appear as untracked local files.
   `index_status`. Without the MCP server, run
   `codebase-memory-mcp cli index_repository '{"repo_path":"F:/stargazer"}'`. A graph query that comes back empty
   or stale is not proof that code is absent; confirm with Grep or by reading the source.
+- User-facing Korean copy (error messages shown on screen, push alerts, mail, `data.sql` spot text) follows the wording
+  rules and term table in the frontend repo's `docs/DESIGN.md` "문구" section (since 2026-12-02). Messages the screen
+  shows verbatim are 해요체; developer-only validation messages and mail stay 합니다체. Check new spot text against the
+  term table.
 - Further docs: [docs/API.md](docs/API.md) (client-facing API reference),
   [docs/ARCHITECTURE_GUIDE.md](docs/ARCHITECTURE_GUIDE.md) (layering rules, full checklist),
   [docs/SECURITY_AUTH_GUIDE.md](docs/SECURITY_AUTH_GUIDE.md) (auth flow),

@@ -52,7 +52,7 @@ class SkyApiTest extends IntegrationTestSupport {
 	void outsideGrid() {
 		// 도쿄 앞바다. 위도와 경도 자체는 올바르다
 		assertThat(sky("35.0", "140.0")).hasStatus(400).bodyJson().isLenientlyEqualTo("""
-			{ "success": false, "status": 400, "message": "지금은 한국 안의 위치만 볼 수 있습니다." }
+			{ "success": false, "status": 400, "message": "지금은 한국 안의 위치만 볼 수 있어요." }
 			""");
 	}
 

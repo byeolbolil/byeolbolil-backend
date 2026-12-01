@@ -153,7 +153,7 @@ class NightAlertPlannerTest {
 
 			assertThat(message.kind()).isEqualTo(NightAlertKind.CANCEL);
 			assertThat(message.title()).isEqualTo("오늘 밤은 별 보기 어려워졌어요");
-			assertThat(message.body()).isEqualTo("예고한 강릉 안반데기의 예보가 나빠졌어요.");
+			assertThat(message.body()).isEqualTo("알려 드린 강릉 안반데기의 예보가 나빠졌어요.");
 			assertThat(message.url()).isEqualTo("/s/1/2026-12-10");
 			assertThat(message.tag()).isEqualTo("night-2026-12-10");
 		}

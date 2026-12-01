@@ -10,7 +10,7 @@ import xyz.ncookie.stargazer.global.exception.ErrorCode;
 @RequiredArgsConstructor
 public enum SkyLightErrorCode implements ErrorCode {
 
-	UNSUPPORTED_AREA(HttpStatus.BAD_REQUEST, "지금은 한국 안의 위치만 볼 수 있습니다."),
+	UNSUPPORTED_AREA(HttpStatus.BAD_REQUEST, "지금은 한국 안의 위치만 볼 수 있어요."),
 	;
 
 	private final HttpStatus status;
