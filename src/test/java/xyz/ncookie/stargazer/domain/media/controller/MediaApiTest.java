@@ -166,12 +166,12 @@ class MediaApiTest extends IntegrationTestSupport {
 			putReport(member, null);
 
 			assertThat(upload(member, photo(null).replace("image/jpeg", "image/png"))).hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("사진은 JPEG, 영상은 MP4나 MOV만 올릴 수 있습니다.");
+				.extractingPath("$.message").isEqualTo("사진은 JPEG, 영상은 MP4나 MOV만 올릴 수 있어요.");
 			assertThat(upload(member, photo(null).replace("1843200", String.valueOf(3L * 1024 * 1024 + 1))))
 				.hasStatus(400).bodyJson().extractingPath("$.message")
-				.isEqualTo("사진은 한 장 3MB, 영상은 50MB까지 올릴 수 있습니다.");
+				.isEqualTo("사진은 한 장 3MB, 영상은 50MB까지 올릴 수 있어요.");
 			assertThat(upload(member, video("video/mp4", 31.0))).hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("영상은 30초까지 올릴 수 있습니다.");
+				.extractingPath("$.message").isEqualTo("영상은 30초까지 올릴 수 있어요.");
 			assertThat(upload(member, "{ \"kind\": \"PHOTO\" }")).hasStatus(400);
 		}
 
@@ -185,7 +185,7 @@ class MediaApiTest extends IntegrationTestSupport {
 			assertThat(upload(member, video("video/mp4", 10.0))).hasStatusOk();
 
 			assertThat(upload(member, photo(null))).hasStatus(400).bodyJson().extractingPath("$.message")
-				.isEqualTo("후기 하나에 사진과 영상을 합쳐 20개까지 붙일 수 있습니다.");
+				.isEqualTo("후기 하나에 사진과 영상은 합쳐서 20개까지예요.");
 		}
 
 		@Test
@@ -197,7 +197,7 @@ class MediaApiTest extends IntegrationTestSupport {
 
 			assertThat(upload(member, "2026-11-26", photo(null))).hasStatusOk();
 			assertThat(upload(member, "2026-11-26", photo(null))).hasStatus(429).bodyJson()
-				.extractingPath("$.message").isEqualTo("사진은 하루 60장까지 올릴 수 있습니다.");
+				.extractingPath("$.message").isEqualTo("사진은 하루 60장까지 올릴 수 있어요.");
 			// 사진과 영상은 따로 센다
 			assertThat(upload(member, "2026-11-26", video("video/mp4", 5.0))).hasStatusOk();
 		}
@@ -251,7 +251,7 @@ class MediaApiTest extends IntegrationTestSupport {
 			putReport(member, "2026-11-26", null);
 
 			assertThat(upload(member, "2026-11-26", video("video/mp4", 5.0))).hasStatus(429).bodyJson()
-				.extractingPath("$.message").isEqualTo("영상은 하루 다섯 개까지 올릴 수 있습니다.");
+				.extractingPath("$.message").isEqualTo("영상은 하루 5개까지 올릴 수 있어요.");
 		}
 
 		@Test
@@ -270,7 +270,7 @@ class MediaApiTest extends IntegrationTestSupport {
 			mediaStorage.setEnabled(false);
 
 			assertThat(upload(member, photo(null))).hasStatus(503).bodyJson()
-				.extractingPath("$.message").isEqualTo("사진 올리기를 지금 쓸 수 없습니다.");
+				.extractingPath("$.message").isEqualTo("지금은 사진을 올릴 수 없어요.");
 		}
 	}
 
@@ -346,7 +346,7 @@ class MediaApiTest extends IntegrationTestSupport {
 			mediaStorage.put(FakeMediaStorage.keyOf(read(upload, "$.data.uploadUrl")), PHOTO_SIZE, "image/jpeg");
 
 			assertThat(complete(member, id)).hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("파일이 아직 올라가지 않았습니다.");
+				.extractingPath("$.message").isEqualTo("파일이 아직 올라가지 않았어요.");
 
 			mediaStorage.put(FakeMediaStorage.keyOf(read(upload, "$.data.thumbUploadUrl")), THUMB_SIZE, "image/jpeg");
 			assertThat(complete(member, id)).hasStatusOk();
@@ -366,7 +366,7 @@ class MediaApiTest extends IntegrationTestSupport {
 			mediaStorage.put(thumb, THUMB_SIZE, "image/jpeg");
 
 			assertThat(complete(member, id)).hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("올라간 파일이 알려 준 크기나 형식과 다릅니다.");
+				.extractingPath("$.message").isEqualTo("올라간 파일의 크기나 형식이 처음 알린 것과 달라요.");
 			assertThat(mediaRepository.findById(id)).isEmpty();
 			assertThat(mediaStorage.contains(main)).isFalse();
 			assertThat(mediaStorage.contains(thumb)).isFalse();
@@ -628,7 +628,7 @@ class MediaApiTest extends IntegrationTestSupport {
 			long id = uploadAndComplete(member, photo(null));
 
 			assertThat(flag(member, id, "AD")).hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("내가 올린 사진은 신고할 수 없습니다.");
+				.extractingPath("$.message").isEqualTo("내가 올린 사진은 신고할 수 없어요.");
 			assertThat(flag(stranger, id, "AD")).hasStatusOk();
 			assertThat(flag(stranger, id, "ABUSE")).hasStatus(409);
 			assertThat(mvc.post().uri("/api/v1/media/" + id + "/flags").header("Authorization", bearer(admin))

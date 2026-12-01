@@ -11,15 +11,15 @@ import xyz.ncookie.stargazer.domain.bookmark.entity.BookmarkType;
 public record AddBookmarkRequest(
 
 	@Schema(description = "북마크 타입", example = "SPOT", implementation = BookmarkType.class)
-	@NotNull(message = "북마크 타입은 필수입니다.")
+	@NotNull(message = "북마크 종류를 보내야 합니다.")
 	BookmarkType type,
 
 	@Schema(description = "관측지 ID (SPOT 타입일 때 필수, CUSTOM 타입일 때는 null)", example = "1")
 	Long spotId,
 
 	@Schema(description = "북마크 이름 (사용자가 지정하는 이름, 최대 50자)", example = "제주도 별보기 명소", maxLength = 50)
-	@Size(max = 50, message = "북마크 이름은 최대 50자까지 입력 가능합니다.")
-	@NotBlank(message = "북마크 이름은 필수입니다.")
+	@Size(max = 50, message = "북마크 이름은 50자까지 쓸 수 있습니다.")
+	@NotBlank(message = "북마크 이름을 보내야 합니다.")
 	String name,
 
 	@Schema(description = "위도 (CUSTOM 타입일 때 필수, SPOT 타입일 때는 null)", example = "33.4996")
@@ -32,7 +32,7 @@ public record AddBookmarkRequest(
 	String address,
 
 	@Schema(description = "메모 (선택, 최대 500자)", example = "밤하늘이 정말 맑아서 별이 잘 보이는 곳입니다.", maxLength = 500)
-	@Size(max = 500, message = "메모는 최대 500자까지 입력 가능합니다.")
+	@Size(max = 500, message = "메모는 500자까지 쓸 수 있습니다.")
 	String memo
 ) {
 

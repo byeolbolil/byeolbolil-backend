@@ -101,7 +101,7 @@ public class NightAlertPlanner {
 		return Optional.of(new AlertMessage(
 			NightAlertKind.CANCEL, tonight,
 			"오늘 밤은 별 보기 어려워졌어요",
-			"예고한 " + previewed.placeName() + "의 예보가 나빠졌어요.",
+			"알려 드린 " + previewed.placeName() + "의 예보가 나빠졌어요.",
 			previewed.url(), previewed.placeName(), 0));
 	}
 

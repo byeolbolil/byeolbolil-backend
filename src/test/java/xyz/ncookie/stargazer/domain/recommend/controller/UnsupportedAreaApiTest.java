@@ -24,7 +24,7 @@ import xyz.ncookie.stargazer.support.IntegrationTestSupport;
  */
 class UnsupportedAreaApiTest extends IntegrationTestSupport {
 
-	private static final String MESSAGE = "지금은 한국 안의 위치만 볼 수 있습니다.";
+	private static final String MESSAGE = "지금은 한국 안의 위치만 볼 수 있어요.";
 
 	@Autowired
 	private MemberRepository memberRepository;

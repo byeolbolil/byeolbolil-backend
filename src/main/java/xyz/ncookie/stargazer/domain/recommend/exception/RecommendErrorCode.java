@@ -10,7 +10,7 @@ import xyz.ncookie.stargazer.global.exception.ErrorCode;
 @RequiredArgsConstructor
 public enum RecommendErrorCode implements ErrorCode {
 
-	DATE_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "오늘 밤부터 7일 안의 날짜만 볼 수 있습니다."),
+	DATE_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "오늘 밤부터 7일 안의 밤만 볼 수 있어요."),
 	LOCATION_REQUIRED(HttpStatus.BAD_REQUEST, "볼 명소의 ID나 위치의 위도와 경도를 보내야 합니다."),
 	;
 

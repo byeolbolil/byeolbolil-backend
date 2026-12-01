@@ -650,7 +650,7 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 		void dateOutOfRange() {
 			assertThat(mvc.get().uri("/api/v1/recommendations/nights/2026-11-08").exchange())
 				.hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("오늘 밤부터 7일 안의 날짜만 볼 수 있습니다.");
+				.extractingPath("$.message").isEqualTo("오늘 밤부터 7일 안의 밤만 볼 수 있어요.");
 			assertThat(mvc.get().uri("/api/v1/recommendations/nights/2026-11-16").exchange()).hasStatus(400);
 		}
 

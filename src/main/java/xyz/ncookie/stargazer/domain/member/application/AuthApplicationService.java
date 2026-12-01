@@ -97,7 +97,7 @@ public class AuthApplicationService {
 		String code = emailVerificationDomainService.issue(email);
 		try {
 			resendMailClient.send(email.strip(), "[별볼일] 가입 인증 코드 " + code,
-				"별볼일 가입 인증 코드는 " + code + " 입니다.\n\n10분 안에 가입 창에 입력해 주세요. "
+				"별볼일 가입 인증 코드는 " + code + "입니다.\n\n10분 안에 가입 창에 입력해 주세요. "
 					+ "가입하려던 적이 없다면 이 메일은 지워도 됩니다.");
 		} catch (ResendMailClient.MailSendException e) {
 			log.warn("가입 인증 메일 발송 실패", e);
@@ -169,7 +169,7 @@ public class AuthApplicationService {
 		String body;
 		if (memberRepository.findByEmailAndAuthProvider(email, AuthProvider.LOCAL).isPresent()) {
 			subject = "[별볼일] 비밀번호 재설정 코드 " + code;
-			body = "별볼일 비밀번호 재설정 코드는 " + code + " 입니다.\n\n10분 안에 비밀번호 찾기 창에 입력해 주세요. "
+			body = "별볼일 비밀번호 재설정 코드는 " + code + "입니다.\n\n10분 안에 비밀번호 찾기 창에 입력해 주세요. "
 				+ "요청한 적이 없다면 이 메일은 지워도 됩니다. 비밀번호는 바뀌지 않습니다.";
 		} else {
 			List<String> providers = memberRepository.findAllByEmail(email).stream()
@@ -180,8 +180,8 @@ public class AuthApplicationService {
 				return;
 			}
 			subject = "[별볼일] 로그인 안내";
-			body = "이 이메일로 이메일 가입한 별볼일 계정은 없습니다. " + String.join(", ", providers)
-				+ " 로그인으로 가입한 계정이 있으니 그 버튼으로 로그인해 주세요.\n\n"
+			body = "이 주소로 이메일 가입한 별볼일 계정은 없습니다. " + String.join(", ", providers)
+				+ "로 가입한 계정이 있으니 " + String.join(", ", providers) + " 로그인 버튼을 눌러 주세요.\n\n"
 				+ "요청한 적이 없다면 이 메일은 지워도 됩니다.";
 		}
 

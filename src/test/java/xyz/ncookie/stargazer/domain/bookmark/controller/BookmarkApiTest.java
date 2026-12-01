@@ -148,7 +148,7 @@ class BookmarkApiTest extends IntegrationTestSupport {
 				{
 				  "success": false,
 				  "status": 409,
-				  "message": "이미 해당 명소는 북마크 되어있습니다."
+				  "message": "이미 북마크한 명소입니다."
 				}
 				""");
 		}
@@ -164,7 +164,7 @@ class BookmarkApiTest extends IntegrationTestSupport {
 				{
 				  "success": false,
 				  "status": 409,
-				  "message": "이미 해당 명소는 북마크 되어있습니다."
+				  "message": "이미 북마크한 명소입니다."
 				}
 				""");
 			assertThat(list(member)).bodyJson().extractingPath("$.data").asArray().hasSize(1);
@@ -241,7 +241,7 @@ class BookmarkApiTest extends IntegrationTestSupport {
 				""");
 
 			assertThat(result).hasStatus(404).bodyJson()
-				.extractingPath("$.message").isEqualTo("해당 ID의 명소 데이터를 찾을 수 없습니다.");
+				.extractingPath("$.message").isEqualTo("없는 명소입니다.");
 		}
 
 		@Test
@@ -253,8 +253,8 @@ class BookmarkApiTest extends IntegrationTestSupport {
 				  "status": 400,
 				  "message": "유효성 검사에 실패하였습니다.",
 				  "data": {
-				    "type": "북마크 타입은 필수입니다.",
-				    "name": "북마크 이름은 필수입니다."
+				    "type": "북마크 종류를 보내야 합니다.",
+				    "name": "북마크 이름을 보내야 합니다."
 				  }
 				}
 				""");
@@ -285,7 +285,7 @@ class BookmarkApiTest extends IntegrationTestSupport {
 				{
 				  "success": false,
 				  "status": 400,
-				  "message": "북마크 타입과 데이터가 일치하지 않습니다."
+				  "message": "북마크 종류와 보낸 값이 맞지 않습니다."
 				}
 				""");
 		}
@@ -381,7 +381,7 @@ class BookmarkApiTest extends IntegrationTestSupport {
 				{
 				  "success": false,
 				  "status": 403,
-				  "message": "해당 북마크를 수정 또는 삭제할 권한이 없습니다."
+				  "message": "다른 사람의 북마크입니다."
 				}
 				""");
 		}
@@ -394,7 +394,7 @@ class BookmarkApiTest extends IntegrationTestSupport {
 				""");
 
 			assertThat(result).hasStatus(404).bodyJson()
-				.extractingPath("$.message").isEqualTo("해당 ID의 북마크 데이터를 찾을 수 없습니다.");
+				.extractingPath("$.message").isEqualTo("없는 북마크입니다.");
 		}
 	}
 

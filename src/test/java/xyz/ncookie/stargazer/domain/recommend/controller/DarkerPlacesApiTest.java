@@ -137,7 +137,7 @@ class DarkerPlacesApiTest extends IntegrationTestSupport {
 	@DisplayName("자료가 있는 범위 밖이면 지원 범위 밖으로 400이다")
 	void outsideGrid() {
 		assertThat(darker("35.0", "140.0")).hasStatus(400).bodyJson().isLenientlyEqualTo("""
-			{ "success": false, "status": 400, "message": "지금은 한국 안의 위치만 볼 수 있습니다." }
+			{ "success": false, "status": 400, "message": "지금은 한국 안의 위치만 볼 수 있어요." }
 			""");
 	}
 

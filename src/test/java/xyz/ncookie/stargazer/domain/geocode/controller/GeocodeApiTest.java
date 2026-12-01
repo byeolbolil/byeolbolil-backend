@@ -193,7 +193,7 @@ class GeocodeApiTest extends IntegrationTestSupport {
 				{
 				  "success": false,
 				  "status": 503,
-				  "message": "지명 검색을 지금 쓸 수 없습니다. 잠시 후 다시 시도해 주세요."
+				  "message": "지명 검색을 지금 쓸 수 없습니다. 잠시 뒤에 다시 시도해 주세요."
 				}
 				""");
 		}

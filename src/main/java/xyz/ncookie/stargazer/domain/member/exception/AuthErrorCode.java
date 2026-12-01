@@ -10,7 +10,7 @@ import xyz.ncookie.stargazer.global.exception.ErrorCode;
 @RequiredArgsConstructor
 public enum AuthErrorCode implements ErrorCode {
 
-	INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않은 Refresh Token 입니다."),
+	INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "Refresh Token이 올바르지 않습니다."),
 	;
 
 	private final HttpStatus status;
