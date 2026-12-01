@@ -255,7 +255,7 @@ public class NightRecommendationApplicationService {
 
 		// 둘레가 밝은 칸은 밤 평가가 "별 보기 아쉬워요"까지만 주는 곳이라 권하지 않는다
 		List<DarkerPlacesResponse.Place> places = skyLightDomainService
-			.findDarkerPlaces(latitude, longitude, sky -> NightAssessmentEngine.hasLitSurroundings(
+			.findDarkerPlaces(latitude, longitude, command.radiusKm(), sky -> NightAssessmentEngine.hasLitSurroundings(
 				new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), null)))
 			.stream()
 			.map(place -> {
@@ -268,7 +268,7 @@ public class NightRecommendationApplicationService {
 			})
 			.toList();
 		CandidatePlace origin = new CandidatePlace(null, null, null, null, null, latitude, longitude);
-		return DarkerPlacesResponse.of(latitude, longitude, lightOf(origin), places);
+		return DarkerPlacesResponse.of(latitude, longitude, command.radiusKm(), lightOf(origin), places);
 	}
 
 	/**

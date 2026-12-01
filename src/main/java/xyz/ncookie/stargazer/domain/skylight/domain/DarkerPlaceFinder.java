@@ -17,9 +17,18 @@ import xyz.ncookie.stargazer.domain.skylight.model.SkyLight;
  */
 public final class DarkerPlaceFinder {
 
-	// 정책: 거리 구간(km, 직선거리). 근거 자료가 없다. 이동 시간 어림(도로 거리 1.3배, 시속 60km)으로 약 15분, 30분,
-	// 1시간, 2시간에 맞춘 값이다. 가장 먼 구간이 찾는 범위다.
-	static final int[] BANDS_KM = {10, 25, 50, 100};
+	// 정책: 찾는 범위(km, 직선거리)를 따로 받지 않을 때의 값. 근거 자료가 없다. 이동 시간 어림(도로 거리 1.3배,
+	// 시속 60km)으로 약 2시간이다.
+	public static final int DEFAULT_RADIUS_KM = 100;
+
+	// 정책: 사람이 고를 수 있는 범위(km). 10km보다 좁으면 격자 칸(약 0.9km)이 몇 개 남지 않고, 200km면 남한
+	// 본토 거의 어디서든 끝까지 닿는다.
+	public static final int MIN_RADIUS_KM = 10;
+	public static final int MAX_RADIUS_KM = 200;
+
+	// 정책: 거리 구간을 범위에 대한 비로 둔다. 근거 자료가 없다. 범위가 100km이면 10, 25, 50, 100km이고, 이동 시간
+	// 어림으로 약 15분, 30분, 1시간, 2시간이다. 마지막 구간이 범위 자체라, 마지막 답은 범위 안에서 가장 어두운 곳이다.
+	static final double[] BAND_FRACTIONS = {0.1, 0.25, 0.5, 1.0};
 
 	// 두 곳의 하늘 밝기가 이만큼(mag/arcsec²)보다 적게 다르면 같은 어둡기로 본다. 하늘 밝기를 재는 데 널리 쓰는
 	// Sky Quality Meter의 정밀도다. Unihedron, "SQM-L Instruction sheet": "The absolute precision of each meter is
@@ -44,20 +53,30 @@ public final class DarkerPlaceFinder {
 	public record Candidate(ReachableCell cell, SkyLight sky, double distanceKm) {
 	}
 
-	/** 찾는 범위(km) */
-	public static int searchRadiusKm() {
-		return BANDS_KM[BANDS_KM.length - 1];
+	/** 범위 안의 거리 구간(km). 가까운 것부터, 마지막은 범위 자체다 */
+	static int[] bandsKm(int radiusKm) {
+		int[] bands = new int[BAND_FRACTIONS.length];
+		for (int i = 0; i < bands.length; i++) {
+			bands[i] = (int) Math.max(1, Math.round(radiusKm * BAND_FRACTIONS[i]));
+		}
+		return bands;
+	}
+
+	/** 기본 범위로 찾는다 */
+	public static List<DarkerPlace> find(double originSkyBrightness, List<Candidate> candidates) {
+		return find(originSkyBrightness, candidates, DEFAULT_RADIUS_KM);
 	}
 
 	/**
 	 * @param originSkyBrightness 기준 좌표의 하늘 밝기(ALR)
 	 * @param candidates          차로 닿을 수 있고 둘레가 밝지 않은 칸
+	 * @param radiusKm            찾는 범위(km, 직선거리)
 	 * @return 가까운 구간의 답부터. 기준 좌표보다 뚜렷하게 어두운 곳이 없으면 비어 있다
 	 */
-	public static List<DarkerPlace> find(double originSkyBrightness, List<Candidate> candidates) {
+	public static List<DarkerPlace> find(double originSkyBrightness, List<Candidate> candidates, int radiusKm) {
 		List<DarkerPlace> places = new ArrayList<>();
 		double reference = totalBrightness(originSkyBrightness);
-		for (int bandKm : BANDS_KM) {
+		for (int bandKm : bandsKm(radiusKm)) {
 			List<Candidate> inBand = candidates.stream().filter(c -> c.distanceKm() <= bandKm).toList();
 			if (inBand.isEmpty()) {
 				continue;

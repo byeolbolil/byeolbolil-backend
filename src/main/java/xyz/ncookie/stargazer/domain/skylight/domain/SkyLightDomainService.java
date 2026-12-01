@@ -68,13 +68,12 @@ public class SkyLightDomainService {
 	 *
 	 * @param tooBright 후보에서 뺄 곳. 둘레가 가로등과 건물로 밝은 칸을 가리는 기준은 밤 평가가 갖고 있어서 받아 쓴다
 	 */
-	public List<DarkerPlace> findDarkerPlaces(double lat, double lon, Predicate<SkyLight> tooBright) {
+	public List<DarkerPlace> findDarkerPlaces(double lat, double lon, int radiusKm, Predicate<SkyLight> tooBright) {
 		Optional<SkyLight> origin = skyBrightnessGrid.lookup(lat, lon);
 		OptionalInt network = accessGrid.networkNear(lat, lon, ORIGIN_ROAD_REACH_KM);
 		if (origin.isEmpty() || network.isEmpty()) {
 			return List.of();
 		}
-		int radiusKm = DarkerPlaceFinder.searchRadiusKm();
 		List<DarkerPlaceFinder.Candidate> candidates = new ArrayList<>();
 		for (ReachableCell cell : accessGrid.cellsAround(lat, lon, radiusKm, network.getAsInt())) {
 			double distanceKm = distanceKm(lat, lon, cell.latitude(), cell.longitude());
@@ -85,7 +84,7 @@ public class SkyLightDomainService {
 				.filter(sky -> !tooBright.test(sky))
 				.ifPresent(sky -> candidates.add(new DarkerPlaceFinder.Candidate(cell, sky, distanceKm)));
 		}
-		return DarkerPlaceFinder.find(origin.get().skyBrightness(), candidates);
+		return DarkerPlaceFinder.find(origin.get().skyBrightness(), candidates, radiusKm);
 	}
 
 	private static double distanceKm(double lat1, double lon1, double lat2, double lon2) {
