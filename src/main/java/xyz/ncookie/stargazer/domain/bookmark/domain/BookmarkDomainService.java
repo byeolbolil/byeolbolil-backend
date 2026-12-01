@@ -58,6 +58,15 @@ public class BookmarkDomainService {
 		bookmark.updateBookmark(name, memo);
 	}
 
+	public void changeAlert(Bookmark bookmark, boolean enabled) {
+		bookmark.changeAlert(enabled);
+	}
+
+	/** 좋은 밤 알림에서 평가할 장소. 알림을 꺼 둔 곳은 뺀다 */
+	public List<Bookmark> findAlertTargets(Long memberId) {
+		return bookmarkRepository.findAllByMember_IdAndAlertEnabledTrue(memberId);
+	}
+
 	public void deleteBookmark(Bookmark bookmark) {
 		bookmarkRepository.delete(bookmark);
 	}

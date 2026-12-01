@@ -152,7 +152,7 @@ public class NightAlertApplicationService {
 			List<AlertDelivery.Target> targets = alertDomainService.findSubscriptions(memberId).stream()
 				.map(AlertDelivery.Target::of)
 				.toList();
-			List<Placed> places = bookmarkDomainService.findAllByMemberId(memberId).stream()
+			List<Placed> places = bookmarkDomainService.findAlertTargets(memberId).stream()
 				.filter(bookmark -> bookmark.getLatitude() != null && bookmark.getLongitude() != null)
 				.map(NightAlertApplicationService::placedOf)
 				.toList();

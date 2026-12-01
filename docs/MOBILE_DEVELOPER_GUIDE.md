@@ -99,7 +99,7 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 | 닉네임 옆의 달, 프로필 | 후기 객체의 `moon`을 닉네임 옆에 모양으로만 보인다. 닉네임을 누르면 `memberId`로 `GET /api/v1/members/{memberId}/profile?page=`를 부른다. 달과 다녀온 밤, 사진 수, 그 사람의 후기가 한 번에 온다. 순위는 없다. 근처와 전국 후기(자리가 함께 있는 후기 객체)에도 `memberId`와 `moon`이 실려 같은 방법으로 보인다 |
 | 장비 묶음 | 내 정보 화면에서 `GET`, `POST /api/v1/members/me/gear-sets`, `PUT`, `DELETE /api/v1/members/me/gear-sets/{gearSetId}` |
 | 설정의 추천 기준 | 값을 앱에 저장해 두고 추천을 부를 때 `minClearHours`, `preferBefore`, `maxTravelMinutes`로 보낸다 |
-| 좋은 밤 알림 | `GET /api/v1/push/key`로 받은 키로 구독하고 `PUT /api/v1/push/subscriptions`로 등록한 뒤 `PUT /api/v1/alerts/settings`로 켠다([API.md 15장](./API.md#15-좋은-밤-알림)). 웹 푸시만 있고 네이티브 앱의 푸시는 아직 없다 |
+| 좋은 밤 알림 | `GET /api/v1/push/key`로 받은 키로 구독하고 `PUT /api/v1/push/subscriptions`로 등록한 뒤 `PUT /api/v1/alerts/settings`로 켠다([API.md 15장](./API.md#15-좋은-밤-알림)). 저장한 장소마다 `PUT /api/v1/bookmarks/{bookmarkId}/alert`로 끌 수 있다. 웹 푸시만 있고 네이티브 앱의 푸시는 아직 없다 |
 
 - 위치 권한이 없어도 추천은 동작한다. 좌표를 빼고 부르면 이동 시간 없이 날씨와 어두움만으로 순서를 매긴다.
 - 정밀한 좌표는 필요 없다. 소수 둘째 자리(1km쯤)로 줄여 보내도 이동 시간이 1~2분 달라질 뿐이다.
@@ -140,6 +140,7 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 - [ ] 로그아웃할 때 그 기기의 구독을 `DELETE /api/v1/push/subscriptions`로 지운다. 남겨 두면 다음 사람이 그 기기로 로그인하기 전까지 앞사람의 알림이 간다.
 - [ ] 한 계정의 기기 구독은 10개까지이고 넘으면 오래된 것부터 지워진다. 지워진 기기는 알림을 받지 못하니, 켜기를 다시 누르면 같은 구독을 다시 등록하게 둔다. 알림이 이미 켜진 계정에 새 기기를 등록하면 그 기기에 확인 알림이 간다.
 - [ ] 아이폰과 아이패드는 홈 화면에 추가해 연 웹 앱에서만 Web Push를 받는다(iOS 16.4부터, WebKit "Web Push for Web Apps on iOS and iPadOS"). 사파리 탭에서 켜려 하면 홈 화면에 추가하는 법을 먼저 알린다.
+- [ ] 장소의 종 버튼은 북마크의 `alertEnabled`를 따른다. 저장하지 않은 곳에서 누르면 저장하고(저장하면 켜진 채로 시작한다), 계정 알림이 꺼져 있으면 계정 알림 켜기로 이어 간다.
 - [ ] 알림 권한은 켜기를 눌렀을 때만 묻는다. 거절한 뒤에는 브라우저가 다시 묻지 않으므로 설정에서 허용하는 법을 알린다.
 - [ ] 후기 객체에 새로 생긴 `text`와 `media`를 받는다. 후기를 다시 `PUT` 할 때 `text`를 빼면 글이 지워지므로, 글 칸이 없는 화면에서 고쳐 쓸 때는 `mine`에서 받은 `text`를 그대로 실어 보낸다.
 - [ ] 사진은 앱에서 긴 변 2048px JPEG(3MB까지)와 긴 변 480px 작은 사진으로 다시 저장해 올린다. 다시 저장할 때 위치 정보(EXIF GPS)를 버리고, 촬영 정보(기종, 렌즈, ISO, 셔터, 조리개, 초점 거리)는 줄이기 전에 읽어 `shot`으로 보낸다.

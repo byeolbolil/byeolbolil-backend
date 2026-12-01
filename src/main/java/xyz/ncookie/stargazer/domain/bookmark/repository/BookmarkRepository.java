@@ -15,5 +15,7 @@ public interface BookmarkRepository extends JpaRepository<Bookmark, Long> {
 
 	List<Bookmark> findAllByMember_IdAndType(Long memberId, BookmarkType type);
 
+	List<Bookmark> findAllByMember_IdAndAlertEnabledTrue(Long memberId);
+
 	void deleteAllByMember_Id(Long memberId);
 }

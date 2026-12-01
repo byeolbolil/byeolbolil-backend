@@ -39,7 +39,10 @@ public record BookmarkResponse(
 	String address,
 
 	@Schema(description = "메모", example = "밤하늘이 정말 맑아서 별이 잘 보이는 곳입니다.", nullable = true)
-	String memo
+	String memo,
+
+	@Schema(description = "이 장소에 좋은 밤 알림을 보내는지. 저장하면 true로 시작한다", example = "true")
+	boolean alertEnabled
 ) {
 
 	public static BookmarkResponse from(Bookmark bookmark) {
@@ -57,6 +60,7 @@ public record BookmarkResponse(
 				.longitude(spot.getLongitude())
 				.address(spot.getAddress())
 				.memo(bookmark.getMemo())
+				.alertEnabled(bookmark.isAlertEnabled())
 				.build();
 		} else {
 			// 커스텀 정보 반환
@@ -68,6 +72,7 @@ public record BookmarkResponse(
 				.longitude(bookmark.getLongitude())
 				.address(bookmark.getAddress())
 				.memo(bookmark.getMemo())
+				.alertEnabled(bookmark.isAlertEnabled())
 				.build();
 		}
 	}

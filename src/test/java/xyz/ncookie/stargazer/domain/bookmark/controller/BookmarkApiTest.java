@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.jayway.jsonpath.JsonPath;
@@ -61,6 +62,9 @@ class BookmarkApiTest extends IntegrationTestSupport {
 	@Autowired
 	private JwtTokenProvider jwtTokenProvider;
 
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
 	private Member member;
 	private Member stranger;
 
@@ -100,7 +104,8 @@ class BookmarkApiTest extends IntegrationTestSupport {
 				    "latitude": 37.55,
 				    "longitude": 126.91,
 				    "address": "서울 마포구",
-				    "memo": "남쪽이 트여 있다"
+				    "memo": "남쪽이 트여 있다",
+				    "alertEnabled": true
 				  }
 				}
 				""".formatted(idOf(result)));
@@ -394,6 +399,62 @@ class BookmarkApiTest extends IntegrationTestSupport {
 	}
 
 	@Nested
+	@DisplayName("PUT /api/v1/bookmarks/{bookmarkId}/alert")
+	class ChangeAlert {
+
+		private long bookmarkId;
+
+		@BeforeEach
+		void saved() {
+			bookmarkId = idOf(add(member, CUSTOM));
+		}
+
+		@Test
+		@DisplayName("끄면 응답과 목록에 false로 나오고, 다시 켜면 true다. 이름과 메모는 그대로다")
+		void turnsOffAndOn() {
+			assertThat(changeAlert(member, bookmarkId, "{ \"enabled\": false }")).hasStatusOk().bodyJson()
+				.isLenientlyEqualTo("""
+					{ "data": { "bookmarkId": %d, "name": "우리집 옥상", "memo": "남쪽이 트여 있다", "alertEnabled": false } }
+					""".formatted(bookmarkId));
+			assertThat(list(member)).bodyJson().extractingPath("$.data[0].alertEnabled").isEqualTo(false);
+
+			assertThat(changeAlert(member, bookmarkId, "{ \"enabled\": true }")).hasStatusOk().bodyJson()
+				.extractingPath("$.data.alertEnabled").isEqualTo(true);
+		}
+
+		@Test
+		@DisplayName("컬럼의 DB 기본값이 1이다. 배포 때 ddl-auto가 컬럼을 더하면 이미 저장한 곳은 켜진 채로 채워진다")
+		void existingRowsStayOn() {
+			String columnDefault = jdbcTemplate.queryForObject("""
+				SELECT COLUMN_DEFAULT FROM information_schema.COLUMNS
+				WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookmark' AND COLUMN_NAME = 'alert_enabled'
+				""", String.class);
+
+			assertThat(columnDefault).contains("1");
+		}
+
+		@Test
+		@DisplayName("enabled가 빠지면 400이다")
+		void enabledIsRequired() {
+			assertThat(changeAlert(member, bookmarkId, "{}")).hasStatus(400).bodyJson()
+				.extractingPath("$.data.enabled").isEqualTo("enabled는 필수입니다.");
+		}
+
+		@Test
+		@DisplayName("남의 북마크는 403이고 바뀌지 않는다")
+		void notOwner() {
+			assertThat(changeAlert(stranger, bookmarkId, "{ \"enabled\": false }")).hasStatus(403);
+			assertThat(list(member)).bodyJson().extractingPath("$.data[0].alertEnabled").isEqualTo(true);
+		}
+
+		@Test
+		@DisplayName("없는 북마크는 404다")
+		void unknown() {
+			assertThat(changeAlert(member, 999999, "{ \"enabled\": false }")).hasStatus(404);
+		}
+	}
+
+	@Nested
 	@DisplayName("DELETE /api/v1/bookmarks/{bookmarkId}")
 	class Remove {
 
@@ -447,6 +508,14 @@ class BookmarkApiTest extends IntegrationTestSupport {
 
 	private MvcTestResult modify(Member who, long bookmarkId, String body) {
 		return mvc.patch().uri("/api/v1/bookmarks/" + bookmarkId)
+			.header("Authorization", bearer(who))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(body)
+			.exchange();
+	}
+
+	private MvcTestResult changeAlert(Member who, long bookmarkId, String body) {
+		return mvc.put().uri("/api/v1/bookmarks/" + bookmarkId + "/alert")
 			.header("Authorization", bearer(who))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(body)
