@@ -27,6 +27,7 @@ class DarkerPlacesApiTest extends IntegrationTestSupport {
 			  "data": {
 			    "latitude": 37.5665,
 			    "longitude": 126.978,
+			    "radiusKm": 100,
 			    "skyBrightness": 66.94,
 			    "skyClass": "URBAN",
 			    "places": [
@@ -97,6 +98,33 @@ class DarkerPlacesApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("범위를 30km로 좁히면 서울에서 30km 안의 계단만 나온다")
+	void narrowRadius() {
+		MvcTestResult result = mvc.get()
+			.uri("/api/v1/recommendations/darker?lat=37.5665&lon=126.978&radiusKm=30").exchange();
+
+		assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo(NARROW_SEOUL);
+	}
+
+	@Test
+	@DisplayName("범위를 200km로 넓히면 100km 너머까지 닿는다")
+	void wideRadius() {
+		MvcTestResult result = mvc.get()
+			.uri("/api/v1/recommendations/darker?lat=37.5665&lon=126.978&radiusKm=200").exchange();
+
+		assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo(WIDE_SEOUL);
+	}
+
+	@Test
+	@DisplayName("범위가 10~200km 밖이면 400이다")
+	void radiusOutOfRange() {
+		assertThat(mvc.get().uri("/api/v1/recommendations/darker?lat=37.5&lon=127.0&radiusKm=9").exchange())
+			.hasStatus(400);
+		assertThat(mvc.get().uri("/api/v1/recommendations/darker?lat=37.5&lon=127.0&radiusKm=201").exchange())
+			.hasStatus(400);
+	}
+
+	@Test
 	@DisplayName("둘레에 길이 없는 바다 한가운데에서는 답이 없다")
 	void openSea() {
 		// 동해 한가운데. 격자 안이지만 5km 안에 길이 없다
@@ -118,6 +146,37 @@ class DarkerPlacesApiTest extends IntegrationTestSupport {
 	void missingLongitude() {
 		assertThat(mvc.get().uri("/api/v1/recommendations/darker?lat=37.5").exchange()).hasStatus(400);
 	}
+
+	// 서울시청에서 30km. 3km 안에는 뚜렷하게 어두운 곳이 없어 구간 하나가 빠진다
+	private static final String NARROW_SEOUL = """
+		{
+		  "data": {
+		    "radiusKm": 30,
+		    "places": [
+		      { "latitude": 37.618506, "longitude": 126.953695, "withinKm": 8, "skyBrightness": 51.84 },
+		      { "latitude": 37.699528, "longitude": 126.972998, "withinKm": 15, "skyBrightness": 34.55 },
+		      { "latitude": 37.77124, "longitude": 127.199235, "distanceKm": 30.0, "withinKm": 30,
+		        "skyBrightness": 20.44 }
+		    ]
+		  }
+		}
+		""";
+
+	// 서울시청에서 200km. 마지막 답은 100km 범위의 답(화천)보다 어두운 강원 북부다
+	private static final String WIDE_SEOUL = """
+		{
+		  "data": {
+		    "radiusKm": 200,
+		    "places": [
+		      { "latitude": 37.718799, "longitude": 126.949105, "withinKm": 20, "skyBrightness": 31.37 },
+		      { "latitude": 37.987354, "longitude": 126.845361, "withinKm": 50, "skyBrightness": 8.36 },
+		      { "latitude": 38.231169, "longitude": 127.670687, "withinKm": 100, "skyBrightness": 2.42 },
+		      { "latitude": 38.577913, "longitude": 128.382243, "distanceKm": 166.6, "travelMinutes": 217,
+		        "withinKm": 200, "skyBrightness": 1.55, "skyClass": "DARK", "skyRank": 2 }
+		    ]
+		  }
+		}
+		""";
 
 	private MvcTestResult darker(String lat, String lon) {
 		return mvc.get().uri("/api/v1/recommendations/darker?lat={lat}&lon={lon}", lat, lon).exchange();

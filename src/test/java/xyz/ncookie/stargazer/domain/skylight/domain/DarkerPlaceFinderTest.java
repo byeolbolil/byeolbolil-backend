@@ -107,6 +107,35 @@ class DarkerPlaceFinderTest {
 	}
 
 	@Test
+	@DisplayName("거리 구간은 찾는 범위의 1/10, 1/4, 1/2, 전체이고 반올림한다")
+	void bandsFollowRadius() {
+		assertThat(DarkerPlaceFinder.bandsKm(100)).containsExactly(10, 25, 50, 100);
+		assertThat(DarkerPlaceFinder.bandsKm(30)).containsExactly(3, 8, 15, 30);
+		assertThat(DarkerPlaceFinder.bandsKm(200)).containsExactly(20, 50, 100, 200);
+		assertThat(DarkerPlaceFinder.bandsKm(DarkerPlaceFinder.MIN_RADIUS_KM)).containsExactly(1, 3, 5, 10);
+	}
+
+	@Test
+	@DisplayName("범위를 좁히면 범위 밖의 후보는 보지 않고, 마지막 답이 범위 안에서 가장 어두운 곳이다")
+	void narrowRadius() {
+		List<DarkerPlace> places = DarkerPlaceFinder.find(ORIGIN, List.of(
+			road(1, 2.9, 6.0), road(2, 14, 4.0), road(3, 30.0, 3.0), road(4, 30.1, 0.5)), 30);
+
+		assertThat(places).extracting(p -> p.cell().network()).containsExactly(1, 2, 3);
+		assertThat(places).extracting(DarkerPlace::withinKm).containsExactly(3, 15, 30);
+	}
+
+	@Test
+	@DisplayName("범위를 넓히면 100km 너머의 더 어두운 곳까지 닿는다")
+	void wideRadius() {
+		List<Candidate> candidates = List.of(road(1, 90, 3.0), road(2, 180, 0.5));
+
+		assertThat(DarkerPlaceFinder.find(ORIGIN, candidates)).extracting(p -> p.cell().network()).containsExactly(1);
+		assertThat(DarkerPlaceFinder.find(ORIGIN, candidates, 200))
+			.extracting(p -> p.cell().network()).containsExactly(1, 2);
+	}
+
+	@Test
 	@DisplayName("후보가 없으면 비어 있다")
 	void noCandidates() {
 		assertThat(DarkerPlaceFinder.find(ORIGIN, List.of())).isEmpty();
