@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,8 +26,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import xyz.ncookie.stargazer.domain.bookmark.application.BookmarkApplicationService;
 import xyz.ncookie.stargazer.domain.bookmark.application.dto.AddBookmarkCommand;
+import xyz.ncookie.stargazer.domain.bookmark.application.dto.ChangeBookmarkAlertCommand;
 import xyz.ncookie.stargazer.domain.bookmark.application.dto.ModifyBookmarkCommand;
 import xyz.ncookie.stargazer.domain.bookmark.dto.request.AddBookmarkRequest;
+import xyz.ncookie.stargazer.domain.bookmark.dto.request.ChangeBookmarkAlertRequest;
 import xyz.ncookie.stargazer.domain.bookmark.dto.request.ModifyBookmarkRequest;
 import xyz.ncookie.stargazer.domain.bookmark.dto.response.BookmarkResponse;
 import xyz.ncookie.stargazer.global.security.principal.MemberPrincipal;
@@ -155,6 +158,38 @@ public class BookmarkController {
 			principal.getMemberId(),
 			bookmarkId,
 			ModifyBookmarkCommand.from(request)
+		);
+	}
+
+	@Operation(
+		summary = "저장한 장소의 알림 켜고 끄기",
+		description = "이 장소에 좋은 밤 알림을 보낼지 정합니다. 저장하면 켜진 채로 시작합니다. " +
+			"계정의 알림 설정(/api/v1/alerts/settings)이 꺼져 있으면 이 값과 상관없이 알림이 가지 않습니다. " +
+			"본인이 소유한 북마크만 바꿀 수 있습니다."
+	)
+	@ApiResponses(value = {
+		@ApiResponse(
+			responseCode = "200",
+			description = "변경 성공",
+			content = @Content(schema = @Schema(implementation = BookmarkResponse.class))
+		),
+		@ApiResponse(responseCode = "400", description = "enabled가 없음"),
+		@ApiResponse(responseCode = "401", description = "인증 실패 (토큰이 유효하지 않거나 만료됨)"),
+		@ApiResponse(responseCode = "403", description = "본인이 소유하지 않은 북마크"),
+		@ApiResponse(responseCode = "404", description = "존재하지 않는 북마크 ID")
+	})
+	@SecurityRequirement(name = "bearer-jwt")
+	@PutMapping("/{bookmarkId}/alert")
+	public BookmarkResponse changeBookmarkAlert(
+		@Parameter(description = "인증된 사용자 정보 (JWT에서 자동 추출)", required = true, hidden = true)
+		@AuthenticationPrincipal MemberPrincipal principal,
+		@Parameter(description = "북마크 ID", example = "1", required = true)
+		@PathVariable Long bookmarkId,
+		@Valid @RequestBody ChangeBookmarkAlertRequest request
+	) {
+
+		return bookmarkApplicationService.changeAlert(
+			ChangeBookmarkAlertCommand.from(principal.getMemberId(), bookmarkId, request)
 		);
 	}
 

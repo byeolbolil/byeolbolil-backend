@@ -146,6 +146,52 @@ class NightAlertRunTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("알림을 꺼 둔 장소는 평가하지 않는다. 둘 다 맑아도 켜 둔 곳만 알리고 \"외 1곳\"을 붙이지 않는다")
+	void skipsPlacesWithAlertOff() {
+		enable(member, PHONE, RecommendationLevel.GOOD);
+		turnOff(saveSpot(member, 1L));
+		saveCustom(member, "안반데기 아래 공터", 37.63, 128.74);
+		forecast(OpenMeteoNight.nights(TONIGHT, 90, 0, 90));
+		List<MockClientHttpRequest> pushes = externalApi.pushServiceAccepts(PHONE.endpoint());
+
+		assertThat(nightAlertApplicationService.run(AlertRun.EVENING)).isEqualTo(1);
+
+		String payload = PHONE.read(pushes.get(0));
+		assertThat((String) JsonPath.read(payload, "$.body")).startsWith("안반데기 아래 공터.");
+		assertThat((String) JsonPath.read(payload, "$.url")).isEqualTo("/at/37.63,128.74/2026-11-10");
+	}
+
+	@Test
+	@DisplayName("저장한 곳의 알림을 모두 끄면 맑은 밤이어도 보내지 않는다")
+	void nothingWhenAllPlacesOff() {
+		enable(member, PHONE, RecommendationLevel.GOOD);
+		turnOff(saveSpot(member, 1L));
+		forecast(OpenMeteoNight.nights(TONIGHT, 90, 0, 90));
+		List<MockClientHttpRequest> pushes = externalApi.pushServiceAccepts(PHONE.endpoint());
+
+		assertThat(nightAlertApplicationService.run(AlertRun.EVENING)).isZero();
+		assertThat(pushes).isEmpty();
+	}
+
+	@Test
+	@DisplayName("예고한 장소의 알림을 그 뒤에 끄면 다음 날 흐려져도 취소를 보내지 않는다")
+	void noCancelAfterTurningPreviewedPlaceOff() {
+		enable(member, PHONE, RecommendationLevel.GOOD);
+		Bookmark anbandegi = saveSpot(member, 1L);
+		forecast(OpenMeteoNight.nights(TONIGHT, 90, 0));
+		externalApi.pushServiceAccepts(PHONE.endpoint());
+		assertThat(nightAlertApplicationService.run(AlertRun.EVENING)).isEqualTo(1);
+
+		turnOff(anbandegi);
+		clock.setTo(NEXT_AFTERNOON);
+		freshForecast(OpenMeteoNight.nights(TOMORROW, 95));
+		List<MockClientHttpRequest> pushes = externalApi.pushServiceAccepts(PHONE.endpoint());
+
+		assertThat(nightAlertApplicationService.run(AlertRun.AFTERNOON)).isZero();
+		assertThat(pushes).isEmpty();
+	}
+
+	@Test
 	@DisplayName("15:00에 오늘 밤이 맑으면 예고가 없었어도 확정을 보낸다. 직접 고른 자리는 좌표 주소로 연다")
 	void afternoonConfirm() {
 		clock.setTo(NEXT_AFTERNOON);
@@ -232,9 +278,14 @@ class NightAlertRunTest extends IntegrationTestSupport {
 		alertSettingRepository.save(setting);
 	}
 
-	private void saveSpot(Member who, long spotId) {
+	private Bookmark saveSpot(Member who, long spotId) {
 		ObservationSpot spot = observationRepository.findById(spotId).orElseThrow();
-		bookmarkRepository.save(new Bookmark(who, BookmarkType.SPOT, spot, null, null, null, null, null));
+		return bookmarkRepository.save(new Bookmark(who, BookmarkType.SPOT, spot, null, null, null, null, null));
+	}
+
+	private void turnOff(Bookmark bookmark) {
+		bookmark.changeAlert(false);
+		bookmarkRepository.save(bookmark);
 	}
 
 	private void saveCustom(Member who, String name, double latitude, double longitude) {

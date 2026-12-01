@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import xyz.ncookie.stargazer.domain.bookmark.application.dto.AddBookmarkCommand;
+import xyz.ncookie.stargazer.domain.bookmark.application.dto.ChangeBookmarkAlertCommand;
 import xyz.ncookie.stargazer.domain.bookmark.application.dto.ModifyBookmarkCommand;
 import xyz.ncookie.stargazer.domain.bookmark.domain.BookmarkDomainService;
 import xyz.ncookie.stargazer.domain.bookmark.dto.response.BookmarkResponse;
@@ -92,6 +93,16 @@ public class BookmarkApplicationService {
 		Bookmark bookmark = bookmarkDomainService.findById(bookmarkId);
 		bookmarkDomainService.validateOwner(memberId, bookmark);
 		bookmarkDomainService.updateBookmark(bookmark, command.name(), command.memo());
+
+		return BookmarkResponse.from(bookmark);
+	}
+
+	@Transactional
+	public BookmarkResponse changeAlert(ChangeBookmarkAlertCommand command) {
+
+		Bookmark bookmark = bookmarkDomainService.findById(command.bookmarkId());
+		bookmarkDomainService.validateOwner(command.memberId(), bookmark);
+		bookmarkDomainService.changeAlert(bookmark, command.enabled());
 
 		return BookmarkResponse.from(bookmark);
 	}

@@ -2,6 +2,8 @@ package xyz.ncookie.stargazer.domain.bookmark.entity;
 
 import java.util.Objects;
 
+import org.hibernate.annotations.ColumnDefault;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -57,6 +59,13 @@ public class Bookmark {
 	@Column(length = 500, nullable = true)
 	private String memo;
 
+	// 좋은 밤 알림을 이 장소에 대해 보낼지. 저장하면 켜진 채로 시작한다.
+	// ddl-auto가 컬럼을 더할 때 기존 행이 꺼짐(0)으로 채워지지 않게 DB 기본값을 둔다.
+	// docs/decisions.md 2026-12-01 "저장한 장소마다 알림을 켜고 끈다"
+	@ColumnDefault("1")
+	@Column(nullable = false)
+	private boolean alertEnabled = true;
+
 	@Builder
 	public Bookmark(Member member, BookmarkType type, ObservationSpot spot, String customName, Double latitude, Double longitude, String address, String memo) {
 
@@ -85,6 +94,10 @@ public class Bookmark {
 	public void updateBookmark(String name, String memo) {
 		this.customName = name;
 		this.memo = memo;
+	}
+
+	public void changeAlert(boolean enabled) {
+		this.alertEnabled = enabled;
 	}
 
 	/**
