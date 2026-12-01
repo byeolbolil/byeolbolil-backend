@@ -321,6 +321,7 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | GET | `/api/v1/bookmarks` | 필요 | 내 북마크 목록 |
 | POST | `/api/v1/bookmarks` | 필요 | 북마크 추가 |
 | PATCH | `/api/v1/bookmarks/{bookmarkId}` | 필요 | 북마크 이름과 메모 수정 |
+| PUT | `/api/v1/bookmarks/{bookmarkId}/alert` | 필요 | 그 장소의 좋은 밤 알림 켜고 끄기 |
 | DELETE | `/api/v1/bookmarks/{bookmarkId}` | 필요 | 북마크 삭제 |
 | GET | `/api/v1/members/me` | 필요 | 내 정보 |
 | PATCH | `/api/v1/members/me` | 필요 | 닉네임 수정 |
@@ -1845,6 +1846,7 @@ GET /api/v1/clouds/nights/{date}
 | `latitude`, `longitude` | number | |
 | `address` | string | |
 | `memo` | string 또는 null | |
+| `alertEnabled` | boolean | 이 장소에 좋은 밤 알림을 보내는지. 저장하면 `true`로 시작한다 |
 
 ### 목록
 
@@ -1909,6 +1911,22 @@ PATCH /api/v1/bookmarks/{bookmarkId}
 기존 값을 함께 보낸다. 성공하면 `data`에 바뀐 북마크 객체가 온다.
 
 남의 북마크면 403, 없는 북마크면 404다.
+
+### 알림 켜고 끄기
+
+```
+PUT /api/v1/bookmarks/{bookmarkId}/alert
+```
+
+```json
+{ "enabled": false }
+```
+
+이 장소를 좋은 밤 알림의 평가에 넣을지 정한다(15장). 저장하면 켜진 채로 시작하므로, 저장하지 않은 곳에서 알림을
+켜려면 저장만 하면 된다. 계정의 알림 설정이 꺼져 있으면 이 값과 상관없이 알림이 가지 않는다. 성공하면 `data`에 바뀐
+북마크 객체가 온다.
+
+`enabled`가 없으면 400, 남의 북마크면 403, 없는 북마크면 404다.
 
 ### 삭제
 
@@ -2278,6 +2296,7 @@ POST /api/v1/auth/logout
 - 한 사람에게 한 번에 한 건이고, 같은 밤에 같은 종류는 한 번뿐이다.
 - 등급은 알림 설정에 저장한 `minClearHours`, `preferBefore`로 매긴다. 화면 설정과 같은 값을 넣어야 알림과 화면이 같은 등급을 말한다.
 - 겨울 통제 기간인 명소의 그 밤은 뺀다. 이번 주 화면과 달리 저장한 명소도 뺀다.
+- 알림을 꺼 둔 장소(북마크의 `alertEnabled`가 `false`, 10장)는 평가하지 않는다. 예고한 장소를 그 뒤에 끄면 취소도 보내지 않는다.
 - 서버에 VAPID 키가 없으면 알림이 돌지 않고 구독 API가 503이다. 설정 API는 그래도 동작한다.
 
 ### 공개키
