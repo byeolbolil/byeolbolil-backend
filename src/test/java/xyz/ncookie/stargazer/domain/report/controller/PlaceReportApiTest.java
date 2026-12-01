@@ -204,7 +204,7 @@ class PlaceReportApiTest extends IntegrationTestSupport {
 		void outsideKorea() {
 			assertThat(post(member, body(0, 0, "2026-11-27", true))).hasStatus(400).bodyJson()
 				.isLenientlyEqualTo("""
-					{ "message": "지금은 한국 안의 위치만 볼 수 있습니다." }
+					{ "message": "지금은 한국 안의 위치만 볼 수 있어요." }
 					""");
 			assertThat(post(member, body(48.8584, 2.2945, "2026-11-27", false))).hasStatus(400);
 			assertThat(reportRepository.count()).isZero();

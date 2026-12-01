@@ -96,7 +96,7 @@ class GearSetApiTest extends IntegrationTestSupport {
 			assertThat(create(member, "{ \"name\": \"묶음 " + i + "\" }")).hasStatusOk();
 		}
 		assertThat(create(member, "{ \"name\": \"하나 더\" }")).hasStatus(400).bodyJson()
-			.extractingPath("$.message").isEqualTo("장비 묶음은 20개까지 저장할 수 있습니다.");
+			.extractingPath("$.message").isEqualTo("장비는 20개까지 저장할 수 있어요.");
 	}
 
 	@Test

@@ -171,6 +171,6 @@ class WeatherForecastIntegrationTest extends IntegrationTestSupport {
 
 		assertThatThrownBy(() -> weatherDomainService.getHourlyForecast(LAT, LON))
 			.isInstanceOf(WeatherException.class)
-			.hasMessage("날씨 예보를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+			.hasMessage("날씨 예보를 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.");
 	}
 }

@@ -97,7 +97,7 @@ class MemberWithdrawalApiTest extends IntegrationTestSupport {
 			withdraw(member, null, PASSWORD);
 
 			assertThat(reissue(otherDevice)).hasStatus(401).bodyJson()
-				.extractingPath("$.message").isEqualTo("유효하지 않은 Refresh Token 입니다.");
+				.extractingPath("$.message").isEqualTo("Refresh Token이 올바르지 않습니다.");
 		}
 
 		@Test
@@ -106,7 +106,7 @@ class MemberWithdrawalApiTest extends IntegrationTestSupport {
 			withdraw(member, null, PASSWORD);
 
 			assertThat(mvc.get().uri("/api/v1/members/me").header("Authorization", bearer(member)).exchange())
-				.hasStatus(404).bodyJson().extractingPath("$.message").isEqualTo("사용자를 찾을 수 없습니다");
+				.hasStatus(404).bodyJson().extractingPath("$.message").isEqualTo("없는 회원입니다.");
 		}
 
 		@Test
