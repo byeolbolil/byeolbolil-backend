@@ -82,6 +82,23 @@ public class WeatherDomainService {
 	}
 
 	/**
+	 * 지금 내주는 모델 실행. 최근에 확인했으면 외부로 나가지 않는다. 한 번도 확인하지 못했으면 비어 있다.
+	 */
+	public Optional<ModelRun> latestModelRun() {
+		return currentModelRun();
+	}
+
+	/**
+	 * 한 좌표의 예보를 주 소스에서 미리 받아 캐시에 넣는다. 이미 있으면 외부로 나가지 않는다.
+	 * 보조 소스는 부르지 않는다. 주 소스가 안 될 때의 보조 예보는 누가 물었을 때만 받는다.
+	 *
+	 * @return 주 소스의 예보가 캐시에 있게 됐으면 true. 주 소스가 실패했거나 실패 표시 중이면 false
+	 */
+	public boolean prefetchForecast(double latitude, double longitude) {
+		return fromPrimary(ForecastCell.of(latitude, longitude), clock.instant()).isPresent();
+	}
+
+	/**
 	 * 한국을 덮는 격자의 시간별 총운량. 지도에 구름을 그리는 데 쓴다.
 	 *
 	 * 모델 실행마다 한 번만 받아 캐시에 두고, 실행이 바뀌기 전까지는 누가 물어도 그것을 준다.
