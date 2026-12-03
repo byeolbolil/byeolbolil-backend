@@ -4,13 +4,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.Collection;
-import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -195,13 +193,48 @@ public class ReportDomainService {
 	/**
 	 * 남에게 보이는 자리가 중심에서 반경 안인 후기의 한 쪽. 늦은 밤부터다. excludeSpotId가 있으면 그 명소의 후기는 뺀다.
 	 */
-	public ReportPage findNearby(double latitude, double longitude, int radiusKm, Long excludeSpotId, int page) {
+	public ReportPage findNearby(double latitude, double longitude, int radiusKm, Long excludeSpotId,
+		Collection<Long> excludeIds, int page) {
 		double latSpan = radiusKm / KM_PER_DEGREE;
 		double lonSpan = radiusKm / (KM_PER_DEGREE * Math.max(0.01, Math.cos(Math.toRadians(latitude))));
+		// 빈 IN 목록은 SQL 오류라 id로 쓰이지 않는 값을 하나 넣는다
+		Collection<Long> excluded = excludeIds.isEmpty() ? List.of(-1L) : excludeIds;
 		List<Long> ids = observationReportRepository.findNearbyIds(latitude, longitude,
 			latitude - latSpan, latitude + latSpan, longitude - lonSpan, longitude + lonSpan,
-			radiusKm * 1000.0, excludeSpotId, PAGE_SIZE + 1, (long) page * PAGE_SIZE);
+			radiusKm * 1000.0, excludeSpotId, excluded, PAGE_SIZE + 1, (long) page * PAGE_SIZE);
 		return toPage(ids);
+	}
+
+	/**
+	 * 이 명소들에 셈하는 좌표 후기. 후기 id에서 명소 id로 가는 맵이다(AdjacentSpots).
+	 * 명소들의 자리 둘레에서 정확한 자리가 보이는 좌표 후기를 쿼리 하나로 좁히고, 모든 명소를 놓고 가장 가까운 명소를
+	 * 가른 뒤 이 명소들에 든 것만 남긴다. 쿼리는 자리 수와 둘레에 실제로 있는 후기 수만큼 일한다.
+	 */
+	public Map<Long, Long> findAdjacent(AdjacentSpots spots, Set<Long> spotIds) {
+		Map<Long, Long> adjacent = new LinkedHashMap<>();
+		List<double[]> anchors = spots.anchorsOf(spotIds);
+		if (anchors.isEmpty()) {
+			return adjacent;
+		}
+		StringBuilder json = new StringBuilder("[");
+		for (double[] anchor : anchors) {
+			if (json.length() > 1) {
+				json.append(',');
+			}
+			json.append('[').append(anchor[0]).append(',').append(anchor[1]).append(']');
+		}
+		json.append(']');
+		List<Object[]> rows = observationReportRepository.findShownCoordinateReportsAround(json.toString(),
+			AdjacentSpots.latitudeSpan(), AdjacentSpots.longitudeSpan(anchors));
+		for (Object[] row : rows) {
+			// 쿼리가 정확한 자리가 보이는 후기만 골랐다
+			AdjacentSpots.Candidate candidate = new AdjacentSpots.Candidate(((Number) row[0]).longValue(),
+				((Number) row[1]).doubleValue(), ((Number) row[2]).doubleValue(), true);
+			spots.spotOf(candidate)
+				.filter(spot -> spotIds.contains(spot.id()))
+				.ifPresent(spot -> adjacent.put(candidate.reportId(), spot.id()));
+		}
+		return adjacent;
 	}
 
 	/** 전국의 후기 한 쪽. 올라온 순서의 반대로다 */
@@ -226,12 +259,34 @@ public class ReportDomainService {
 	public record ReportPage(List<ObservationReport> reports, boolean hasNext) {
 	}
 
-	/** 지도 레이어. 정확한 자리가 보이는 묶음과, 공개하지 않은 후기를 지역마다 모은 묶음 */
-	public ReportMap countForMap() {
-		List<ShownPoint> points = observationReportRepository.countShownPoints().stream()
-			.map(row -> new ShownPoint((Long) row[0], (String) row[1], (Double) row[2], (Double) row[3],
-				((Number) row[4]).longValue()))
-			.toList();
+	/**
+	 * 지도 레이어. 정확한 자리가 보이는 묶음과, 공개하지 않은 후기를 지역마다 모은 묶음.
+	 * 명소 바로 옆의 공개한 좌표 후기는 그 명소의 묶음에 더한다. 명소 후기가 없던 명소면 명소 좌표에 묶음을 새로 둔다.
+	 * 묶음은 이미 다 읽으므로 가르는 데 쿼리가 더 들지 않는다.
+	 */
+	public ReportMap countForMap(AdjacentSpots spots) {
+		Map<Long, ShownPoint> bySpot = new LinkedHashMap<>();
+		List<ShownPoint> coordinates = new ArrayList<>();
+		for (Object[] row : observationReportRepository.countShownPoints()) {
+			ShownPoint point = new ShownPoint((Long) row[0], (String) row[1], (Double) row[2], (Double) row[3],
+				((Number) row[4]).longValue());
+			if (point.spotId() != null) {
+				bySpot.merge(point.spotId(), point, ReportDomainService::addCount);
+				continue;
+			}
+			// 이 줄은 위치를 공개했고 거두지 않은 좌표 후기다(countShownPoints)
+			Optional<AdjacentSpots.Spot> spot = spots.spotOf(
+				new AdjacentSpots.Candidate(null, point.latitude(), point.longitude(), true));
+			if (spot.isPresent()) {
+				AdjacentSpots.Spot found = spot.get();
+				bySpot.merge(found.id(), new ShownPoint(found.id(), found.title(), found.latitude(), found.longitude(),
+					point.count()), ReportDomainService::addCount);
+			} else {
+				coordinates.add(point);
+			}
+		}
+		List<ShownPoint> points = new ArrayList<>(bySpot.values());
+		points.addAll(coordinates);
 
 		// 지역 이름이 같고 0.1도 칸도 같은 칸들은 하나로 모으고, 자리는 칸 가운데들의 개수 가중 평균이다.
 		// 이름을 모르는 칸은 칸마다 둔다
@@ -260,6 +315,11 @@ public class ReportDomainService {
 		return new ReportMap(points, areas);
 	}
 
+	private static ShownPoint addCount(ShownPoint kept, ShownPoint added) {
+		return new ShownPoint(kept.spotId(), kept.spotTitle(), kept.latitude(), kept.longitude(),
+			kept.count() + added.count());
+	}
+
 	private static double round4(double value) {
 		return Math.round(value * 10_000) / 10_000.0;
 	}
@@ -286,8 +346,13 @@ public class ReportDomainService {
 		observationReportRepository.delete(report);
 	}
 
-	public List<ObservationReport> findRecent(Long spotId) {
-		return observationReportRepository.findRecentBySpotId(spotId, PageRequest.of(0, RECENT_LIMIT));
+	/** 한 명소의 최근 후기. adjacentIds는 그 명소에 셈하는 좌표 후기이고 함께 늦은 밤부터 늘어놓는다 */
+	public List<ObservationReport> findRecent(Long spotId, Collection<Long> adjacentIds) {
+		if (adjacentIds.isEmpty()) {
+			return observationReportRepository.findRecentBySpotId(spotId, PageRequest.of(0, RECENT_LIMIT));
+		}
+		return observationReportRepository.findRecentBySpotIdOrIdIn(spotId, adjacentIds,
+			PageRequest.of(0, RECENT_LIMIT));
 	}
 
 	public List<ObservationReport> findMine(Long memberId, Long spotId) {
@@ -324,14 +389,19 @@ public class ReportDomainService {
 		return stages;
 	}
 
-	/** 고른 것별 개수. 아무도 고르지 않은 것도 0으로 들어 있다 */
-	public Map<ReportOutcome, Long> countByOutcome(Long spotId) {
+	/** 고른 것별 개수. 아무도 고르지 않은 것도 0으로 들어 있다. adjacentIds는 그 명소에 셈하는 좌표 후기다 */
+	public Map<ReportOutcome, Long> countByOutcome(Long spotId, Collection<Long> adjacentIds) {
 		Map<ReportOutcome, Long> counts = new EnumMap<>(ReportOutcome.class);
 		for (ReportOutcome outcome : ReportOutcome.values()) {
 			counts.put(outcome, 0L);
 		}
 		for (Object[] row : observationReportRepository.countByOutcome(spotId)) {
-			counts.put((ReportOutcome) row[0], (Long) row[1]);
+			counts.merge((ReportOutcome) row[0], (Long) row[1], Long::sum);
+		}
+		if (!adjacentIds.isEmpty()) {
+			for (Object[] row : observationReportRepository.countByOutcomeIdIn(adjacentIds)) {
+				counts.merge((ReportOutcome) row[0], (Long) row[1], Long::sum);
+			}
 		}
 		return counts;
 	}

@@ -17,7 +17,7 @@ public record PhotoSummaryResponse(
 		@Schema(description = "명소 ID", example = "1")
 		Long spotId,
 
-		@Schema(description = "남에게 보이는 사진 수. 영상과 가려진 사진, 올리는 중인 것은 세지 않는다", example = "12")
+		@Schema(description = "남에게 보이는 사진 수. 명소 바로 옆의 좌표 후기 사진도 센다. 영상과 가려진 사진, 올리는 중인 것은 세지 않는다", example = "12")
 		long photoCount,
 
 		@Schema(description = "다녀온 밤이 늦은 것부터 최대 5개. 같은 밤이면 나중에 올린 것이 먼저")

@@ -151,6 +151,28 @@ class PhotoSummaryApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("명소에서 60m 안에 위치를 공개해 남긴 좌표 후기의 사진은 그 명소의 사진으로 센다. 공개하지 않았으면 세지 않는다")
+	void countsPhotosOfAdjacentCoordinateReports() {
+		// 안반데기(37.62633, 128.73942)에서 북쪽으로 약 60m
+		ReportMedia spotPhoto = photo(report(alice, 1, "2026-11-25"), alice);
+		ObservationReport adjacent = reportRepository.save(ObservationReport.at(bob, 37.62687, 128.73942, true,
+			"강릉시 왕산면", LocalDate.parse("2026-11-27"), ReportOutcome.CLEAR, Set.of(), null, clock.instant()));
+		ReportMedia adjacentPhoto = photo(adjacent, bob);
+		hide(photo(adjacent, bob));
+		ObservationReport hiddenLocation = reportRepository.save(ObservationReport.at(alice, 37.62687, 128.73942,
+			false, "강릉시 왕산면", LocalDate.parse("2026-11-28"), ReportOutcome.CLEAR, Set.of(), null, clock.instant()));
+		photo(hiddenLocation, alice);
+
+		String body = body(mvc.get().uri(URI + "?spotIds=1,2").exchange());
+
+		assertThat(JsonPath.<List<Integer>>read(body, "$.data.spots[*].spotId")).containsExactly(1);
+		assertThat(JsonPath.<Integer>read(body, "$.data.spots[0].photoCount")).isEqualTo(2);
+		assertThat(JsonPath.<List<Number>>read(body, "$.data.spots[0].latest[*].mediaId"))
+			.extracting(Number::longValue).containsExactly(adjacentPhoto.getId(), spotPhoto.getId());
+		assertThat(JsonPath.<String>read(body, "$.data.spots[0].latest[0].nickname")).isEqualTo("구경꾼");
+	}
+
+	@Test
 	@DisplayName("사진이 가려지면 그 명소는 응답에서 사라진다")
 	void spotDisappearsWhenOnlyPhotoIsHidden() {
 		hide(photo(report(alice, 1, "2026-11-27"), alice));

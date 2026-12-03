@@ -10,7 +10,7 @@ import xyz.ncookie.stargazer.domain.report.domain.ReportDomainService.ShownPoint
 @Schema(description = "지도의 후기 레이어. 자리가 보이는 후기는 자리마다, 위치를 공개하지 않은 후기는 지역마다 센다")
 public record ReportMapResponse(
 
-	@Schema(description = "명소 후기(명소마다)와 위치를 공개한 좌표 후기(좌표마다)")
+	@Schema(description = "명소 후기(명소마다)와 위치를 공개한 좌표 후기(좌표마다). 명소 바로 옆의 좌표 후기는 그 명소의 항목에 센다")
 	List<Point> points,
 
 	@Schema(description = "위치를 공개하지 않은 좌표 후기. 지역 이름마다 묶고, 이름을 모르면 약 2km 칸마다 묶는다")

@@ -19,10 +19,10 @@ public record NearbyReportsResponse(
 	@Schema(description = "중심으로 삼은 명소 ID. lat, lon으로 물었으면 null", example = "1")
 	Long spotId,
 
-	@Schema(description = "중심 명소의 후기. 늦은 밤부터 20개까지. 쪽과 상관없이 같고, lat, lon으로 물었으면 빈 배열")
+	@Schema(description = "중심 명소의 후기와 그 명소 바로 옆의 좌표 후기. 늦은 밤부터 20개까지. 쪽과 상관없이 같고, lat, lon으로 물었으면 빈 배열")
 	List<PlacedReportResponse> here,
 
-	@Schema(description = "반경 안의 다른 후기. 중심 명소의 후기는 빠진다. 늦은 밤부터 한 쪽에 20개")
+	@Schema(description = "반경 안의 다른 후기. here에 든 후기는 빠진다. 늦은 밤부터 한 쪽에 20개")
 	List<PlacedReportResponse> nearby,
 
 	@Schema(description = "nearby의 쪽 번호", example = "0")
