@@ -51,3 +51,7 @@ media-cleanup:
 # 10분마다 도는 예보 미리 받기를 끈다. 테스트는 ForecastWarmingApplicationService를 직접 부른다
 forecast-warming:
   cron: "-"
+
+# 서버가 뜬 뒤 밤 추천을 스스로 한 번 부르는 일을 끈다. 테스트는 웹 서버 없이 돌고, 외부 API를 부를 일도 만들지 않는다
+warm-up:
+  enabled: false
