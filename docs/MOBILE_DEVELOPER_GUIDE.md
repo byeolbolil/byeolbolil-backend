@@ -161,6 +161,7 @@ JWT의 가운데 부분을 Base64URL로 풀면 `exp`(초 단위 Unix 시각)가 
 - [ ] DNG 같은 카메라 RAW를 받으려면 파일 안의 가장 큰 JPEG 미리보기(SubIFD, `JPEGInterchangeFormat`, RAF 머리)를 꺼내 보통 사진처럼 다시 저장해 올린다. 촬영 정보와 위치는 원본 RAW의 EXIF에서 읽고, 미리보기에 방향 칸이 없으면 RAW의 `Orientation`으로 세운다. 원본 RAW는 올리지 않는다(docs/decisions.md 2026-11-30).
 - [ ] 후기 객체에 `createdAt`(처음 올린 시각, UTC)이 생겼다. `nightDate`는 다녀온 밤, `createdAt`은 올린 날이라 둘을 따로 보인다. 고쳐 써도 `createdAt`은 바뀌지 않는다.
 - [ ] 후보 목록 줄의 작은 사진과 장소 화면 맨 위 사진은 `GET /api/v1/reports/photos/summary?spotIds=1,2,3`(로그인 없이, 1~50개)으로 한 번에 받는다. 사진이 없는 명소는 `spots`에 없으므로 그 줄은 기존 그림을 그대로 둔다. 밤 추천 응답에는 사진이 없다.
+- [ ] 명소 바로 옆(300m 안)에 위치를 공개해 남긴 좌표 후기는 그 명소의 `total`, `recent`, 사진 요약, 근처 후기의 `here`, 지도의 명소 항목에 함께 온다(2026-12-03부터). 이런 후기는 `spotId`가 `null`이고 명소의 `mine`에는 없으므로, 고치고 지울 때는 명소 주소가 아니라 `/api/v1/reports/{reportId}`를 쓴다. 명소 후기인지는 `spotId`로 가린다.
 
 ## 9. 클라이언트 코드 생성
 
