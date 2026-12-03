@@ -99,7 +99,10 @@ Cross-domain communication always goes through Application-layer orchestration �
   (`ecmwf_ifs`) first, MET Norway as fallback, cached in Redis by 0.05° cell (`ForecastCell`) and model run time
   (`ForecastCache`), which also keeps what it read in memory for a minute (a test that empties Redis must call
   `flushRedis()` from `IntegrationTestSupport` so the memory copy goes too). Failures surface as
-  `WeatherErrorCode.FORECAST_UNAVAILABLE`, never as dummy weather.
+  `WeatherErrorCode.FORECAST_UNAVAILABLE`, never as dummy weather. Every ten minutes
+  `recommend/application/ForecastWarmingScheduler` checks the model run and, when a new run appears, fills the cache
+  for every default candidate spot one at a time from Open-Meteo only (`prefetchForecast`), so the first visitor
+  after a run change does not wait; tests turn it off with `forecast-warming.cron: "-"`.
   `getCloudGrid()` fetches total cloud cover for a 17×18 grid over Korea (`CloudGridSpec.KOREA`, 0.4°) in one
   Open-Meteo call per model run; `GET /api/v1/clouds/nights/{date}` serves one night of it for the map's cloud layer.
 - `geocode/` — place-name search and reverse lookup for the map search box and the travel origin.
