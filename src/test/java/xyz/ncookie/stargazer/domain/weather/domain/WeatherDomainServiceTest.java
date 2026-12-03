@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -306,6 +307,72 @@ class WeatherDomainServiceTest {
 			when(forecastCache.findForecast(RUN_KEY)).thenReturn(Optional.of(openMeteoForecast(18)));
 
 			assertThatThrownBy(() -> service.getHourlyForecast(LAT, LON)).isInstanceOf(WeatherException.class);
+		}
+	}
+
+	@Nested
+	@DisplayName("미리 받기")
+	class Prefetch {
+
+		@Test
+		@DisplayName("주 소스에서 받아 사용자 요청과 같은 키로 캐시에 넣는다")
+		void fetchesIntoSameKey() {
+			WeatherForecast fetched = openMeteoForecast(216);
+			when(openMeteoClient.fetchLatestRun()).thenReturn(RUN);
+			when(openMeteoClient.fetchForecast(CELL, RUN.initialisedAt())).thenReturn(fetched);
+
+			assertThat(service.prefetchForecast(LAT, LON)).isTrue();
+
+			verify(forecastCache).putForecast(RUN_KEY, fetched, Duration.ofHours(12));
+			verifyNoInteractions(metNorwayClient);
+		}
+
+		@Test
+		@DisplayName("이미 캐시에 있으면 외부로 나가지 않는다")
+		void cacheHit() {
+			when(forecastCache.findModelRun(MODEL)).thenReturn(Optional.of(RUN));
+			when(forecastCache.isModelRunFresh(MODEL)).thenReturn(true);
+			when(forecastCache.findForecast(RUN_KEY)).thenReturn(Optional.of(openMeteoForecast(216)));
+
+			assertThat(service.prefetchForecast(LAT, LON)).isTrue();
+
+			verify(openMeteoClient, never()).fetchForecast(any(), any());
+		}
+
+		@Test
+		@DisplayName("주 소스가 실패하면 false를 돌려주고 MET Norway는 부르지 않는다")
+		void primaryFailsWithoutFallback() {
+			when(openMeteoClient.fetchLatestRun()).thenReturn(RUN);
+			when(openMeteoClient.fetchForecast(any(), any())).thenThrow(new WeatherProviderException("실패"));
+
+			assertThat(service.prefetchForecast(LAT, LON)).isFalse();
+
+			verify(forecastCache).markPrimaryDown(Duration.ofMinutes(1));
+			verifyNoInteractions(metNorwayClient);
+		}
+
+		@Test
+		@DisplayName("주 소스가 실패 표시 중이면 부르지 않고 false를 돌려준다")
+		void primaryMarkedDown() {
+			when(forecastCache.isPrimaryDown()).thenReturn(true);
+			when(forecastCache.findModelRun(MODEL)).thenReturn(Optional.of(RUN));
+
+			assertThat(service.prefetchForecast(LAT, LON)).isFalse();
+
+			verify(openMeteoClient, never()).fetchForecast(any(), any());
+			verifyNoInteractions(metNorwayClient);
+		}
+
+		@Test
+		@DisplayName("최근에 확인한 실행 시각이 있으면 그것을, 없으면 조회한 값을 지금 실행으로 준다")
+		void latestModelRun() {
+			when(openMeteoClient.fetchLatestRun()).thenReturn(RUN);
+			assertThat(service.latestModelRun()).contains(RUN);
+
+			when(forecastCache.findModelRun(MODEL)).thenReturn(Optional.of(RUN));
+			when(forecastCache.isModelRunFresh(MODEL)).thenReturn(true);
+			assertThat(service.latestModelRun()).contains(RUN);
+			verify(openMeteoClient, times(1)).fetchLatestRun();
 		}
 	}
 

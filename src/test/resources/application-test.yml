@@ -47,3 +47,7 @@ night-alert:
 # 한 시간마다 도는 미완료 업로드 정리를 끈다. 테스트는 MediaApplicationService를 직접 부른다
 media-cleanup:
   cron: "-"
+
+# 10분마다 도는 예보 미리 받기를 끈다. 테스트는 ForecastWarmingApplicationService를 직접 부른다
+forecast-warming:
+  cron: "-"
