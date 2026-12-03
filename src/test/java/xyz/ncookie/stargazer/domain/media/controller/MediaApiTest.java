@@ -686,8 +686,10 @@ class MediaApiTest extends IntegrationTestSupport {
 			assertThat(mvc.get().uri("/api/v1/reports/" + reportId).exchange()).bodyJson().isLenientlyEqualTo("""
 				{ "data": { "locationPublic": true, "latitude": 37.6227, "longitude": 128.7392 } }
 				""");
+			// 이 자리는 안반데기의 피덕령 주차장에서 약 270m라, 위치가 다시 보이면 지도에서는 안반데기의 후기로 센다
+			// (docs/decisions.md 2026-12-03 "명소 바로 옆의 좌표 후기")
 			assertThat(mvc.get().uri("/api/v1/reports/map").exchange()).bodyJson().isLenientlyEqualTo("""
-				{ "data": { "points": [ { "latitude": 37.6227, "count": 1 } ], "areas": [] } }
+				{ "data": { "points": [ { "spotId": 1, "latitude": 37.62633, "count": 1 } ], "areas": [] } }
 				""");
 		}
 

@@ -1,6 +1,9 @@
 package xyz.ncookie.stargazer.domain.spot.domain;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
@@ -26,6 +29,22 @@ public class ObservationSpotDomainService {
 	public List<ObservationSpot> findRecommendable() {
 		return observationRepository.findAll().stream()
 			.filter(ObservationSpot::isRecommendable)
+			.toList();
+	}
+
+	/**
+	 * 후기를 받는 명소들의 자리. 후기를 받는 곳(isRecommendable)만이라 뺀 곳과 체험 시설은 없다.
+	 * 명소 수와 상관없이 쿼리 둘이고, 링크나 영상 같은 컬렉션은 읽지 않는다.
+	 */
+	public List<ReportablePlace> findReportablePlaces() {
+		Map<Long, List<ReportablePlace.Position>> points = new HashMap<>();
+		for (Object[] row : observationRepository.findReportablePointCoordinates()) {
+			points.computeIfAbsent((Long) row[0], id -> new ArrayList<>())
+				.add(new ReportablePlace.Position((Double) row[1], (Double) row[2]));
+		}
+		return observationRepository.findReportableCoordinates().stream()
+			.map(row -> new ReportablePlace((Long) row[0], (String) row[1], (Double) row[2], (Double) row[3],
+				List.copyOf(points.getOrDefault((Long) row[0], List.of()))))
 			.toList();
 	}
 

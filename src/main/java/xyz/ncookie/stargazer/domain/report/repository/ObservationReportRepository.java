@@ -45,6 +45,33 @@ public interface ObservationReportRepository extends JpaRepository<ObservationRe
 	@Query("select r.outcome, count(r) from ObservationReport r where r.spot.id = :spotId group by r.outcome")
 	List<Object[]> countByOutcome(@Param("spotId") Long spotId);
 
+	/** 후기 여럿의 고른 것별 개수. [outcome, count] 쌍이다 */
+	@Query("select r.outcome, count(r) from ObservationReport r where r.id in :ids group by r.outcome")
+	List<Object[]> countByOutcomeIdIn(@Param("ids") Collection<Long> ids);
+
+	/** 한 명소의 후기와 그 명소에 셈하는 좌표 후기를 함께, 늦은 밤부터. 닉네임을 함께 읽는다 */
+	@EntityGraph(attributePaths = "member")
+	@Query("select r from ObservationReport r where r.spot.id = :spotId or r.id in :ids "
+		+ "order by r.nightDate desc, r.updatedAt desc, r.id desc")
+	List<ObservationReport> findRecentBySpotIdOrIdIn(@Param("spotId") Long spotId, @Param("ids") Collection<Long> ids,
+		Pageable pageable);
+
+	/**
+	 * 정확한 자리를 남에게 보이는 좌표 후기 가운데 자리들([위도, 경도]의 JSON 배열) 둘레의 사각형에 드는 것의
+	 * [id, latitude, longitude]. 명소 바로 옆의 후기를 좁혀 찾는 데 쓴다(AdjacentSpots).
+	 * 자리마다 shown_* 색인을 범위로 읽으므로 자리 수와 사각형에 실제로 드는 후기 수만큼 일하고, 후기 전체를 훑지 않는다.
+	 * 보이는 좌표 후기는 shown_*이 정확한 자리와 같아 그 색인을 쓸 수 있다.
+	 */
+	@Query(value = "SELECT DISTINCT r.id, r.latitude, r.longitude "
+		+ "FROM JSON_TABLE(CAST(:anchors AS JSON), '$[*]' COLUMNS (lat DOUBLE PATH '$[0]', lon DOUBLE PATH '$[1]')) a "
+		+ "JOIN observation_report r "
+		+ "ON r.shown_latitude BETWEEN a.lat - :latSpan AND a.lat + :latSpan "
+		+ "AND r.shown_longitude BETWEEN a.lon - :lonSpan AND a.lon + :lonSpan "
+		+ "WHERE r.spot_id IS NULL AND r.location_public = TRUE AND r.location_withheld = FALSE",
+		nativeQuery = true)
+	List<Object[]> findShownCoordinateReportsAround(@Param("anchors") String anchors,
+		@Param("latSpan") double latSpan, @Param("lonSpan") double lonSpan);
+
 	/** 그 사람이 그 밤에 남긴 좌표 후기들. 같은 자리의 후기인지 가리는 데 쓴다 */
 	List<ObservationReport> findAllByMember_IdAndSpotIsNullAndNightDate(Long memberId, LocalDate nightDate);
 
@@ -62,19 +89,22 @@ public interface ObservationReportRepository extends JpaRepository<ObservationRe
 
 	/**
 	 * 남에게 보이는 자리(shown_*)가 중심에서 반경 안에 드는 후기의 id. 늦은 밤부터, 같은 밤이면 나중에 고친 것부터다.
-	 * 위경도의 사각형으로 먼저 좁혀 인덱스를 타게 하고, 그 안에서 구면 거리로 거른다. excludeSpotId의 명소 후기는 뺀다.
+	 * 위경도의 사각형으로 먼저 좁혀 인덱스를 타게 하고, 그 안에서 구면 거리로 거른다. excludeSpotId의 명소 후기와
+	 * excludeIds의 후기(그 명소에 셈하는 좌표 후기)는 뺀다. excludeIds가 비면 SQL의 IN이 깨지므로 없는 id 하나를 넣어 보낸다.
 	 */
 	@Query(value = "SELECT r.id FROM observation_report r "
 		+ "WHERE r.shown_latitude BETWEEN :minLat AND :maxLat "
 		+ "AND r.shown_longitude BETWEEN :minLon AND :maxLon "
 		+ "AND ST_Distance_Sphere(POINT(r.shown_longitude, r.shown_latitude), POINT(:lon, :lat)) <= :radiusMeters "
 		+ "AND (:excludeSpotId IS NULL OR r.spot_id IS NULL OR r.spot_id <> :excludeSpotId) "
+		+ "AND r.id NOT IN (:excludeIds) "
 		+ "ORDER BY r.night_date DESC, r.updated_at DESC, r.id DESC "
 		+ "LIMIT :limit OFFSET :offset", nativeQuery = true)
 	List<Long> findNearbyIds(@Param("lat") double lat, @Param("lon") double lon,
 		@Param("minLat") double minLat, @Param("maxLat") double maxLat,
 		@Param("minLon") double minLon, @Param("maxLon") double maxLon,
 		@Param("radiusMeters") double radiusMeters, @Param("excludeSpotId") Long excludeSpotId,
+		@Param("excludeIds") Collection<Long> excludeIds,
 		@Param("limit") int limit, @Param("offset") long offset);
 
 	/** 전국의 후기. 올라온 순서의 반대로 */

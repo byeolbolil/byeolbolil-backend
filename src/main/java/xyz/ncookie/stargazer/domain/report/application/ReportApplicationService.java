@@ -1,8 +1,13 @@
 package xyz.ncookie.stargazer.domain.report.application;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.springframework.data.domain.Slice;
@@ -26,6 +31,7 @@ import xyz.ncookie.stargazer.domain.member.exception.MemberErrorCode;
 import xyz.ncookie.stargazer.domain.member.exception.MemberException;
 import xyz.ncookie.stargazer.domain.report.application.dto.SaveReportCommand;
 import xyz.ncookie.stargazer.domain.report.application.dto.UpdateReportCommand;
+import xyz.ncookie.stargazer.domain.report.domain.AdjacentSpots;
 import xyz.ncookie.stargazer.domain.report.domain.ReportDomainService;
 import xyz.ncookie.stargazer.domain.report.domain.ReportDomainService.ReportPage;
 import xyz.ncookie.stargazer.domain.report.dto.response.NearbyReportsResponse;
@@ -44,6 +50,7 @@ import xyz.ncookie.stargazer.domain.report.exception.ReportErrorCode;
 import xyz.ncookie.stargazer.domain.report.exception.ReportException;
 import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
 import xyz.ncookie.stargazer.domain.spot.domain.ObservationSpotDomainService;
+import xyz.ncookie.stargazer.domain.spot.domain.ReportablePlace;
 import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 
 /**
@@ -51,6 +58,8 @@ import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
  * (docs/decisions.md 2026-11-27 "관측 후기: 글 없이 고르는 것만 받는다", 2026-11-29 "사진과 영상 후기",
  * 2026-11-29 "근처 후기와 좌표 후기").
  * 남에게 보내는 응답에는 위치를 공개하지 않은 좌표 후기의 좌표를 싣지 않는다.
+ * 명소 바로 옆(300m 안)에 남긴, 위치를 공개한 좌표 후기는 명소의 후기 수와 목록, 사진, 지도에서 그 명소의 후기로 센다
+ * (AdjacentSpots, docs/decisions.md 2026-12-03 "명소 바로 옆의 좌표 후기"). 저장된 후기는 그대로이고 응답의 spotId도 null이다.
  */
 @Slf4j
 @Service
@@ -122,8 +131,9 @@ public class ReportApplicationService {
 		ObservationSpot spot = observationSpotDomainService.findById(spotId);
 		reportDomainService.validateReportable(spot);
 
-		Map<ReportOutcome, Long> counts = reportDomainService.countByOutcome(spotId);
-		List<ObservationReport> recentReports = reportDomainService.findRecent(spotId);
+		Set<Long> adjacent = adjacentReportIds(spotId);
+		Map<ReportOutcome, Long> counts = reportDomainService.countByOutcome(spotId, adjacent);
+		List<ObservationReport> recentReports = reportDomainService.findRecent(spotId, adjacent);
 		List<ObservationReport> mineReports = (memberId == null) ? List.of()
 			: reportDomainService.findMine(memberId, spotId);
 
@@ -221,11 +231,13 @@ public class ReportApplicationService {
 		double latitude;
 		double longitude;
 		List<ObservationReport> hereReports = List.of();
+		Set<Long> adjacent = Set.of();
 		if (command.spotId() != null) {
 			ObservationSpot spot = observationSpotDomainService.findById(command.spotId());
 			latitude = spot.getLatitude();
 			longitude = spot.getLongitude();
-			hereReports = reportDomainService.findRecent(spot.getId());
+			adjacent = adjacentReportIds(spot.getId());
+			hereReports = reportDomainService.findRecent(spot.getId(), adjacent);
 		} else if (command.latitude() != null && command.longitude() != null) {
 			latitude = command.latitude();
 			longitude = command.longitude();
@@ -233,7 +245,8 @@ public class ReportApplicationService {
 			throw new ReportException(ReportErrorCode.NEARBY_CENTER_REQUIRED);
 		}
 
-		ReportPage nearby = reportDomainService.findNearby(latitude, longitude, radiusKm, command.spotId(), page);
+		ReportPage nearby = reportDomainService.findNearby(latitude, longitude, radiusKm, command.spotId(), adjacent,
+			page);
 		List<ObservationReport> all = Stream.concat(hereReports.stream(), nearby.reports().stream()).toList();
 		Map<Long, List<ReportMedia>> media = mediaOf(all.stream());
 		Map<Long, MoonStage> moons = moonsOf(all);
@@ -256,7 +269,25 @@ public class ReportApplicationService {
 
 	@Transactional(readOnly = true)
 	public ReportMapResponse getMap() {
-		return ReportMapResponse.from(reportDomainService.countForMap());
+		return ReportMapResponse.from(reportDomainService.countForMap(adjacentSpots()));
+	}
+
+	/**
+	 * 후기를 받는 명소들의 자리. 명소의 자리는 명소 도메인에서 읽어 후기 도메인에 넘긴다.
+	 * 요청마다 가벼운 쿼리 둘(명소 좌표, 서는 자리 좌표)이다.
+	 */
+	private AdjacentSpots adjacentSpots() {
+		List<AdjacentSpots.Spot> spots = new ArrayList<>();
+		for (ReportablePlace place : observationSpotDomainService.findReportablePlaces()) {
+			spots.add(new AdjacentSpots.Spot(place.spotId(), place.title(), place.latitude(), place.longitude(),
+				place.points().stream().map(p -> new double[] {p.latitude(), p.longitude()}).toList()));
+		}
+		return AdjacentSpots.of(spots);
+	}
+
+	/** 이 명소에 셈하는 좌표 후기의 id */
+	private Set<Long> adjacentReportIds(Long spotId) {
+		return new LinkedHashSet<>(reportDomainService.findAdjacent(adjacentSpots(), Set.of(spotId)).keySet());
 	}
 
 	/** 행정구역 이름을 찾는다. 지명 서버가 답하지 않거나 바쁘면 비워 두고 후기는 그대로 저장한다 */
@@ -335,14 +366,16 @@ public class ReportApplicationService {
 	static final int PHOTO_SUMMARY_LATEST = 5;
 
 	/**
-	 * 명소 여럿의 최근 사진과 수. 명소 후기에 붙은, 남에게 보이는 사진만이다(publicContent와 같은 기준).
-	 * 명소 수와 상관없이 쿼리 셋으로 끝난다. 없는 명소와 사진이 없는 명소는 빠진다.
+	 * 명소 여럿의 최근 사진과 수. 명소 후기와 그 명소에 셈하는 좌표 후기에 붙은, 남에게 보이는 사진만이다
+	 * (publicContent와 같은 기준). 명소 수와 상관없이 쿼리 일곱(명소 사진 셋, 명소 자리 둘, 바로 옆 후기와 그 사진 하나씩)으로 끝난다.
+	 * 없는 명소와 사진이 없는 명소는 빠진다.
 	 */
 	@Transactional(readOnly = true)
 	public PhotoSummaryResponse getPhotoSummary(PhotoSummaryCommand command) {
-		Map<Long, Long> counts = mediaDomainService.countVisiblePhotosBySpot(command.spotIds());
-		Map<Long, List<ReportMedia>> latest = mediaDomainService.findLatestVisiblePhotosBySpot(
-			command.spotIds(), PHOTO_SUMMARY_LATEST);
+		Map<Long, Long> counts = new HashMap<>(mediaDomainService.countVisiblePhotosBySpot(command.spotIds()));
+		Map<Long, List<ReportMedia>> latest = new HashMap<>(mediaDomainService.findLatestVisiblePhotosBySpot(
+			command.spotIds(), PHOTO_SUMMARY_LATEST));
+		addAdjacentPhotos(command.spotIds(), counts, latest);
 		List<PhotoSummaryResponse.SpotPhotos> spots = command.spotIds().stream()
 			.filter(spotId -> counts.containsKey(spotId) && latest.containsKey(spotId))
 			.map(spotId -> new PhotoSummaryResponse.SpotPhotos(spotId, counts.get(spotId),
@@ -350,6 +383,31 @@ public class ReportApplicationService {
 			.toList();
 		return new PhotoSummaryResponse(spots);
 	}
+
+	/** 명소 바로 옆의 좌표 후기에 붙은 사진을 그 명소의 수와 최근 사진에 더한다. 최근 사진은 같은 순서로 다시 자른다 */
+	private void addAdjacentPhotos(List<Long> spotIds, Map<Long, Long> counts, Map<Long, List<ReportMedia>> latest) {
+		Map<Long, Long> adjacent = reportDomainService.findAdjacent(adjacentSpots(), new LinkedHashSet<>(spotIds));
+		if (adjacent.isEmpty()) {
+			return;
+		}
+		Map<Long, List<ReportMedia>> added = new HashMap<>();
+		for (ReportMedia media : mediaDomainService.findVisiblePhotosOfReports(adjacent.keySet())) {
+			added.computeIfAbsent(adjacent.get(media.getReport().getId()), id -> new ArrayList<>()).add(media);
+		}
+		added.forEach((spotId, photos) -> {
+			counts.merge(spotId, (long) photos.size(), Long::sum);
+			List<ReportMedia> merged = new ArrayList<>(latest.getOrDefault(spotId, List.of()));
+			merged.addAll(photos);
+			merged.sort(LATEST_FIRST);
+			latest.put(spotId, List.copyOf(merged.subList(0, Math.min(PHOTO_SUMMARY_LATEST, merged.size()))));
+		});
+	}
+
+	/** 다녀온 밤이 늦은 것부터, 같은 밤이면 나중에 올린 것부터. findLatestVisiblePhotosBySpot과 같은 순서다 */
+	private static final Comparator<ReportMedia> LATEST_FIRST = Comparator
+		.comparing((ReportMedia media) -> media.getReport().getNightDate()).reversed()
+		.thenComparing(ReportMedia::getCreatedAt, Comparator.reverseOrder())
+		.thenComparing(ReportMedia::getId, Comparator.reverseOrder());
 
 	private PhotoSummaryResponse.Photo toSummaryPhoto(ReportMedia media) {
 		return new PhotoSummaryResponse.Photo(

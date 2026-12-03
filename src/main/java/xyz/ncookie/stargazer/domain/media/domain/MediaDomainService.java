@@ -226,6 +226,17 @@ public class MediaDomainService {
 		return bySpot;
 	}
 
+	/**
+	 * 후기 여럿에 붙은 남에게 보이는 사진. 후기와 올린 사람을 함께 읽는다. 순서는 정하지 않는다.
+	 * 후기 하나에 붙는 것이 MAX_PER_REPORT개까지라 후기 수의 그 배수를 넘지 않는다.
+	 */
+	public List<ReportMedia> findVisiblePhotosOfReports(Collection<Long> reportIds) {
+		if (reportIds.isEmpty()) {
+			return List.of();
+		}
+		return mediaRepository.findVisibleWithReportAndMemberByReportIds(reportIds, MediaKind.PHOTO, MediaStatus.READY);
+	}
+
 	/** 후기 여럿에 붙은 완료된 것을 후기별로 묶는다. 가린 것도 들어 있다 */
 	public Map<Long, List<ReportMedia>> findReadyByReport(Collection<Long> reportIds) {
 		Map<Long, List<ReportMedia>> byReport = new HashMap<>();

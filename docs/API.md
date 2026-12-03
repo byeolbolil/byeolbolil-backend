@@ -1223,7 +1223,7 @@ GET /api/v1/spots?kind=OPEN_SITE
 | `reportId` | integer | 같은 밤에 고쳐 써도 바뀌지 않는다. 지웠다가 다시 남기면 새 번호다 |
 | `nightDate` | string | 밤이 시작한 날짜(`YYYY-MM-DD`) |
 | `createdAt` | string | 처음 남긴 시각(UTC). 고쳐 써도 바뀌지 않는다. 다녀온 밤(`nightDate`)과 올린 날을 따로 보일 때 쓴다 |
-| `spotId` | integer \| null | 후기를 남긴 명소. 프로필에 실린 좌표 후기는 `null` |
+| `spotId` | integer \| null | 후기를 남긴 명소. 좌표 후기는 `null`이다. 프로필에 실린 좌표 후기와, 명소의 `recent`에 든 명소 바로 옆의 좌표 후기가 그렇다 |
 | `spotName` | string \| null | 그 명소의 이름. `spotId`가 `null`이면 `null` |
 | `memberId` | integer | 남긴 사람의 회원 번호. [프로필](#회원의-프로필)을 여는 데 쓴다 |
 | `nickname` | string | 남긴 사람의 지금 닉네임. 닉네임을 바꾸면 지난 후기에도 새 닉네임이 보인다 |
@@ -1323,6 +1323,14 @@ GET /api/v1/spots/{spotId}/reports
 없는 명소는 404, 체험 시설이나 목록에서 뺀 명소는 400이다. 이 목록에는 그 명소의 후기만 온다. 근처의 다른 후기는
 [근처 후기](#근처-후기)로 따로 받는다.
 
+명소 바로 옆의 좌표 후기도 이 명소의 후기로 센다(2026-12-03부터). 위치를 공개했고 신고로 거두지 않은 좌표 후기
+가운데, 정확한 자리에서 명소 좌표나 명소의 서는 자리(`points`)까지 가장 가까운 거리가 300m 안인 것이다. 두 명소가 다
+300m 안이면 더 가까운 명소 하나에만 든다. 이런 후기는 `total`, `counts`, `recent`에 들고, `recent`에서는
+`spotId`와 `spotName`이 `null`이다(저장된 후기는 좌표 후기 그대로라서다). `mine`에는 들지 않는다. `mine`은 이 명소의
+주소(`PUT`, `DELETE /api/v1/spots/{spotId}/reports/{nightDate}`)로 고치고 지우는 후기이고, 바로 옆의 좌표 후기는
+`/api/v1/reports/{reportId}`로 고치고 지운다. 위치를 공개하지 않은 좌표 후기는 바로 옆이어도 세지 않는다. 명소 이름이
+붙으면 그 명소의 300m 안이라는 것이 드러나서다. 이유는 `docs/decisions.md` 2026-12-03 "명소 바로 옆의 좌표 후기"에 있다.
+
 #### 좌표 후기와 근처 후기
 
 지도에서 고른 자리처럼 명소가 아닌 곳에도 후기를 남긴다. 좌표 후기는 "정확한 위치 공개"(`locationPublic`)를 고르고
@@ -1340,7 +1348,7 @@ GET /api/v1/spots/{spotId}/reports
 | `createdAt` | string | 처음 남긴 시각(UTC). 고쳐 써도 바뀌지 않는다 |
 | `memberId` | integer | 남긴 사람의 회원 번호. [프로필](#회원의-프로필)을 여는 데 쓴다 |
 | `moon` | string | 남긴 사람의 달 단계([회원의 프로필](#회원의-프로필)) |
-| `spotId`, `spotTitle` | integer, string \| null | 명소 후기면 그 명소. 좌표 후기는 `null` |
+| `spotId`, `spotTitle` | integer, string \| null | 명소 후기면 그 명소. 좌표 후기는 `null`이다. 명소 바로 옆이라 그 명소의 `here`에 든 좌표 후기도 `null`이고, 고치고 지우는 것도 좌표 후기와 같다 |
 | `areaName` | string \| null | 좌표 후기의 지역 이름(행정구역만). 남길 때 찾고, 지명 서버가 답하지 않거나 바쁘거나 행정구역을 모르는 곳이면 `null`로 저장한 뒤 고칠 때 다시 찾는다. 명소 후기는 `null` |
 | `locationPublic` | boolean | 남에게 정확한 자리가 보이는지. 명소 후기는 늘 `true`. 붙은 사진이 신고로 가려진 좌표 후기는 공개로 남겼어도 `false`다(내 후기에서도) |
 | `latitude`, `longitude` | number \| null | 자리. `locationPublic`이 `false`인 남의 후기에서는 `null`. 내 후기에는 늘 온다 |
@@ -1394,7 +1402,8 @@ GET /api/v1/reports/photos/summary?spotIds=1,2,3
 
 `data.spots`는 사진이 있는 명소만 보낸 순서대로 담는다. 사진이 하나도 없는 명소와 없는 명소 번호는 그냥 빠진다(404가
 아니다). 센 것과 보내는 것은 남에게 보이는 사진, 곧 올리기가 끝났고 신고로 가려지지 않은 사진이며 영상은 뺀다.
-명소 후기에 붙은 사진만이고 좌표 후기의 사진은 들어 있지 않다.
+명소 후기와 그 명소 바로 옆의 좌표 후기([명소의 후기](#명소의-후기)와 같은 기준)에 붙은 사진이다. 다른 좌표 후기의
+사진은 들어 있지 않다.
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
@@ -1467,14 +1476,16 @@ GET /api/v1/reports/nearby?lat=37.62&lon=128.74&radiusKm=5&page=0
 | `page` | integer | `nearby`의 쪽 번호. 0부터, 빼면 0 |
 
 로그인하지 않아도 볼 수 있다. 다른 장소의 현장 사정이 이 장소 이야기로 읽히지 않도록 명소를 중심으로 물으면 그 명소의
-후기는 `here`에 따로 오고 `nearby`에서는 빠진다.
+후기는 `here`에 따로 오고 `nearby`에서는 빠진다. 명소 바로 옆의 좌표 후기([명소의 후기](#명소의-후기)와 같은 기준)도
+`here`에 오고 `nearby`에서 빠진다. 이 후기는 `spotId`가 `null`이고 정확한 좌표가 온다(위치를 공개한 후기만 들기 때문이다).
+`here`는 명소의 후기 `recent`와 같은 후기들이다. 좌표로 물으면 지금처럼 모두 `nearby`에 온다.
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `latitude`, `longitude` | number | 중심. `spotId`로 물으면 명소 좌표 |
 | `radiusKm` | integer | 쓴 반경 |
 | `spotId` | integer \| null | 중심 명소 |
-| `here` | array | 중심 명소의 후기. 늦은 밤부터 20개까지. 쪽과 상관없이 같고, 좌표로 물었으면 빈 배열 |
+| `here` | array | 중심 명소의 후기와 그 명소 바로 옆의 좌표 후기. 늦은 밤부터 20개까지. 쪽과 상관없이 같고, 좌표로 물었으면 빈 배열 |
 | `nearby` | array | 반경 안의 다른 후기. 늦은 밤부터, 같은 밤이면 나중에 고친 것부터 한 쪽에 20개 |
 | `page`, `hasNext` | integer, boolean | `nearby`의 쪽 번호와 다음 쪽이 있는지 |
 
@@ -1523,7 +1534,7 @@ GET /api/v1/reports/map
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
-| `points` | array | 정확한 자리가 보이는 후기. 명소 후기는 명소마다, 위치를 공개한 좌표 후기는 좌표마다 하나. 항목은 `spotId`, `spotTitle`(좌표 후기면 `null`), `latitude`, `longitude`, `count` |
+| `points` | array | 정확한 자리가 보이는 후기. 명소 후기는 명소마다, 위치를 공개한 좌표 후기는 좌표마다 하나. 명소 바로 옆의 좌표 후기([명소의 후기](#명소의-후기)와 같은 기준)는 따로 점을 두지 않고 그 명소의 항목에 센다. 명소 후기가 없던 명소면 명소 좌표에 항목이 새로 생긴다. 항목은 `spotId`, `spotTitle`(좌표 후기면 `null`), `latitude`, `longitude`(명소 항목은 명소 좌표), `count` |
 | `areas` | array | 위치를 공개하지 않았거나 신고로 위치를 거둔 좌표 후기. 지역 이름과 0.1도 칸(약 11km)이 같은 것마다 하나이고(같은 이름의 동이 여러 도시에 있어서다), 이름을 모르는 후기는 0.02도 칸마다 하나. 항목은 `areaName`(모르면 `null`), `latitude`, `longitude`(그 지역 후기들이 든 칸 가운데의 평균), `count` |
 
 ```json

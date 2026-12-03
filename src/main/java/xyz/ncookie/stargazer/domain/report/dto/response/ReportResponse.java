@@ -21,7 +21,7 @@ public record ReportResponse(
 	@Schema(description = "처음 남긴 시각(UTC). 고쳐 써도 바뀌지 않는다", example = "2026-11-28T14:05:00Z")
 	String createdAt,
 
-	@Schema(description = "명소 ID. 좌표 후기(프로필에만 온다)는 null", example = "1")
+	@Schema(description = "명소 ID. 좌표 후기(프로필, 명소 바로 옆의 좌표 후기)는 null", example = "1")
 	Long spotId,
 
 	@Schema(description = "명소 이름. 좌표 후기는 null", example = "강릉 안반데기")

@@ -71,6 +71,12 @@ public interface ReportMediaRepository extends JpaRepository<ReportMedia, Long> 
 	List<Object[]> findLatestVisibleIdsBySpotIds(@Param("spotIds") Collection<Long> spotIds,
 		@Param("limit") int limit);
 
+	/** 후기 여럿에 붙은 남에게 보이는 것. 후기와 올린 사람을 함께 읽는다. 순서는 정하지 않는다 */
+	@Query("select m from ReportMedia m join fetch m.report join fetch m.member where m.report.id in :reportIds "
+		+ "and m.kind = :kind and m.status = :status and m.hidden = false")
+	List<ReportMedia> findVisibleWithReportAndMemberByReportIds(@Param("reportIds") Collection<Long> reportIds,
+		@Param("kind") MediaKind kind, @Param("status") MediaStatus status);
+
 	/** 후기와 올린 사람을 함께 읽는다. 순서는 정하지 않는다 */
 	@Query("select m from ReportMedia m join fetch m.report join fetch m.member where m.id in :ids")
 	List<ReportMedia> findAllWithReportAndMemberByIdIn(@Param("ids") Collection<Long> ids);
