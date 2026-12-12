@@ -4404,3 +4404,60 @@ JSON을 새로 파싱한다.
 - 배포 워크플로가 20초쯤 길어진다. 기동 중 80여 초의 502는 그대로다.
 - 다른 경로(명소 후기, 지도 등)의 첫 요청은 공통 클래스가 미리 읽혀 조금 나아질 뿐 따로 데우지 않는다.
 - 클라이언트가 고칠 것은 없다.
+
+## 2026-12-13 MCP 서버
+
+### 배경
+
+Claude 같은 AI 비서에게 "이번 주말 어디로 별 보러 갈까"를 물으면 비서가 별볼일의 밤 추천을 직접 불러 답하게 하려 한다.
+비서가 외부 서비스를 부르는 표준이 MCP(Model Context Protocol)이고, claude.ai의 사용자 지정 커넥터와 Claude Code는 원격
+MCP 서버의 주소만으로 연결한다. 나중에는 MCP 서버 목록에도 올릴 수 있다.
+
+### 선택
+
+- 앱 안에 MCP 서버를 둔다. `POST /mcp`, Streamable HTTP의 상태 없는 방식(세션 없음)이고, Spring AI 2.0.3의
+  `spring-ai-starter-mcp-server-webmvc`로 연다. Spring AI 2.0.x는 Spring Boot 4.0과 4.1을 지원하는 줄이다. 2.0.3은 Boot 4.1.3에
+  맞춰 빌드됐지만 Boot 4.0.0의 의존성 관리가 Spring 7.0.1, Jackson 3.0.2로 내려 맞춘 채로 통합 테스트를 모두 통과했다.
+- MCP는 REST 컨트롤러 옆의 두 번째 입구다(`xyz.ncookie.stargazer.mcp`). 도구는 REST의 요청 레코드를 만들어 같은 Bean
+  Validation 규칙으로 검사하고 Application 서비스를 로그인하지 않은 사람으로 부른다. 도구 안에 업무 규칙은 없고 결과의
+  모양만 만든다.
+- 도구는 다섯 개이고 모두 읽기 전용이다. `recommend_stargazing_spots`(하룻밤의 명소 순위), `get_week_outlook`(한 장소의 일곱 밤),
+  `search_spots`(명소 이름이나 지역으로 찾기), `get_sky_brightness`(한 좌표의 하늘 밝기), `get_upcoming_sky_events`(다가오는
+  유성우와 월식). 설명은 모델이 읽으므로 영어로, 결과의 글(등급 이름, 명소 소개)은 한국어로 둔다.
+- 인증은 없다. 서버에는 사용자 상태를 두지 않고, 출발지 같은 취향은 도구 인자로 받는다. 기억하는 일은 비서 쪽이 한다.
+  MCP 클라이언트는 `/.well-known/oauth-protected-resource`와 `/.well-known/oauth-authorization-server`를 먼저 찾아보고
+  401이나 200이면 OAuth가 필요한 서버로 여기므로, 이 경로들이 로그인을 묻지 않고 404가 되게 했다.
+- 명소 찾기는 우리 명소만 메모리에서 거른다(`ObservationSpotApplicationService.searchSpots`). 지명 검색을 도구로 열지 않는 것은
+  카카오 로컬의 결과를 제3자에게 다시 내보낼 수 없기 때문이다.
+- 결과에는 웹 화면 주소(`/s/{spotId}/{date}`, `/at/{위도},{경도}/{date}`, 끝에 `?ref=mcp`)를 싣고, 시간별 조건, 참고 링크,
+  영상, 서는 자리, 편의 정보는 싣지 않는다. 그건 지도, 구름 흐름, 길찾기와 함께 웹 화면이 더 잘 보여 주고, 예보가 바뀌므로
+  비서가 답에 주소를 붙여 최신 값을 거기서 보게 한다. 주소의 기준은 로그인 뒤 돌아가는 화면 주소
+  (`client.redirect-base-url`, 운영 `https://www.byeolbolil.com`)를 그대로 쓴다. 경로 모양은 좋은 밤 알림과 같은
+  `global/web/SitePaths`로 모았다.
+- 도구의 실패는 HTTP 오류가 아니라 `isError`가 참인 결과로 돌려주고, 글에는 REST와 같은 한국어 문구만 담는다. Spring AI가
+  예외를 결과로 바꾸면 같은 문구가 두 번 적혀서 도구가 결과를 직접 만든다.
+- `/mcp`에만 호출 상한을 건다. 한 주소에 1분 30번, 모든 주소를 합쳐 1분 200번이고, 넘치면 429와 `Retry-After`다. 둘 다
+  문헌이 아니라 운영상 정한 값이다. 사람이 화면에서 부르는 빈도로는 닿지 않고, 에이전트가 한 곳에서 몰아 부르는 것은 막는
+  선으로 주소당 30번을 골랐다. 합계는 새 좌표마다 Open-Meteo를 한 번 부르므로 그 무료 이용(하루 1만 번 아래)을 몇 사람이
+  다 쓰지 못하게 잡았다. 값은 `mcp.rate-limit`에서 바꾼다.
+- 주소는 연결이 사설망이나 이 기계에서 왔을 때만 `X-Forwarded-For`의 맨 끝 값을 쓴다. Caddy는 상대가 보낸 이 헤더를 믿지
+  않고 자기가 본 주소를 적으며(`trusted_proxies`를 정하지 않았다), 앱의 8080은 밖으로 열려 있지 않다. 맨 앞 값은 상대가
+  꾸밀 수 있어 쓰지 않는다. Spring의 `server.forward-headers-strategy`는 OAuth 리다이렉트 주소 만들기까지 바꾸므로 켜지
+  않았다. 주소별 통은 10분 동안 부르지 않으면 버리고 1만 개를 넘겨 기억하지 않는다.
+
+### 버린 대안
+
+- REST API를 감싸는 별도의 Cloudflare Worker: 앱과 떨어져 있어 앱의 메모리를 쓰지 않지만, 저장소와 배포가 하나 더 생기고
+  응답 모양을 두 곳에서 맞춰야 한다.
+- JSON-RPC를 직접 쓰기: 의존성은 없지만 프로토콜이 바뀔 때마다 따라가야 한다.
+- Spring AI 2.1: Spring Boot 4.2가 필요하다.
+- 세션이 있는 Streamable HTTP나 SSE: 도구가 모두 한 번 묻고 끝나는 읽기라 세션이 쓸모없고, 1GB VM에 세션 상태를 둘 까닭이 없다.
+
+### 영향
+
+- 의존성이 늘었다. MCP SDK(`io.modelcontextprotocol.sdk:mcp` 2.1.0), Spring AI의 MCP 모듈과 `spring-ai-model`,
+  `spring-ai-commons`, JSON 스키마 생성(victools)과 검사(networknt), Reactor, Micrometer, StringTemplate과 ANTLR 런타임,
+  jtokkit이다. 대화 모델 모듈은 없다.
+- 웹과 모바일 클라이언트가 고칠 것은 없다. REST 응답은 그대로다.
+- 밤 추천 등급의 한국어 이름을 `RecommendationLevel.label()`에 모았다. 좋은 밤 알림의 제목도 이것을 쓴다(문구는 같다).
+- 연결 방법과 도구별 인자, 결과는 [API.md](./API.md) 16장에 있다.

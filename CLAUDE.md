@@ -176,6 +176,15 @@ Cross-domain communication always goes through Application-layer orchestration �
 - `gear/` — a member's saved gear sets (`/api/v1/members/me/gear-sets`). An upload copies the chosen set's values
   onto the photo, so editing or deleting a set never changes photos already posted.
 
+### MCP adapter (`mcp/`)
+
+`xyz.ncookie.stargazer.mcp` is a second inbound adapter next to the REST controllers: a stateless MCP server at `POST /mcp`
+(Spring AI 2.0.x `spring-ai-starter-mcp-server-webmvc`, no auth, read-only tools). `StargazingTools` builds the existing
+`*Request` records, validates them with the same Bean Validation rules, and calls Application services with no member, like
+a controller; it only shapes compact results with site links (`SiteLinks`, `?ref=mcp`). Tool failures come back as
+`isError` results carrying the Korean message, not HTTP errors. `McpRateLimitFilter` caps calls per client and overall
+(`mcp.rate-limit`). Tool list and fields: `docs/API.md` section 16; reasons: `docs/decisions.md` 2026-12-13 "MCP 서버".
+
 ### Global layer (`global/`)
 
 - `security/` — JWT (access token via `Authorization` header) + OAuth2 (Google/Kakao/Naver) + Refresh Token Rotation
@@ -195,7 +204,7 @@ Cross-domain communication always goes through Application-layer orchestration �
 ### API conventions
 
 - Base path `/api/v1`, versioned OpenAPI spec exported to `openapi.json` via `./gradlew generateOpenApi`.
-- All responses go through the `CommonResponse` envelope described above.
+- All responses go through the `CommonResponse` envelope described above, except `/mcp`, which answers raw JSON-RPC.
 - DTO naming: `{Action}{Domain}Request`/`Response` in `dto/request`, `dto/response`; Application-layer input is a
   `{Action}{Domain}Command` record with a static `from(...)` factory converting from the Request DTO.
 - `docs/API.md` is the client-facing reference (envelope, auth flow, error shapes, per-endpoint fields and when they

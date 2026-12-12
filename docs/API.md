@@ -34,6 +34,7 @@
 13. [알려진 한계](#13-알려진-한계)
 14. [문서를 고칠 때](#14-문서를-고칠-때)
 15. [좋은 밤 알림](#15-좋은-밤-알림)
+16. [MCP 서버](#16-mcp-서버)
 
 ## 1. 기본 규칙
 
@@ -2294,6 +2295,7 @@ POST /api/v1/auth/logout
 | 없는 경로, 틀린 메서드 | [`FrameworkErrorStatusTest`](../src/test/java/xyz/ncookie/stargazer/global/exception/FrameworkErrorStatusTest.java) |
 | 푸시 구독, 알림 설정 | [`AlertApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/alert/controller/AlertApiTest.java) |
 | 알림 실행과 본문 | [`NightAlertRunTest`](../src/test/java/xyz/ncookie/stargazer/domain/alert/application/NightAlertRunTest.java) |
+| MCP 서버 | [`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java), [`McpRateLimitTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpRateLimitTest.java) |
 
 관련 문서는 다음과 같다.
 
@@ -2406,3 +2408,90 @@ PUT /api/v1/alerts/settings
 | `date` | 알리는 밤(`yyyy-MM-dd`). 확인 알림은 `null` |
 
 예고는 12시간, 확정과 취소는 6시간, 확인 알림은 1시간 동안 푸시 서비스가 기기를 기다린다. 그 안에 기기가 켜지지 않으면 버려진다.
+
+## 16. MCP 서버
+
+Claude 같은 AI 비서가 밤 추천을 도구로 부를 수 있게 [MCP](https://modelcontextprotocol.io) 서버를 연다. 정한 내용과 버린
+대안은 [decisions.md](./decisions.md)의 2026-12-13 "MCP 서버"에 있다.
+
+| | |
+|---|---|
+| 주소 | `https://api.byeolbolil.com/mcp` |
+| 전송 | Streamable HTTP, 상태 없음(세션 없음). `POST`만 받고 `GET`은 405다 |
+| 인증 | 없다. OAuth 메타데이터(`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`)는 404다 |
+| 도구 | 다섯 개, 모두 읽기 전용(`readOnlyHint: true`) |
+
+이 경로는 공통 응답 봉투(2장)를 쓰지 않는다. 요청과 응답은 JSON-RPC 2.0 그대로이고, 요청의 `Accept`에
+`application/json`과 `text/event-stream`이 함께 있어야 한다. 없으면 400이다. 응답은 `application/json`이다.
+
+```
+POST /mcp
+Accept: application/json, text/event-stream
+Content-Type: application/json
+
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_spots","arguments":{"query":"안반데기"}}}
+```
+
+도구의 결과는 `result.content[0].text`에 JSON 글로 온다. 잘못된 인자, 없는 명소, 범위 밖의 날짜나 위치는 HTTP 오류가 아니라
+`result.isError`가 `true`인 결과이고, 글에는 REST와 같은 한국어 문구가 온다(예: "오늘 밤부터 7일 안의 밤만 볼 수 있어요.").
+필수 인자가 빠지거나 타입이 틀리면 MCP SDK가 입력 스키마로 먼저 막아서 SDK의 문구가 온다.
+
+날짜는 모두 밤이 시작하는 저녁의 날짜(`yyyy-MM-dd`, 한국 시간)다. 결과의 `url`은 같은 장소와 밤을 여는 웹 화면 주소이고
+끝에 `?ref=mcp`가 붙는다. 명소는 `/s/{spotId}[/{date}]`, 그 밖의 자리는 `/at/{위도},{경도}[/{date}]`(좌표는 소수 넷째 자리)다.
+시간별 조건, 참고 링크, 영상, 서는 자리, 편의 정보는 도구 결과에 싣지 않는다. 그건 이 주소에서 본다.
+
+### 도구
+
+| 도구 | 인자 | 결과 |
+|---|---|---|
+| `recommend_stargazing_spots` | `date`(기본 오늘 밤, 7일 안), `origin_latitude`와 `origin_longitude`(함께), `max_travel_minutes`(출발지가 있을 때만), `limit`(1~10, 기본 5) | 6장의 밤 추천. 위에서부터 `limit`곳 |
+| `get_week_outlook` | `spot_id` 또는 `latitude`와 `longitude` | 6장의 이번 주 밤. 한 장소의 일곱 밤 |
+| `search_spots` | `query`(필수, 50자까지), `kind`(`OPEN_SITE` 기본, `FACILITY`), `limit`(1~20, 기본 20) | 별볼일이 골라 둔 명소 가운데 띄어 쓴 낱말이 모두 이름이나 주소에 든 곳. 이름에 든 곳이 앞선다 |
+| `get_sky_brightness` | `latitude`, `longitude`(둘 다 필수) | 6장의 한 좌표의 하늘 밝기 |
+| `get_upcoming_sky_events` | `latitude`, `longitude`(함께, 선택) | 6장의 다가오는 천문 현상 |
+
+`recommend_stargazing_spots`의 결과:
+
+| 필드 | 설명 |
+|---|---|
+| `date`, `candidateCount`, `evaluatedCount`, `excludedByTravelCount` | REST 응답과 같다 |
+| `forecastSource`, `forecastIssuedAt` | 첫 장소의 예보 출처와 만든 시각. 장소가 없으면 빠진다 |
+| `places[]` | `rank`(1부터), `spotId`, `name`, `address`, `viewpoint`, `description`, `caution`, `level`, `levelLabel`, `pattern`, `notes`, `bestWindow`, `travel`, `skyGrade`, `skyRank`, `moon`, `milkyWay`, `events`, `url`. 값이 없는 필드와 빈 배열은 빠진다 |
+| `closedPlaces[]` | 그 밤에 길이 막혀 뺀 명소의 `name`, `closedFrom`, `closedUntil`. 없으면 빠진다 |
+| `siteUrl` | 웹 화면의 첫 화면 |
+
+`levelLabel`은 `STRONG` 별 보기 아주 좋아요, `GOOD` 별 보기 좋아요, `MAYBE` 별 보기 아쉬워요, `NO` 별 보기 어려워요다.
+
+`get_week_outlook`의 결과는 `spotId`, `name`, `address`, `kind`, `closedFrom`, `closedUntil`(명소로 물었을 때만), `latitude`,
+`longitude`, `skyGrade`, `skyRank`, `forecastSource`, `forecastIssuedAt`, `url`(날짜 없는 주소)과 `nights[]`다. 밤마다
+`date`, `level`, `levelLabel`, `pattern`, `notes`, `bestWindow`, `moon`, `milkyWay`, `events`, `url`(그 밤의 주소)이 있다.
+
+`search_spots`는 `query`, `kind`, `spots[]`(`spotId`, `name`, `address`, `kind`, `tags`, `description`, `url`)를,
+`get_sky_brightness`는 `latitude`, `longitude`, `skyBrightness`, `skyClass`, `skyRank`, `litSurroundings`, `url`을,
+`get_upcoming_sky_events`는 `startDate`, `latitude`, `longitude`, `events[]`(`night`, `withinForecast`, `event`, `moon`),
+`siteUrl`을 준다. 지명 검색(8장)은 도구로 열지 않는다. 카카오 로컬의 결과는 다시 내보낼 수 없다.
+
+### 호출 상한
+
+| 범위 | 상한 |
+|---|---|
+| 한 주소 | 1분에 30번 |
+| 모든 주소 합계 | 1분에 200번 |
+
+넘치면 도구를 부르기 전에 `429`와 `Retry-After`(초)로 답하고, 몸통은
+`{"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"요청이 너무 많아요. 잠시 뒤에 다시 시도해 주세요."}}`다.
+주소는 Caddy가 `X-Forwarded-For`의 맨 끝에 적은 값이다.
+
+### 연결하기
+
+Claude Code:
+
+```
+claude mcp add --transport http byeolbolil https://api.byeolbolil.com/mcp
+```
+
+claude.ai: 설정 → 커넥터 → 사용자 지정 커넥터 추가에서 이름을 정하고 주소에 `https://api.byeolbolil.com/mcp`를 넣는다.
+인증 설정은 비워 둔다.
+
+이 동작은 [`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java)와
+[`McpRateLimitTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpRateLimitTest.java)가 고정한다.
