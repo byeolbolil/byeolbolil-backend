@@ -13,7 +13,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.jayway.jsonpath.JsonPath;
@@ -33,9 +35,36 @@ class McpServerTest extends IntegrationTestSupport {
 	private static final String SITE = "http://localhost:3000";
 	private static final long ANBANDEGI = 1L;
 
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
 	@BeforeEach
 	void setUp() {
 		clock.setTo(Instant.parse("2026-11-09T08:30:00Z")); // 한국 시간 오후 5시 30분
+	}
+
+	@Nested
+	@DisplayName("호출 세기")
+	class Counting {
+
+		@BeforeEach
+		void clearCounts() {
+			jdbcTemplate.update("DELETE FROM usage_daily");
+		}
+
+		@Test
+		@DisplayName("도구를 부를 때마다 그 도구의 하루 수를 올리고, 오류 결과도 센다")
+		void countsEveryCall() {
+			toolResult("search_spots", "{\"query\":\"안반데기\"}");
+			toolError("search_spots", "{\"query\":\" \"}");
+			toolError("get_week_outlook", "{\"spot_id\":999999}");
+			rpc("tools/list", "{}");
+
+			assertThat(jdbcTemplate.queryForList(
+				"SELECT CONCAT(kind, ' ', name, ' ', count) FROM usage_daily WHERE usage_date = '2026-11-09' ORDER BY name",
+				String.class))
+				.containsExactly("MCP_TOOL get_week_outlook 1", "MCP_TOOL search_spots 2");
+		}
 	}
 
 	@Nested

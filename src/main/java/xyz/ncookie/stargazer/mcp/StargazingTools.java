@@ -46,6 +46,12 @@ import xyz.ncookie.stargazer.mcp.dto.WeekOutlookResult;
 @RequiredArgsConstructor
 public class StargazingTools {
 
+	static final String RECOMMEND = "recommend_stargazing_spots";
+	static final String WEEK_OUTLOOK = "get_week_outlook";
+	static final String SEARCH_SPOTS = "search_spots";
+	static final String SKY_BRIGHTNESS = "get_sky_brightness";
+	static final String SKY_EVENTS = "get_upcoming_sky_events";
+
 	static final int DEFAULT_LIMIT = 5;
 	static final int MAX_LIMIT = 10;
 
@@ -59,7 +65,7 @@ public class StargazingTools {
 	private final SiteLinks links;
 
 	@McpTool(
-		name = "recommend_stargazing_spots",
+		name = RECOMMEND,
 		title = "Best stargazing spots for a night",
 		description = "Ranks curated stargazing spots in South Korea for one night, best first, from the hourly cloud "
 			+ "forecast, darkness hours, moon and light pollution. Each place has a level (STRONG, GOOD, MAYBE, NO) "
@@ -85,7 +91,7 @@ public class StargazingTools {
 		@McpToolParam(required = false, description = "Number of places to return, 1 to 10. Default 5.")
 		Integer limit
 	) {
-		return support.run(() -> {
+		return support.run(RECOMMEND, () -> {
 			LocalDate night = support.date(date);
 			int size = limit != null ? limit : DEFAULT_LIMIT;
 			support.require(size >= 1 && size <= MAX_LIMIT, "장소 수는 1에서 10 사이여야 합니다.");
@@ -99,7 +105,7 @@ public class StargazingTools {
 	}
 
 	@McpTool(
-		name = "get_week_outlook",
+		name = WEEK_OUTLOOK,
 		title = "Seven-night outlook for one place",
 		description = "Evaluates tonight and the next six nights for one place: a curated spot by spot_id (find it "
 			+ "with search_spots) or any point by latitude and longitude. Use it to answer which night this week is "
@@ -117,7 +123,7 @@ public class StargazingTools {
 		@McpToolParam(required = false, description = "Longitude of any point. Send together with latitude.")
 		Double longitude
 	) {
-		return support.run(() -> {
+		return support.run(WEEK_OUTLOOK, () -> {
 			GetWeekOutlookRequest request = support.validated(
 				new GetWeekOutlookRequest(spot_id, latitude, longitude, null, null));
 			WeekOutlookResponse response = nightRecommendationApplicationService.weekAt(
@@ -127,7 +133,7 @@ public class StargazingTools {
 	}
 
 	@McpTool(
-		name = "search_spots",
+		name = SEARCH_SPOTS,
 		title = "Find curated stargazing spots",
 		description = "Finds stargazing spots curated by 별볼일 by name or region in Korean, for example 안반데기 or "
 			+ "강원 or 제주. Every word must appear in the spot's name or address. Returns spot ids for "
@@ -146,7 +152,7 @@ public class StargazingTools {
 		@McpToolParam(required = false, description = "Maximum number of spots, 1 to 20. Default 20.")
 		Integer limit
 	) {
-		return support.run(() -> {
+		return support.run(SEARCH_SPOTS, () -> {
 			SearchObservationSpotsRequest request = support.validated(
 				new SearchObservationSpotsRequest(query, kindOf(kind), limit));
 			SearchObservationSpotsCommand command = SearchObservationSpotsCommand.from(request);
@@ -158,7 +164,7 @@ public class StargazingTools {
 	}
 
 	@McpTool(
-		name = "get_sky_brightness",
+		name = SKY_BRIGHTNESS,
 		title = "Light pollution at a point",
 		description = "Returns how bright the night sky is at a point from light pollution, without weather. "
 			+ "skyBrightness is the artificial all-sky brightness as a multiple of the natural sky; skyClass is "
@@ -175,7 +181,7 @@ public class StargazingTools {
 		@McpToolParam(description = "Longitude.")
 		Double longitude
 	) {
-		return support.run(() -> {
+		return support.run(SKY_BRIGHTNESS, () -> {
 			GetSkyRequest request = support.validated(new GetSkyRequest(latitude, longitude));
 			SkyResponse sky = nightRecommendationApplicationService.skyAt(GetSkyCommand.from(request));
 			return new SkyBrightnessResult(sky.latitude(), sky.longitude(), sky.skyBrightness(), sky.skyClass(),
@@ -184,7 +190,7 @@ public class StargazingTools {
 	}
 
 	@McpTool(
-		name = "get_upcoming_sky_events",
+		name = SKY_EVENTS,
 		title = "Upcoming meteor showers and lunar eclipses",
 		description = "Lists upcoming meteor showers and lunar eclipses from tonight, by the night the Korea "
 			+ "Astronomy and Space Science Institute recommends watching. With latitude and longitude it adds when "
@@ -200,7 +206,7 @@ public class StargazingTools {
 		@McpToolParam(required = false, description = "Longitude of the viewing place. Send together with latitude.")
 		Double longitude
 	) {
-		return support.run(() -> {
+		return support.run(SKY_EVENTS, () -> {
 			GetSkyEventsRequest request = support.validated(new GetSkyEventsRequest(latitude, longitude));
 			SkyEventsResponse response = nightRecommendationApplicationService.eventsAt(
 				GetSkyEventsCommand.from(request));
