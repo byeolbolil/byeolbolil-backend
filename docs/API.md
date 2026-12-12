@@ -35,6 +35,7 @@
 14. [문서를 고칠 때](#14-문서를-고칠-때)
 15. [좋은 밤 알림](#15-좋은-밤-알림)
 16. [MCP 서버](#16-mcp-서버)
+17. [방문과 도구 호출 세기](#17-방문과-도구-호출-세기)
 
 ## 1. 기본 규칙
 
@@ -182,7 +183,7 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 401 | 이메일이나 비밀번호가 맞지 않습니다. | 로그인 |
 | 401 | Refresh Token이 올바르지 않습니다. | 재발급 |
 | 403 | 다른 사람의 북마크입니다. | 북마크 수정, 삭제 |
-| 403 | 관리자만 할 수 있습니다. | 닉네임 초기화, 가려진 사진 관리 |
+| 403 | 관리자만 할 수 있습니다. | 닉네임 초기화, 가려진 사진 관리, 이용 집계 |
 | 403 | 다른 사람의 구독입니다. | 푸시 구독 지우기 |
 | 403 | 다른 사람이 올린 사진이에요. | 올렸다고 알리기, 사진 지우기 |
 | 403 | 다른 사람의 장비예요. | 장비 묶음 고치기와 지우기, 사진 업로드 주소 받기 |
@@ -339,6 +340,8 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | GET | `/api/v1/admin/media/hidden` | 관리자 | 신고로 가려진 사진과 영상 |
 | POST | `/api/v1/admin/media/{mediaId}/restore` | 관리자 | 가려진 것 되살리기 |
 | DELETE | `/api/v1/admin/media/{mediaId}` | 관리자 | 사진이나 영상 지우기 |
+| GET | `/api/v1/admin/usage` | 관리자 | 날마다의 방문과 MCP 도구 호출 수 |
+| POST | `/api/v1/visits` | 없음 | 바깥 링크(`?ref=mcp`)로 들어온 방문 세기 |
 | POST | `/api/v1/auth/email-code` | 없음 | 가입 인증 코드 받기 |
 | POST | `/api/v1/auth/register` | 없음 | 회원가입 |
 | POST | `/api/v1/auth/login` | 없음 | 로그인 |
@@ -2295,6 +2298,7 @@ POST /api/v1/auth/logout
 | 없는 경로, 틀린 메서드 | [`FrameworkErrorStatusTest`](../src/test/java/xyz/ncookie/stargazer/global/exception/FrameworkErrorStatusTest.java) |
 | 푸시 구독, 알림 설정 | [`AlertApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/alert/controller/AlertApiTest.java) |
 | 알림 실행과 본문 | [`NightAlertRunTest`](../src/test/java/xyz/ncookie/stargazer/domain/alert/application/NightAlertRunTest.java) |
+| 방문 세기, 하루 집계 | [`VisitApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/usage/controller/VisitApiTest.java) |
 | MCP 서버 | [`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java), [`McpRateLimitTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpRateLimitTest.java) |
 
 관련 문서는 다음과 같다.
@@ -2439,6 +2443,7 @@ Content-Type: application/json
 날짜는 모두 밤이 시작하는 저녁의 날짜(`yyyy-MM-dd`, 한국 시간)다. 결과의 `url`은 같은 장소와 밤을 여는 웹 화면 주소이고
 끝에 `?ref=mcp`가 붙는다. 명소는 `/s/{spotId}[/{date}]`, 그 밖의 자리는 `/at/{위도},{경도}[/{date}]`(좌표는 소수 넷째 자리)다.
 시간별 조건, 참고 링크, 영상, 서는 자리, 편의 정보는 도구 결과에 싣지 않는다. 그건 이 주소에서 본다.
+웹 화면은 `?ref=mcp`로 열리면 탭마다 한 번 방문을 세고(17장), 서버는 도구 호출을 도구 이름별로 센다(오류 결과도 센다).
 
 ### 도구
 
@@ -2495,3 +2500,61 @@ claude.ai: 설정 → 커넥터 → 사용자 지정 커넥터 추가에서 이�
 
 이 동작은 [`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java)와
 [`McpRateLimitTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpRateLimitTest.java)가 고정한다.
+
+## 17. 방문과 도구 호출 세기
+
+MCP 도구 결과의 링크로 들어온 방문과 도구 호출을 날마다 센다. Vercel Analytics 무료 플랜으로는 쿼리 문자열로 방문을 나눠 볼 수
+없어서다. 정한 내용과 버린 대안은 [decisions.md](./decisions.md)의 2026-12-13 "MCP로 들어온 방문과 도구 호출 세기"에 있다.
+남기는 것은 한국 시간의 날짜, 종류, 이름별 합계뿐이고 IP, 회원, 브라우저 정보는 남기지 않는다.
+
+### 방문 하나 세기
+
+```
+POST /api/v1/visits
+Content-Type: application/json
+
+{"source":"mcp","landing":"SPOT"}
+```
+
+로그인 없이 부른다. 웹 화면이 `?ref=mcp`로 열렸을 때 탭마다 한 번, `fetch(..., { keepalive: true })`로 보낸다.
+`https://www.byeolbolil.com`에서의 교차 출처 요청을 받는다. 링크 미리보기 봇은 스크립트를 돌리지 않으므로 세지 않는다.
+
+| 필드 | 설명 |
+|---|---|
+| `source` | 링크의 출처. 서버가 아는 목록(지금은 `mcp`)에 있어야 하고 대소문자를 가리지 않는다 |
+| `landing` | 처음 연 화면. `SPOT`(`/s/...`), `PLACE`(`/at/...`), `HOME`(첫 화면) |
+
+성공하면 `data` 없는 공통 응답이다. 목록에 없는 `source`나 `landing`은 400 "요청 본문을 읽을 수 없습니다.", 빠진 값은
+400과 필드별 문구다. 서버가 세다가 실패해도 200이다. 호출 상한은 없다. 이 요청이 부풀리는 것은 우리 통계뿐이고,
+받는 이름이 목록으로 묶여 있어 표가 커지지 않는다.
+
+### 하루 집계 (관리자)
+
+```
+GET /api/v1/admin/usage?from=2026-12-13&to=2026-12-19
+```
+
+두 날짜를 포함하고 366일 안이어야 한다(아니면 400). 관리자가 아니면 403이다. 날짜, 종류, 이름 순이다.
+
+```json
+{ "success": true, "status": 200, "message": "요청이 성공적으로 처리되었습니다.", "data": [
+  { "date": "2026-12-13", "kind": "MCP_TOOL", "name": "recommend_stargazing_spots", "count": 12 },
+  { "date": "2026-12-13", "kind": "VISIT", "name": "MCP:SPOT", "count": 3 }
+] }
+```
+
+| `kind` | `name` |
+|---|---|
+| `VISIT` | `출처:화면`. 예: `MCP:SPOT`, `MCP:PLACE`, `MCP:HOME` |
+| `MCP_TOOL` | 도구 이름. 예: `recommend_stargazing_spots` |
+
+DB에서 바로 볼 때는 `usage_daily` 표를 읽는다.
+
+```sql
+SELECT usage_date, kind, name, count FROM usage_daily
+WHERE usage_date BETWEEN '2026-12-13' AND '2026-12-19'
+ORDER BY usage_date, kind, name;
+```
+
+이 동작은 [`VisitApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/usage/controller/VisitApiTest.java)와
+[`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java)가 고정한다.
