@@ -24,7 +24,7 @@ services:
     env_file: .env
     environment:
       # 1GB VM 에서 mysql·redis 와 같이 돌기 위한 힙 상한
-      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx320m -Xss512k -XX:MaxMetaspaceSize=160m"
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx320m -Xss512k -XX:MaxMetaspaceSize=208m"
       LOG_PATH: /app/logs
       RDS_ENDPOINT: mysql
       REDIS_ENDPOINT: redis

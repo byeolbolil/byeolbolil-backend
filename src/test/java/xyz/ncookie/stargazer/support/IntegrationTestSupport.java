@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import io.github.bucket4j.Bucket;
 import xyz.ncookie.stargazer.domain.weather.cache.ForecastCache;
+import xyz.ncookie.stargazer.mcp.McpRateLimiter;
 
 /**
  * 통합 테스트의 공통 기반.
@@ -50,15 +51,19 @@ public abstract class IntegrationTestSupport {
 	@Autowired
 	private Bucket kakaoRateLimitBucket;
 
+	@Autowired
+	private McpRateLimiter mcpRateLimiter;
+
 	/**
 	 * 컨텍스트를 공유하므로 테스트 사이에 남는 상태를 매번 비운다.
-	 * Redis의 모든 키(예보, 지명 검색 캐시와 로그인 토큰)와 예보의 메모리 사본, Photon, 카카오 호출 제한 토큰, 외부 API 대체 응답, 고정해 둔 시각, 가짜 사진 저장소가 대상이다.
+	 * Redis의 모든 키(예보, 지명 검색 캐시와 로그인 토큰)와 예보의 메모리 사본, Photon, 카카오 호출 제한 토큰, /mcp 호출 상한, 외부 API 대체 응답, 고정해 둔 시각, 가짜 사진 저장소가 대상이다.
 	 */
 	@BeforeEach
 	void resetSharedState() {
 		flushRedis();
 		photonRateLimitBucket.reset();
 		kakaoRateLimitBucket.reset();
+		mcpRateLimiter.reset();
 		externalApi.reset();
 		clock.reset();
 		mediaStorage.reset();

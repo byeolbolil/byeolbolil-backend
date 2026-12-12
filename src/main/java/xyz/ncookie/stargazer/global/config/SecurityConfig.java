@@ -79,6 +79,11 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/v1/members/exists/**").permitAll()	// 가입 전에 부르는 중복 검사
 				.requestMatchers(HttpMethod.GET, "/api/v1/push/key").permitAll()	// 구독하기 전에 받는 VAPID 공개키
 
+				// MCP 서버는 인증 없이 읽기 도구만 연다(docs/decisions.md 2026-12-13 "MCP 서버")
+				.requestMatchers("/mcp").permitAll()
+				// MCP 클라이언트는 OAuth 메타데이터를 찾아본 뒤 401이나 200이면 로그인이 필요한 서버로 여긴다. 없는 문서는 404로 둔다
+				.requestMatchers("/.well-known/**").permitAll()
+
 				.anyRequest().authenticated() // 나머지는 인증 필요
 			)
 
