@@ -93,6 +93,13 @@ spring:
                     prompt: false
                     completion: false
 
+# /mcp 호출 상한. 운영상 정한 값이다(docs/decisions.md 2026-12-13 "MCP 서버")
+mcp:
+    rate-limit:
+        per-client-per-minute: 30
+        global-per-minute: 200
+        max-clients: 10000
+
 jwt:
     secret: ${JWT_KEY}
 
