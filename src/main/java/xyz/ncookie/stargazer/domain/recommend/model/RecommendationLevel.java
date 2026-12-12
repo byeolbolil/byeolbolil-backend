@@ -6,14 +6,21 @@ package xyz.ncookie.stargazer.domain.recommend.model;
  */
 public enum RecommendationLevel {
 
-	/** 별 보기 어려워요 */
-	NO,
-	/** 별 보기 아쉬워요 */
-	MAYBE,
-	/** 별 보기 좋아요 */
-	GOOD,
-	/** 별 보기 아주 좋아요 */
-	STRONG;
+	NO("별 보기 어려워요"),
+	MAYBE("별 보기 아쉬워요"),
+	GOOD("별 보기 좋아요"),
+	STRONG("별 보기 아주 좋아요");
+
+	/** 화면과 알림, MCP 도구가 함께 쓰는 등급의 이름 */
+	private final String label;
+
+	RecommendationLevel(String label) {
+		this.label = label;
+	}
+
+	public String label() {
+		return label;
+	}
 
 	/** 한 단계 낮춘다. 맑은 시간이 있는 밤은 MAYBE 아래로 내리지 않는다. */
 	public RecommendationLevel loweredOnce() {

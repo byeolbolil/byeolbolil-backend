@@ -79,6 +79,10 @@ dependencies {
     // Swagger / OpenAPI
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.7.0'
 
+    // MCP 서버(/mcp). Spring AI 2.0.x가 Boot 4.0을 지원하는 마지막 줄이다(2.1은 Boot 4.2)
+    implementation platform('org.springframework.ai:spring-ai-bom:2.0.3')
+    implementation 'org.springframework.ai:spring-ai-starter-mcp-server-webmvc'
+
     // test
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

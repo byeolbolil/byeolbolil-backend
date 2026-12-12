@@ -107,7 +107,7 @@ public class NightAlertPlanner {
 
 	private static AlertMessage good(NightAlertKind kind, LocalDate date, String night, List<PlaceNight> good) {
 		PlaceNight best = good.get(0);
-		String title = night + " " + (best.level() == RecommendationLevel.STRONG ? "별 보기 아주 좋아요" : "별 보기 좋아요");
+		String title = night + " " + best.level().label();
 		StringBuilder body = new StringBuilder(best.place().name());
 		if (good.size() > 1) {
 			body.append(" 외 ").append(good.size() - 1).append("곳");
