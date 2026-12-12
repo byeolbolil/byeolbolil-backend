@@ -175,6 +175,10 @@ Cross-domain communication always goes through Application-layer orchestration �
   the limits.
 - `gear/` — a member's saved gear sets (`/api/v1/members/me/gear-sets`). An upload copies the chosen set's values
   onto the photo, so editing or deleting a set never changes photos already posted.
+- `usage/` — daily counters with no personal data (`usage_daily`: date, kind, name, count; one upsert statement per
+  hit). Counts visits that arrive from `?ref=mcp` links (`POST /api/v1/visits`, public, sources limited to the
+  `VisitSource` enum) and MCP tool calls (from `McpToolSupport.run`). Counting failures are logged and never fail the
+  caller. Admins read it at `GET /api/v1/admin/usage`.
 
 ### MCP adapter (`mcp/`)
 

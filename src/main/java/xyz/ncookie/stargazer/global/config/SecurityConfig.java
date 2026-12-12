@@ -83,6 +83,8 @@ public class SecurityConfig {
 				.requestMatchers("/mcp").permitAll()
 				// MCP 클라이언트는 OAuth 메타데이터를 찾아본 뒤 401이나 200이면 로그인이 필요한 서버로 여긴다. 없는 문서는 404로 둔다
 				.requestMatchers("/.well-known/**").permitAll()
+				// ?ref=mcp 같은 링크로 연 화면이 보내는 방문 세기. 날마다의 합계만 남는다
+				.requestMatchers(HttpMethod.POST, "/api/v1/visits").permitAll()
 
 				.anyRequest().authenticated() // 나머지는 인증 필요
 			)

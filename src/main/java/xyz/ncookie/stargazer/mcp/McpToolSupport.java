@@ -15,6 +15,7 @@ import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.ObjectMapper;
+import xyz.ncookie.stargazer.domain.usage.application.UsageApplicationService;
 import xyz.ncookie.stargazer.global.exception.BaseException;
 
 /**
@@ -33,9 +34,14 @@ public class McpToolSupport {
 
 	private final Validator validator;
 	private final ObjectMapper objectMapper;
+	private final UsageApplicationService usageApplicationService;
 
-	/** 결과를 JSON 글로 담는다. 실패하면 오류 결과가 된다 */
-	public CallToolResult run(Supplier<?> work) {
+	/**
+	 * 결과를 JSON 글로 담는다. 실패하면 오류 결과가 된다. 성공이든 오류든 그 도구의 호출을 하루 집계에 하나 센다.
+	 * 세지 못해도 도구의 결과는 그대로 돌려준다.
+	 */
+	public CallToolResult run(String toolName, Supplier<?> work) {
+		count(toolName);
 		try {
 			return CallToolResult.builder().addTextContent(objectMapper.writeValueAsString(work.get())).build();
 		} catch (InvalidArgumentException e) {
@@ -77,6 +83,14 @@ public class McpToolSupport {
 	public void require(boolean condition, String message) {
 		if (!condition) {
 			throw new InvalidArgumentException(message);
+		}
+	}
+
+	private void count(String toolName) {
+		try {
+			usageApplicationService.recordMcpToolCall(toolName);
+		} catch (RuntimeException e) {
+			log.warn("MCP 도구 호출을 세지 못했습니다. tool={}", toolName, e);
 		}
 	}
 
