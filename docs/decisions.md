@@ -4458,6 +4458,8 @@ MCP 서버의 주소만으로 연결한다. 나중에는 MCP 서버 목록에도
 - 의존성이 늘었다. MCP SDK(`io.modelcontextprotocol.sdk:mcp` 2.1.0), Spring AI의 MCP 모듈과 `spring-ai-model`,
   `spring-ai-commons`, JSON 스키마 생성(victools)과 검사(networknt), Reactor, Micrometer, StringTemplate과 ANTLR 런타임,
   jtokkit이다. 대화 모델 모듈은 없다.
+- 운영 JVM의 `MaxMetaspaceSize`를 160m에서 208m로 올렸다(`infra/oci/deploy/docker-compose.yml`). 배포 전에 재 보니
+  이미 144MB를 쓰고 있어서 늘어난 클래스를 160MB 안에 올릴 여유가 없었다. 208은 측정한 값이 아니라 여유를 둔 값이다.
 - 웹과 모바일 클라이언트가 고칠 것은 없다. REST 응답은 그대로다.
 - 밤 추천 등급의 한국어 이름을 `RecommendationLevel.label()`에 모았다. 좋은 밤 알림의 제목도 이것을 쓴다(문구는 같다).
 - 연결 방법과 도구별 인자, 결과는 [API.md](./API.md) 16장에 있다.
