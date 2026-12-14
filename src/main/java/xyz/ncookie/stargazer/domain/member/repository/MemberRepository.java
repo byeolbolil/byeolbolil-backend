@@ -1,5 +1,6 @@
 package xyz.ncookie.stargazer.domain.member.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +29,10 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 	boolean existsByNickname(String nickname);
 
 	boolean existsByNicknameAndIdNot(String nickname, Long id);
+
+	/** 그 시각이나 그 전에 연결 해제됨으로 표시한 회원의 id */
+	@Query("select m.id from Member m where m.unlinkedAt <= :cutoff order by m.id")
+	List<Long> findIdsUnlinkedAtOrBefore(@Param("cutoff") Instant cutoff);
 
 	/** 회원 줄을 쓰기 잠금으로 읽는다(SELECT ... FOR UPDATE). 트랜잭션이 끝날 때까지 같은 회원의 다른 잠금이 기다린다 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

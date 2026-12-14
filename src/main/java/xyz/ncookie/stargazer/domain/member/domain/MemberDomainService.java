@@ -3,6 +3,7 @@ package xyz.ncookie.stargazer.domain.member.domain;
 import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.random.RandomGenerator;
 import java.util.regex.Pattern;
@@ -72,6 +73,11 @@ public class MemberDomainService {
 			return false;
 		}
 		return member.markUnlinked(now);
+	}
+
+	/** 지울 때가 된 연결 해제됨 회원의 id(Member.UNLINKED_RETENTION) */
+	public List<Long> findPurgeableIds(Instant now) {
+		return memberRepository.findIdsUnlinkedAtOrBefore(now.minus(Member.UNLINKED_RETENTION));
 	}
 
 	/** 자체 회원 중에 이 이메일을 쓰는 사람이 있는지. 소셜 회원의 이메일은 보지 않는다 */

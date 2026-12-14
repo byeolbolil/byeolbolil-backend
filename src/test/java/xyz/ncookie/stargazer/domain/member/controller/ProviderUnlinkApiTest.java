@@ -28,18 +28,24 @@ import com.jayway.jsonpath.JsonPath;
 
 import jakarta.servlet.http.Cookie;
 
+import xyz.ncookie.stargazer.domain.alert.entity.AlertSetting;
 import xyz.ncookie.stargazer.domain.alert.repository.AlertSettingRepository;
+import xyz.ncookie.stargazer.domain.bookmark.entity.Bookmark;
+import xyz.ncookie.stargazer.domain.bookmark.entity.BookmarkType;
 import xyz.ncookie.stargazer.domain.bookmark.repository.BookmarkRepository;
+import xyz.ncookie.stargazer.domain.member.application.MemberApplicationService;
 import xyz.ncookie.stargazer.domain.member.entity.AuthProvider;
 import xyz.ncookie.stargazer.domain.member.entity.Member;
 import xyz.ncookie.stargazer.domain.member.repository.MemberRepository;
+import xyz.ncookie.stargazer.domain.recommend.model.RecommendationLevel;
+import xyz.ncookie.stargazer.domain.recommend.model.RecommendationPolicy;
 import xyz.ncookie.stargazer.domain.report.repository.ObservationReportRepository;
 import xyz.ncookie.stargazer.global.security.jwt.JwtTokenProvider;
 import xyz.ncookie.stargazer.global.security.redis.RefreshTokenRedisRepository;
 import xyz.ncookie.stargazer.support.IntegrationTestSupport;
 
 /**
- * 제공자가 보내는 연결 해제 알림과 연결 해제됨 회원의 후기 가리기.
+ * 제공자가 보내는 연결 해제 알림, 연결 해제됨 회원의 후기 가리기, 30일 뒤의 삭제.
  *
  * 카카오 어드민 키와 앱 ID, 네이버 client id와 secret은 application-test.yml의 가짜 값이다.
  * 지금은 한국 시간 2026-11-28 21:00이고 1번은 강릉 안반데기다(data.sql, ReportApiTest와 같다).
@@ -71,6 +77,9 @@ class ProviderUnlinkApiTest extends IntegrationTestSupport {
 
 	@Autowired
 	private RefreshTokenRedisRepository refreshTokenRedisRepository;
+
+	@Autowired
+	private MemberApplicationService memberApplicationService;
 
 	private Member kakao;
 	private Member naver;
@@ -264,6 +273,50 @@ class ProviderUnlinkApiTest extends IntegrationTestSupport {
 		}
 	}
 
+	@Nested
+	@DisplayName("30일 뒤의 삭제")
+	class Purge {
+
+		@Test
+		@DisplayName("꼭 30일이 지난 회원은 탈퇴와 같이 후기, 북마크, 알림 설정, 리프레시 토큰까지 지우고, 29일 23시간이면 남긴다")
+		void purgesAfterThirtyDays() {
+			writeReview(kakao);
+			bookmarkRepository.save(new Bookmark(kakao, BookmarkType.CUSTOM, null, "뒷산", 37.5, 127.0, "서울", null));
+			AlertSetting setting = new AlertSetting(kakao, NOW);
+			setting.change(true, RecommendationLevel.GOOD, RecommendationPolicy.DEFAULT, NOW);
+			alertSettingRepository.save(setting);
+			writeReview(naver);
+			mark(kakao, NOW.minus(Duration.ofDays(30)));
+			mark(naver, NOW.minus(Duration.ofDays(29)).minus(Duration.ofHours(23)));
+			String token = refreshTokenOf(kakao);
+
+			int purged = memberApplicationService.purgeUnlinked();
+
+			assertThat(purged).isEqualTo(1);
+			assertThat(memberRepository.findById(kakao.getId())).isEmpty();
+			assertThat(memberRepository.findById(naver.getId())).isPresent();
+			assertThat(reportRepository.findAll()).extracting(r -> r.getMember().getId())
+				.containsExactly(naver.getId());
+			assertThat(bookmarkRepository.count()).isZero();
+			assertThat(alertSettingRepository.count()).isZero();
+			assertThat(refreshTokenRedisRepository.find(token)).isNull();
+		}
+
+		@Test
+		@DisplayName("표시하지 않은 회원과 다시 로그인한 회원은 지우지 않는다. 제공자 연결 끊기는 부르지 않는다")
+		void keepsOthers() {
+			mark(naver, NOW.minus(Duration.ofDays(40)));
+			Member relinked = memberRepository.findById(naver.getId()).orElseThrow();
+			relinked.relink();
+			memberRepository.save(relinked);
+
+			assertThat(memberApplicationService.purgeUnlinked()).isZero();
+
+			assertThat(memberRepository.count()).isEqualTo(2);
+			externalApi.verifyAllCalled();
+		}
+	}
+
 	private MvcTestResult kakaoPost(String authorization, String userId) {
 		var request = mvc.post().uri(KAKAO_URL)
 			.contentType(MediaType.APPLICATION_FORM_URLENCODED)
@@ -280,6 +333,12 @@ class ProviderUnlinkApiTest extends IntegrationTestSupport {
 
 	private AbstractJsonContentAssert<?> spotReports() {
 		return assertThat(mvc.get().uri("/api/v1/spots/1/reports").exchange()).hasStatusOk().bodyJson();
+	}
+
+	private void mark(Member who, Instant at) {
+		Member member = memberRepository.findById(who.getId()).orElseThrow();
+		member.markUnlinked(at);
+		memberRepository.save(member);
 	}
 
 	private long writeReview(Member who) {

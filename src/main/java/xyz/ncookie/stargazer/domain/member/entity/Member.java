@@ -1,5 +1,6 @@
 package xyz.ncookie.stargazer.domain.member.entity;
 
+import java.time.Duration;
 import java.time.Instant;
 
 import jakarta.persistence.Column;
@@ -70,6 +71,12 @@ public class Member {
 	// (docs/decisions.md 2026-12-15 "제공자에서 연결을 끊으면 30일 뒤에 지운다")
 	private Instant unlinkedAt;
 
+	/**
+	 * 연결 해제됨 회원을 지우기까지 기다리는 기간. 문헌에서 온 값이 아니라 2026-12-15에 정한 정책값이다
+	 * (docs/decisions.md 2026-12-15 "제공자에서 연결을 끊으면 30일 뒤에 지운다").
+	 */
+	public static final Duration UNLINKED_RETENTION = Duration.ofDays(30);
+
 	@Builder
 	public Member(String email, String password, String nickname, Role role, AuthProvider authProvider, String providerId) {
 		this.email = email;
@@ -120,6 +127,11 @@ public class Member {
 
 	public boolean isUnlinked() {
 		return unlinkedAt != null;
+	}
+
+	/** 연결 해제된 지 UNLINKED_RETENTION이 지났는지. 꼭 그만큼 지난 때부터 지운다 */
+	public boolean isPurgeable(Instant now) {
+		return unlinkedAt != null && !unlinkedAt.plus(UNLINKED_RETENTION).isAfter(now);
 	}
 
 	public static Member local(String email, String password, String nickname) {
