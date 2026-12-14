@@ -2525,8 +2525,9 @@ JSON 글만 쓴다. 도구 결과(`content[0].text`)는 바뀌지 않았고 `str
 
 카드는 글꼴, 그림, 스크립트를 따로 받지 않는 HTML 한 장([`result-card.html`](../src/main/resources/mcp/ui/result-card.html))이다.
 호스트와는 명세의 postMessage JSON-RPC로만 이야기한다. `ui/initialize`로 인사하고 `ui/notifications/initialized`를 보낸 뒤,
-`ui/notifications/tool-result`로 받은 결과를 그린다. 글의 높이가 바뀌면 `ui/notifications/size-changed`로 알리고, "별볼일에서
-보기"와 밤마다의 줄은 결과의 `url`을 `ui/open-link`로 호스트에 열어 달라고 한다. 테마는 호스트가 준 `hostContext.theme`을
+`ui/notifications/tool-result`로 받은 결과를 그린다. 글의 높이가 바뀌면 `ui/notifications/size-changed`로 알리고, 장소나 밤의
+줄은 그 `url`을, 맨 아래의 "별볼일에서 보기"는 `siteUrl`(일곱 밤 결과에서는 장소의 `url`)을 `ui/open-link`로 호스트에 열어
+달라고 한다. 카드의 바탕은 비어 있고 글자는 무채색이라 호스트의 화면색 위에 그대로 놓인다. 테마는 호스트가 준 `hostContext.theme`을
 따르고, 없으면 기기의 밝기 설정을 따른다. 오류 결과는 그 글을 그대로, 장소가 없는 결과는 짧은 안내를 보여 준다.
 저장소, 쿠키, 추적은 쓰지 않는다.
 
