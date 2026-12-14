@@ -2,6 +2,8 @@ package xyz.ncookie.stargazer.domain.recommend.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -103,6 +105,8 @@ class UnsupportedAreaApiTest extends IntegrationTestSupport {
 		@Test
 		@DisplayName("천문 현상은 범위 밖 위치를 보내지 않은 것으로 본다")
 		void events() {
+			// 현상 목록의 마지막 밤(2026-12-14)이 지나면 목록이 비므로 날짜를 고정한다
+			clock.setTo(Instant.parse("2026-12-08T08:30:00Z"));
 			MvcTestResult abroad = get("/api/v1/recommendations/events?" + TOKYO);
 			assertThat(abroad).hasStatusOk();
 			// 위치를 정하지 않은 목록에는 이 자리에서 보이는 구간이 없다

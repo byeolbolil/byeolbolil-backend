@@ -189,6 +189,11 @@ Cross-domain communication always goes through Application-layer orchestration �
 a controller; it only shapes compact results with site links (`SiteLinks`, `?ref=mcp`). Tool failures come back as
 `isError` results carrying the Korean message, not HTTP errors. `McpRateLimitFilter` caps calls per client and overall
 (`mcp.rate-limit`). Tool list and fields: `docs/API.md` section 16; reasons: `docs/decisions.md` 2026-12-13 "MCP 서버".
+`recommend_stargazing_spots` and `get_week_outlook` also point at an MCP Apps card (`ResultCard`, `_meta.ui.resourceUri`
+`ui://byeolbolil/result-card.html`): one self-contained HTML file in `src/main/resources/mcp/ui/` that hosts with MCP Apps
+render in a sandboxed iframe from the unchanged JSON text result. It speaks the spec's postMessage JSON-RPC by hand (no
+SDK, no build step, no external loads); keep it that way, and keep its wording and colours in step with the frontend's
+`docs/DESIGN.md`. Reasons: `docs/decisions.md` 2026-12-15 "MCP 결과 카드".
 
 ### Global layer (`global/`)
 
