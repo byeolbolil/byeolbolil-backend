@@ -9,5 +9,8 @@ public enum UsageKind {
 	VISIT,
 
 	/** MCP 도구 호출. 이름은 도구의 이름이다(예: recommend_stargazing_spots). 오류 결과도 센다 */
-	MCP_TOOL
+	MCP_TOOL,
+
+	/** 화면 안에서 일어난 일. 이름은 {@link UsageEvent}의 이름이다(예: PLACE_OPEN) */
+	EVENT
 }
