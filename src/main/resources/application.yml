@@ -91,7 +91,8 @@ spring:
                     forecast, map, cloud timeline and directions.
                 capabilities:
                     tool: true
-                    resource: false
+                    # MCP Apps의 결과 카드(ui://) 하나만 싣는다(docs/decisions.md 2026-12-15)
+                    resource: true
                     prompt: false
                     completion: false
 

@@ -2424,6 +2424,7 @@ Claude 같은 AI 비서가 밤 추천을 도구로 부를 수 있게 [MCP](https
 | 전송 | Streamable HTTP, 상태 없음(세션 없음). `POST`만 받고 `GET`은 405다 |
 | 인증 | 없다. OAuth 메타데이터(`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`)는 404다 |
 | 도구 | 다섯 개, 모두 읽기 전용(`readOnlyHint: true`) |
+| 자원 | 결과 카드 하나(`ui://byeolbolil/result-card.html`, 아래 "결과 카드") |
 
 이 경로는 공통 응답 봉투(2장)를 쓰지 않는다. 요청과 응답은 JSON-RPC 2.0 그대로이고, 요청의 `Accept`에
 `application/json`과 `text/event-stream`이 함께 있어야 한다. 없으면 400이다. 응답은 `application/json`이다.
@@ -2505,6 +2506,30 @@ claude.ai: 설정 → 커넥터 → 사용자 지정 커넥터 추가에서 이�
 
 이 동작은 [`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java)와
 [`McpRateLimitTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpRateLimitTest.java)가 고정한다.
+
+### 결과 카드
+
+`recommend_stargazing_spots`와 `get_week_outlook`은 MCP Apps(확장 `io.modelcontextprotocol/ui`, 명세 2026-01-26)의 화면을
+가리킨다. 이 확장을 아는 호스트(claude.ai, Claude Desktop 등)는 도구 결과를 대화 안에 카드로 그리고, 모르는 호스트는 지금처럼
+JSON 글만 쓴다. 도구 결과(`content[0].text`)는 바뀌지 않았고 `structuredContent`도 싣지 않는다. 정한 까닭은
+[decisions.md](./decisions.md)의 2026-12-15 "MCP 결과 카드"에 있다.
+
+| | |
+|---|---|
+| 도구의 `_meta` | `{"ui":{"resourceUri":"ui://byeolbolil/result-card.html"},"ui/resourceUri":"ui://byeolbolil/result-card.html"}`. 뒤의 키는 명세가 GA 전에 없앤다고 한 예전 이름이다 |
+| 자원 | `resources/list`에 하나, `resources/read`로 HTML 한 장을 준다. `mimeType`은 `text/html;profile=mcp-app` |
+| 자원의 `_meta` | `{"ui":{"prefersBorder":false}}`. `csp`가 없어 호스트는 명세의 가장 좁은 기본값(밖으로 나가는 요청 없음)으로 띄운다 |
+| 서버 능력 | `initialize`의 `capabilities`에 `resources`가 더해졌다 |
+
+카드는 글꼴, 그림, 스크립트를 따로 받지 않는 HTML 한 장([`result-card.html`](../src/main/resources/mcp/ui/result-card.html))이다.
+호스트와는 명세의 postMessage JSON-RPC로만 이야기한다. `ui/initialize`로 인사하고 `ui/notifications/initialized`를 보낸 뒤,
+`ui/notifications/tool-result`로 받은 결과를 그린다. 글의 높이가 바뀌면 `ui/notifications/size-changed`로 알리고, "별볼일에서
+보기"와 밤마다의 줄은 결과의 `url`을 `ui/open-link`로 호스트에 열어 달라고 한다. 테마는 호스트가 준 `hostContext.theme`을
+따르고, 없으면 기기의 밝기 설정을 따른다. 오류 결과는 그 글을 그대로, 장소가 없는 결과는 짧은 안내를 보여 준다.
+저장소, 쿠키, 추적은 쓰지 않는다.
+
+이 동작은 `McpServerTest`의 "결과 카드"와 [`ResultCardTest`](../src/test/java/xyz/ncookie/stargazer/mcp/ResultCardTest.java)가
+고정한다. 카드의 스크립트는 테스트가 돌리지 않는다.
 
 ## 17. 방문과 도구 호출 세기
 

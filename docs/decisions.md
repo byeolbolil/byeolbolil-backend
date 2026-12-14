@@ -4559,3 +4559,52 @@ MCP 도구의 결과는 웹 화면 링크에 `?ref=mcp`를 붙인다(같은 날 
   응답 시간을 따라간다.
 - 클라이언트: `POST /api/v1/events`가 생기고 `POST /api/v1/visits`가 받는 출처가 늘어난다.
 - 운영: 네이버 서치어드바이저와 구글 서치콘솔에 사이트를 등록하고, 제공자 콘솔에서 소셜 로그인을 공개 상태로 바꿔야 한다.
+
+## 2026-12-15 MCP 결과 카드
+
+### 배경
+
+MCP 도구(2026-12-13 "MCP 서버")는 JSON 글을 돌려주고, 비서가 그 글로 표를 만들어 답한다. 표의 모양은 비서마다, 답마다
+다르고 웹 화면의 별 눈금이나 문구와도 어긋난다. MCP에는 도구 결과를 대화 안의 화면으로 그리는 공식 확장 MCP Apps
+(`io.modelcontextprotocol/ui`, SEP-1865, 명세 2026-01-26 안정판)가 있고, claude.ai와 Claude Desktop이 이를 지원한다.
+
+### 선택
+
+- `recommend_stargazing_spots`와 `get_week_outlook`에 MCP Apps 카드를 붙인다. 두 도구는 `_meta.ui.resourceUri`로
+  `ui://byeolbolil/result-card.html`을 가리키고, 서버는 그 자원을 `text/html;profile=mcp-app`으로 준다. 한 장이 결과의
+  모양(`places` 또는 `nights`)을 보고 두 도구를 모두 그린다. 나머지 세 도구는 글로 충분해서 그대로 둔다.
+- 카드는 지금의 JSON 글을 그대로 읽는다. `structuredContent`를 더하지 않아 도구 결과도, MCP Apps를 모르는 호스트의 동작도
+  바뀌지 않는다. 시간별 구름 줄 같은 값은 결과를 키우고 모델이 읽는 글도 늘리므로 싣지 않았다. 자세한 것은 "별볼일에서 보기"로
+  웹 화면에서 본다.
+- 카드는 인라인 CSS와 스크립트만 든 HTML 한 장이다. 호스트와의 JSON-RPC(`ui/initialize`, `ui/notifications/initialized`,
+  `ui/notifications/tool-result`, `ui/notifications/size-changed`, `ui/open-link`)는 명세와 공식 SDK의 동작을 보고 70줄쯤으로
+  직접 적었다. 높이는 SDK와 같은 방법(`max-content`로 잰 문서 높이)으로 잰다.
+- 자원에 `csp`를 적지 않아 호스트가 명세의 가장 좁은 기본값으로 띄운다. 밖으로 나가는 요청, 저장소, 추적은 없다.
+  `ResultCardTest`가 HTML에 밖의 파일을 부르는 글자가 들어가지 않게 막는다.
+- 도구의 `_meta`에는 명세의 `ui.resourceUri`와 함께 예전 키 `ui/resourceUri`도 싣는다. 명세가 GA 전에 없앤다고 했지만
+  그 키만 읽는 호스트가 아직 있을 수 있다.
+- 서버에 등록하는 방법은 Spring AI 2.0.3의 주석을 그대로 쓴다. `@McpTool`의 `metaProvider`가 도구 정의의 `_meta`가 되고,
+  `@McpResource` 메서드가 `ReadResourceResult`를 돌려주어 MIME 형식과 자원의 `_meta`를 정한다. 그래서
+  `spring.ai.mcp.server.capabilities.resource`를 켰다.
+- 색, 모서리, 글자 크기는 프론트 `docs/DESIGN.md`의 토큰 값을 옮겼고, 문구는 그 문서의 "문구"와 웹 화면의 말(`levelLabel`,
+  "저녁 7시 – 새벽 5시", "차로 약 2시간 30분", "국내 상위 21%의 어두운 하늘이에요")을 따른다. 웹 화면은 어두운 테마뿐이지만
+  카드는 호스트의 테마(`hostContext.theme`, 없으면 `prefers-color-scheme`)를 따르므로, 밝은 테마의 값은 같은 색상으로 카드에서
+  만들었다. 이 값은 DESIGN.md에 없다. 강조색 바탕 버튼은 첫 장소에만 둔다(DESIGN.md 원칙 1).
+
+### 버린 대안
+
+- 도구 결과에 그림(image content)을 싣기: 서버가 그림을 그려야 하고, 링크를 누를 수 없고, 테마와 폭을 따르지 못한다.
+  결과도 커진다.
+- 결과 글에 HTML을 넣기: 호스트는 글을 글로 보여 줄 뿐 그리지 않고, 모델이 읽는 글만 길어진다.
+- 공식 JS SDK(`@modelcontextprotocol/ext-apps`)를 묶어 넣기: 이 저장소에 Node 빌드가 생기고, 카드가 쓰는 것은 메시지 다섯
+  가지뿐이다. 명세가 SDK 없이 말하는 길을 열어 두었다.
+- MCP Apps를 아는 호스트에만 `_meta`를 붙이기(명세의 `getUiCapability`): 상태 없는 서버라 `tools/list`마다 그 호스트의
+  능력을 알 수 없고, 모르는 호스트는 `_meta`를 보지 않으므로 늘 붙여도 해가 없다.
+
+### 영향
+
+- `initialize`의 서버 능력에 `resources`가 더해지고 `resources/list`에 카드 하나가 보인다. 도구 결과는 그대로다.
+- MCP Apps를 아는 호스트에서는 두 도구의 결과가 카드로 보이고, "별볼일에서 보기"가 `?ref=mcp` 주소를 연다. 방문 세기
+  (2026-12-13 "MCP로 들어온 방문과 도구 호출 세기")는 그대로 잡힌다.
+- 웹 화면과 모바일 앱은 고칠 것이 없다. 웹 화면의 토큰이나 등급 문구를 바꾸면 카드의 같은 값도 함께 고친다.
+- 자세한 모양은 [API.md](./API.md) 16장 "결과 카드"에 있다.
