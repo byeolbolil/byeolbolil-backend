@@ -192,8 +192,8 @@ a controller; it only shapes compact results with site links (`SiteLinks`, `?ref
 `recommend_stargazing_spots` and `get_week_outlook` also point at an MCP Apps card (`ResultCard`, `_meta.ui.resourceUri`
 `ui://byeolbolil/result-card.html`): one self-contained HTML file in `src/main/resources/mcp/ui/` that hosts with MCP Apps
 render in a sandboxed iframe from the unchanged JSON text result. It speaks the spec's postMessage JSON-RPC by hand (no
-SDK, no build step, no external loads); keep it that way, and keep its wording and colours in step with the frontend's
-`docs/DESIGN.md`. Reasons: `docs/decisions.md` 2026-12-15 "MCP 결과 카드".
+SDK, no build step, no external loads); keep it that way, and keep its wording in step with the frontend's
+`docs/DESIGN.md`. Its colours are neutral on purpose so it blends into the host's chat. Reasons: `docs/decisions.md` 2026-12-15 "MCP 결과 카드".
 
 ### Global layer (`global/`)
 
