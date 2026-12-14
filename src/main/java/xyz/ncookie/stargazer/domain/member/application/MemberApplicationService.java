@@ -77,7 +77,7 @@ public class MemberApplicationService {
 		Member target = memberDomainService.findById(targetId);
 		memberDomainService.resetNickname(target);
 		log.info("관리자 {}가 회원 {}의 닉네임을 기본 닉네임으로 되돌렸다", adminId, targetId);
-		return MemberInfoResponse.from(target);
+		return MemberInfoResponse.withoutEmail(target);
 	}
 
 	@Transactional(readOnly = true)
