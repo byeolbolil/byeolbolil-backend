@@ -79,7 +79,7 @@ class McpServerTest extends IntegrationTestSupport {
 
 			assertThat((String) JsonPath.read(body, "$.jsonrpc")).isEqualTo("2.0");
 			assertThat((String) JsonPath.read(body, "$.result.serverInfo.name")).isEqualTo("byeolbolil");
-			assertThat((String) JsonPath.read(body, "$.result.instructions")).contains("South Korea", "url");
+			assertThat((String) JsonPath.read(body, "$.result.instructions")).contains("South Korea", "url", "ratingScale");
 			Map<String, Object> capabilities = JsonPath.read(body, "$.result.capabilities");
 			assertThat(capabilities).containsKey("tools").doesNotContainKeys("resources", "prompts", "completions");
 			// 공통 응답 봉투로 감싸지 않는다
@@ -154,10 +154,15 @@ class McpServerTest extends IntegrationTestSupport {
 			assertThat((String) JsonPath.read(result, "$.siteUrl")).isEqualTo(SITE + "/?ref=mcp");
 			assertThat((List<Integer>) JsonPath.read(result, "$.places[*].rank")).containsExactly(1, 2, 3, 4, 5);
 
+			assertThat((String) JsonPath.read(result, "$.ratingScale"))
+				.isEqualTo("★★★ 별 보기 아주 좋아요 · ★★☆ 별 보기 좋아요 · ★☆☆ 별 보기 아쉬워요 · ☁ 별 보기 어려워요");
+
 			Map<String, Object> first = JsonPath.read(result, "$.places[0]");
 			assertThat(first)
 				.containsEntry("level", "STRONG")
 				.containsEntry("levelLabel", "별 보기 아주 좋아요")
+				.containsEntry("stars", 3)
+				.containsEntry("rating", "★★★")
 				.containsKeys("spotId", "name", "address", "viewpoint", "description", "bestWindow", "skyGrade",
 					"skyRank", "moon")
 				.doesNotContainKeys("hours", "links", "videos", "points", "amenities", "guide", "travel");
@@ -211,6 +216,9 @@ class McpServerTest extends IntegrationTestSupport {
 			assertThat((String) JsonPath.read(result, "$.url")).isEqualTo(SITE + "/s/1?ref=mcp");
 			assertThat((List<String>) JsonPath.read(result, "$.nights[*].date")).hasSize(7).startsWith("2026-11-09");
 			assertThat((String) JsonPath.read(result, "$.nights[0].levelLabel")).isNotBlank();
+			assertThat((Integer) JsonPath.read(result, "$.nights[0].stars")).isBetween(0, 3);
+			assertThat((String) JsonPath.read(result, "$.nights[0].rating")).isNotBlank();
+			assertThat((String) JsonPath.read(result, "$.ratingScale")).startsWith("★★★ 별 보기 아주 좋아요");
 			assertThat((String) JsonPath.read(result, "$.nights[0].url")).isEqualTo(SITE + "/s/1/2026-11-09?ref=mcp");
 			assertThat((Map<String, Object>) JsonPath.read(result, "$.nights[0]")).doesNotContainKey("hours");
 		}

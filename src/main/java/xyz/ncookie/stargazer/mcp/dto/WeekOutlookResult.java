@@ -10,7 +10,8 @@ import xyz.ncookie.stargazer.domain.recommend.dto.response.NightSkyViews;
 /**
  * get_week_outlook의 결과. 한 장소의 오늘 밤부터 일곱 밤이다. 명소로 물었을 때만 이름과 주소, 종류, 통제 기간이 있다.
  *
- * @param url 날짜를 고르지 않은 그 장소의 웹 화면. 밤마다의 주소는 nights에 있다
+ * @param url         날짜를 고르지 않은 그 장소의 웹 화면. 밤마다의 주소는 nights에 있다
+ * @param ratingScale 밤마다의 rating의 전체 눈금. 웹 화면과 같은 별 세 개 눈금이다
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record WeekOutlookResult(
@@ -26,6 +27,7 @@ public record WeekOutlookResult(
 	String closedUntil,
 	String forecastSource,
 	String forecastIssuedAt,
+	String ratingScale,
 	List<Night> nights,
 	String url
 ) {
@@ -35,6 +37,8 @@ public record WeekOutlookResult(
 		String date,
 		String level,
 		String levelLabel,
+		int stars,
+		String rating,
 		String pattern,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY)
 		List<String> notes,

@@ -55,6 +55,10 @@ public class StargazingTools {
 	static final int DEFAULT_LIMIT = 5;
 	static final int MAX_LIMIT = 10;
 
+	private static final String RATING = " Show each grade as its rating stars together with the full levelLabel, for "
+		+ "example \"★★☆ 별 보기 좋아요\", never a shortened label such as \"좋아요\". The scale is three stars, given once "
+		+ "in ratingScale, and matches what the website shows.";
+
 	private static final String COMMON = " Covers South Korea only. A night is named by the date of the evening it starts. "
 		+ "Forecasts change, so include each result's url in your answer as the place to check the latest forecast, "
 		+ "map, cloud timeline and directions.";
@@ -72,7 +76,7 @@ public class StargazingTools {
 			+ "with a Korean label, the best clear time window, sky darkness grade, moon, Milky Way core visibility "
 			+ "and meteor showers or eclipses that night. If the user's usual departure location is known, pass it as "
 			+ "origin so places get a rough driving time and nearer good places rank higher; otherwise ask once where "
-			+ "they would leave from." + COMMON,
+			+ "they would leave from." + RATING + COMMON,
 		annotations = @McpTool.McpAnnotations(
 			title = "Best stargazing spots for a night",
 			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true)
@@ -109,7 +113,7 @@ public class StargazingTools {
 		title = "Seven-night outlook for one place",
 		description = "Evaluates tonight and the next six nights for one place: a curated spot by spot_id (find it "
 			+ "with search_spots) or any point by latitude and longitude. Use it to answer which night this week is "
-			+ "best for a given place. Nights when a spot's road is closed for winter are left out." + COMMON,
+			+ "best for a given place. Nights when a spot's road is closed for winter are left out." + RATING + COMMON,
 		annotations = @McpTool.McpAnnotations(
 			title = "Seven-night outlook for one place",
 			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true)
@@ -237,6 +241,7 @@ public class StargazingTools {
 			response.excludedByTravelCount(),
 			first != null ? first.forecastSource() : null,
 			first != null ? first.forecastIssuedAt() : null,
+			LevelRating.SCALE,
 			places,
 			closed,
 			links.home()
@@ -253,7 +258,9 @@ public class StargazingTools {
 			place.description(),
 			place.caution(),
 			place.level(),
-			labelOf(place.level()),
+			levelOf(place.level()).label(),
+			levelOf(place.level()).stars(),
+			LevelRating.rating(levelOf(place.level())),
 			place.pattern(),
 			place.notes(),
 			place.bestWindow(),
@@ -274,7 +281,9 @@ public class StargazingTools {
 			.map(night -> new WeekOutlookResult.Night(
 				night.date(),
 				night.level(),
-				labelOf(night.level()),
+				levelOf(night.level()).label(),
+				levelOf(night.level()).stars(),
+				LevelRating.rating(levelOf(night.level())),
 				night.pattern(),
 				night.notes(),
 				night.bestWindow(),
@@ -296,6 +305,7 @@ public class StargazingTools {
 			place.closedUntil(),
 			place.forecastSource(),
 			place.forecastIssuedAt(),
+			LevelRating.SCALE,
 			nights,
 			urlOf(place, null)
 		);
@@ -324,7 +334,7 @@ public class StargazingTools {
 		}
 	}
 
-	private static String labelOf(String level) {
-		return RecommendationLevel.valueOf(level).label();
+	private static RecommendationLevel levelOf(String level) {
+		return RecommendationLevel.valueOf(level);
 	}
 }

@@ -14,6 +14,7 @@ import xyz.ncookie.stargazer.domain.recommend.dto.response.NightSkyViews;
  * @param candidateCount 그 밤의 후보 명소 수
  * @param evaluatedCount 예보를 받아 평가한 명소 수
  * @param siteUrl        웹 화면의 첫 화면
+ * @param ratingScale    rating의 전체 눈금. 웹 화면과 같은 별 세 개 눈금이다
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record RecommendSpotsResult(
@@ -23,6 +24,7 @@ public record RecommendSpotsResult(
 	int excludedByTravelCount,
 	String forecastSource,
 	String forecastIssuedAt,
+	String ratingScale,
 	List<Place> places,
 	@JsonInclude(JsonInclude.Include.NON_EMPTY)
 	List<ClosedPlace> closedPlaces,
@@ -40,6 +42,8 @@ public record RecommendSpotsResult(
 		String caution,
 		String level,
 		String levelLabel,
+		int stars,
+		String rating,
 		String pattern,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY)
 		List<String> notes,

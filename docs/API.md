@@ -2461,15 +2461,20 @@ Content-Type: application/json
 |---|---|
 | `date`, `candidateCount`, `evaluatedCount`, `excludedByTravelCount` | REST 응답과 같다 |
 | `forecastSource`, `forecastIssuedAt` | 첫 장소의 예보 출처와 만든 시각. 장소가 없으면 빠진다 |
-| `places[]` | `rank`(1부터), `spotId`, `name`, `address`, `viewpoint`, `description`, `caution`, `level`, `levelLabel`, `pattern`, `notes`, `bestWindow`, `travel`, `skyGrade`, `skyRank`, `moon`, `milkyWay`, `events`, `url`. 값이 없는 필드와 빈 배열은 빠진다 |
+| `ratingScale` | `rating`의 전체 눈금을 맨 위 등급부터 한 줄로 적은 글 |
+| `places[]` | `rank`(1부터), `spotId`, `name`, `address`, `viewpoint`, `description`, `caution`, `level`, `levelLabel`, `stars`, `rating`, `pattern`, `notes`, `bestWindow`, `travel`, `skyGrade`, `skyRank`, `moon`, `milkyWay`, `events`, `url`. 값이 없는 필드와 빈 배열은 빠진다 |
 | `closedPlaces[]` | 그 밤에 길이 막혀 뺀 명소의 `name`, `closedFrom`, `closedUntil`. 없으면 빠진다 |
 | `siteUrl` | 웹 화면의 첫 화면 |
 
 `levelLabel`은 `STRONG` 별 보기 아주 좋아요, `GOOD` 별 보기 좋아요, `MAYBE` 별 보기 아쉬워요, `NO` 별 보기 어려워요다.
+`stars`는 웹 화면이 그리는 별의 수(`STRONG` 3, `GOOD` 2, `MAYBE` 1, `NO` 0)이고, `rating`은 그것을 글로 적은 `★★★`, `★★☆`,
+`★☆☆`이다. `NO`는 화면이 별 대신 구름을 그리므로 `☁`이다. `ratingScale`은 언제나
+`★★★ 별 보기 아주 좋아요 · ★★☆ 별 보기 좋아요 · ★☆☆ 별 보기 아쉬워요 · ☁ 별 보기 어려워요`이고 등급 목록에서 만든다. 도구 설명과
+서버 안내는 비서에게 등급을 `rating`과 `levelLabel` 전체로 보이라고 적는다.
 
 `get_week_outlook`의 결과는 `spotId`, `name`, `address`, `kind`, `closedFrom`, `closedUntil`(명소로 물었을 때만), `latitude`,
-`longitude`, `skyGrade`, `skyRank`, `forecastSource`, `forecastIssuedAt`, `url`(날짜 없는 주소)과 `nights[]`다. 밤마다
-`date`, `level`, `levelLabel`, `pattern`, `notes`, `bestWindow`, `moon`, `milkyWay`, `events`, `url`(그 밤의 주소)이 있다.
+`longitude`, `skyGrade`, `skyRank`, `forecastSource`, `forecastIssuedAt`, `ratingScale`, `url`(날짜 없는 주소)과 `nights[]`다. 밤마다
+`date`, `level`, `levelLabel`, `stars`, `rating`, `pattern`, `notes`, `bestWindow`, `moon`, `milkyWay`, `events`, `url`(그 밤의 주소)이 있다.
 
 `search_spots`는 `query`, `kind`, `spots[]`(`spotId`, `name`, `address`, `kind`, `tags`, `description`, `url`)를,
 `get_sky_brightness`는 `latitude`, `longitude`, `skyBrightness`, `skyClass`, `skyRank`, `litSurroundings`, `url`을,
