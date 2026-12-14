@@ -1972,11 +1972,12 @@ GET /api/v1/members/me
 액세스 토큰이 필요하다.
 
 ```json
-{ "success": true, "status": 200, "message": "요청이 성공적으로 처리되었습니다.", "data": { "memberId": 1, "nickname": "별지기", "authProvider": "KAKAO" } }
+{ "success": true, "status": 200, "message": "요청이 성공적으로 처리되었습니다.", "data": { "memberId": 1, "nickname": "별지기", "authProvider": "KAKAO", "email": "star@example.com" } }
 ```
 
 `authProvider`는 가입 방식이다. `LOCAL`(이메일), `KAKAO`, `NAVER`, `GOOGLE` 가운데 하나이고, 탈퇴 방법을 고를 때 쓴다.
-이메일은 응답에 없다. 비밀번호 변경 API는 아직 없다.
+`email`은 가입한 이메일이다. 소셜 회원은 제공자가 넘겨준 주소이고, 제공자가 주지 않았으면 이 칸이 없다. 내 정보 화면에
+어느 계정으로 가입했는지 보여 주는 데 쓴다. 관리자의 닉네임 초기화처럼 남의 정보를 돌려주는 응답에는 싣지 않는다.
 
 ### 닉네임 수정
 

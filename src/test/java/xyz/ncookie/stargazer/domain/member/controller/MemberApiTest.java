@@ -48,7 +48,7 @@ class MemberApiTest extends IntegrationTestSupport {
 	class Me {
 
 		@Test
-		@DisplayName("회원 ID와 닉네임, 가입 방식을 준다")
+		@DisplayName("회원 ID와 닉네임, 가입 방식, 가입한 이메일을 준다")
 		void myInfo() {
 			MvcTestResult result = mvc.get().uri("/api/v1/members/me")
 				.header("Authorization", "Bearer " + jwtTokenProvider.createAccessToken(member.getId()))
@@ -59,9 +59,22 @@ class MemberApiTest extends IntegrationTestSupport {
 				  "success": true,
 				  "status": 200,
 				  "message": "요청이 성공적으로 처리되었습니다.",
-				  "data": { "memberId": %d, "nickname": "별지기", "authProvider": "LOCAL" }
+				  "data": { "memberId": %d, "nickname": "별지기", "authProvider": "LOCAL", "email": "stargazer@example.com" }
 				}
 				""".formatted(member.getId()));
+		}
+
+		@Test
+		@DisplayName("제공자가 이메일을 주지 않은 소셜 회원이면 이메일 칸이 없다")
+		void socialWithoutEmail() {
+			Member social = memberRepository.save(Member.oauth(null, "별지기1234", AuthProvider.NAVER, "naver-1"));
+
+			MvcTestResult result = mvc.get().uri("/api/v1/members/me")
+				.header("Authorization", "Bearer " + jwtTokenProvider.createAccessToken(social.getId()))
+				.exchange();
+
+			assertThat(result).hasStatusOk().bodyJson().extractingPath("$.data").asMap()
+				.containsEntry("authProvider", "NAVER").doesNotContainKey("email");
 		}
 
 		@Test
@@ -103,7 +116,7 @@ class MemberApiTest extends IntegrationTestSupport {
 				  "success": true,
 				  "status": 200,
 				  "message": "요청이 성공적으로 처리되었습니다.",
-				  "data": { "memberId": %d, "nickname": "밤하늘 산책", "authProvider": "LOCAL" }
+				  "data": { "memberId": %d, "nickname": "밤하늘 산책", "authProvider": "LOCAL", "email": "stargazer@example.com" }
 				}
 				""".formatted(member.getId()));
 		}
@@ -262,6 +275,8 @@ class MemberApiTest extends IntegrationTestSupport {
 
 			assertThat(result).hasStatusOk().bodyJson()
 				.extractingPath("$.data.nickname").asString().matches("별지기\\d{4}");
+			// 남의 정보라 이메일은 싣지 않는다
+			assertThat(result).bodyJson().extractingPath("$.data").asMap().doesNotContainKey("email");
 			assertThat(memberRepository.findById(member.getId())).get()
 				.extracting(Member::getNickname).asString().matches("별지기\\d{4}");
 		}
