@@ -48,6 +48,9 @@ Optional: `MET_NORWAY_USER_AGENT` (the fallback forecast source is skipped while
 `MAIL_FROM`, `OPEN_METEO_BASE_URL`,
 `OPEN_METEO_MODEL`, `PHOTON_BASE_URL`, `KAKAO_REST_API_KEY` (place search uses Photon alone while it is empty; the
 key also has a caller-IP allowlist in the Kakao console, so a new server IP must be added there).
+`KAKAO_ADMIN_KEY` (the Kakao app's primary admin key, which Kakao sends with its unlink webhook; while it is empty the
+webhook rejects everything) and `KAKAO_APP_ID` (checked against the webhook's `app_id` when set). The Naver unlink
+callback is verified with the Naver client id and secret above.
 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (good-night Web Push alerts; while the keys are empty the
 alert schedule is skipped and the push subscription API answers 503. The public key and subject are GitHub variables,
 the private key a secret).
@@ -138,7 +141,10 @@ Cross-domain communication always goes through Application-layer orchestration �
   read into memory at startup (`SkyEventCatalog`). The list holds what the Korea Astronomy and Space Science Institute
   (KASI) publishes as its yearly "주목할 천문현상", with radiants and ZHR from the IMO Meteor Shower Calendar. Add next
   year's rows every December once KASI publishes; when the list runs out, events simply stop appearing.
-- `member/` — auth/account (OAuth2 + JWT), profile.
+- `member/` — auth/account (OAuth2 + JWT), profile. Kakao and Naver tell the server when a member unlinks the app on
+  their side (`/api/v1/provider-unlink/*`, `ProviderUnlinkApplicationService`); the member gets `unlinkedAt`, their
+  reviews and photos drop out of every public read, logging in again clears it, and `UnlinkedMemberPurgeScheduler`
+  deletes the member 30 days later through the withdrawal path.
 - `bookmark/` — CRUD for SPOT-type or CUSTOM-type saved locations.
 - `alert/` — good-night alerts over Web Push (`docs/decisions.md` 2026-11-27 and 2026-11-29). `NightAlertScheduler` runs
   at 20:00 (preview of tomorrow and the day after) and 15:00 (confirm or cancel tonight), KST; `NightAlertPlanner`
