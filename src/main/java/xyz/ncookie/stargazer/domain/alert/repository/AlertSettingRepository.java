@@ -14,7 +14,8 @@ public interface AlertSettingRepository extends JpaRepository<AlertSetting, Long
 
 	Optional<AlertSetting> findByMember_Id(Long memberId);
 
-	List<AlertSetting> findAllByEnabledTrue();
+	/** 알림을 켠 설정. 제공자에서 연결을 끊은 회원(연결 해제됨)은 빠진다 */
+	List<AlertSetting> findAllByEnabledTrueAndMember_UnlinkedAtIsNull();
 
 	@Modifying
 	@Query("delete from AlertSetting s where s.member.id = :memberId")

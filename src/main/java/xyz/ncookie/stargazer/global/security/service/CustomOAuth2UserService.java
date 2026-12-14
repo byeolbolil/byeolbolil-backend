@@ -70,7 +70,7 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
 
 		return memberRepository
 			.findByAuthProviderAndProviderId(provider, userInfo.getProviderId())
-			.map(member -> new Registration(member, false))
+			.map(member -> new Registration(relinkIfUnlinked(member), false))
 			.orElseGet(() -> new Registration(
 				memberRepository.save(
 					Member.oauth(
@@ -81,6 +81,18 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
 					)
 				),
 				true));
+	}
+
+	/**
+	 * 제공자에서 연결을 끊었던 회원이 30일 안에 같은 계정으로 다시 로그인했다. 본인 확인은 방금 끝낸 제공자 로그인이고,
+	 * 표시를 지우면 후기와 사진이 다시 보인다(docs/decisions.md 2026-12-15 "제공자에서 연결을 끊으면 30일 뒤에 지운다").
+	 */
+	private Member relinkIfUnlinked(Member member) {
+		if (member.relink()) {
+			memberRepository.save(member);
+			log.info("연결 해제됐던 회원 {}가 {}로 다시 로그인해 계정을 되살렸다", member.getId(), member.getAuthProvider());
+		}
+		return member;
 	}
 
 	/**

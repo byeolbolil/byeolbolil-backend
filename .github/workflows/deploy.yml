@@ -80,6 +80,8 @@ jobs:
                   KAKAO_CLIENT_ID: ${{ secrets.KAKAO_CLIENT_ID }}
                   KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
                   KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+                  KAKAO_ADMIN_KEY: ${{ secrets.KAKAO_ADMIN_KEY }}
+                  KAKAO_APP_ID: ${{ vars.KAKAO_APP_ID }}
                   NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
                   NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
                   RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
@@ -117,6 +119,8 @@ jobs:
                   put KAKAO_CLIENT_ID "$KAKAO_CLIENT_ID"
                   put KAKAO_CLIENT_SECRET "$KAKAO_CLIENT_SECRET"
                   put KAKAO_REST_API_KEY "$KAKAO_REST_API_KEY"
+                  put KAKAO_ADMIN_KEY "$KAKAO_ADMIN_KEY"
+                  put KAKAO_APP_ID "$KAKAO_APP_ID"
                   put NAVER_CLIENT_ID "$NAVER_CLIENT_ID"
                   put NAVER_CLIENT_SECRET "$NAVER_CLIENT_SECRET"
                   put RESEND_API_KEY "$RESEND_API_KEY"

@@ -56,7 +56,7 @@ public class AlertDomainService {
 	}
 
 	public List<AlertSetting> findEnabledSettings() {
-		return alertSettingRepository.findAllByEnabledTrue();
+		return alertSettingRepository.findAllByEnabledTrueAndMember_UnlinkedAtIsNull();
 	}
 
 	/**

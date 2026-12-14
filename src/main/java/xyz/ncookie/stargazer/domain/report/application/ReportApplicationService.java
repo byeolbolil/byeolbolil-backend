@@ -211,10 +211,10 @@ public class ReportApplicationService {
 		reportDomainService.delete(report);
 	}
 
-	/** 후기 하나. 내 후기면 정확한 자리와 글이 다 온다 */
+	/** 후기 하나. 내 후기면 정확한 자리와 글이 다 온다. 연결 해제된 회원의 후기는 없는 후기처럼 404다 */
 	@Transactional(readOnly = true)
 	public PlacedReportResponse getOne(Long reportId, Long memberId) {
-		ObservationReport report = reportDomainService.findById(reportId);
+		ObservationReport report = reportDomainService.findShownById(reportId);
 		return toPlaced(report, mediaOf(Stream.of(report)), moonsOf(List.of(report)), memberId, null);
 	}
 
@@ -342,10 +342,14 @@ public class ReportApplicationService {
 	/**
 	 * 회원의 공개 프로필과 그 사람의 후기 한 쪽. 후기는 남에게 보이는 모습 그대로다. 탈퇴했거나 없는 회원,
 	 * 후기를 한 번도 남기지 않은 회원은 404다(후기 작성자로 이미 공개된 사람만 프로필이 있다).
+	 * 제공자에서 연결을 끊은 회원(연결 해제됨)도 다시 로그인할 때까지 404다.
 	 */
 	@Transactional(readOnly = true)
 	public MemberProfileResponse getProfile(Long memberId, int page, int size) {
 		Member member = memberDomainService.findById(memberId);
+		if (member.isUnlinked()) {
+			throw new MemberException(MemberErrorCode.MEMBER_NOT_FOUND);
+		}
 		long nights = reportDomainService.countNights(List.of(memberId)).get(memberId);
 		if (nights == 0) {
 			throw new MemberException(MemberErrorCode.MEMBER_NOT_FOUND);

@@ -65,6 +65,11 @@ public class Member {
 
 	private Instant termsAgreedAt;
 
+	// 제공자 쪽에서 앱 연결을 끊었다는 알림을 받은 시각. 비어 있지 않으면 "연결 해제됨"이다.
+	// 그동안 후기와 사진은 남에게 보이지 않고, 같은 계정으로 다시 로그인하면 비우고, 30일이 지나면 회원을 지운다
+	// (docs/decisions.md 2026-12-15 "제공자에서 연결을 끊으면 30일 뒤에 지운다")
+	private Instant unlinkedAt;
+
 	@Builder
 	public Member(String email, String password, String nickname, Role role, AuthProvider authProvider, String providerId) {
 		this.email = email;
@@ -95,6 +100,26 @@ public class Member {
 	/** 인코딩한 비밀번호를 받는다 */
 	public void changePassword(String encodedPassword) {
 		this.password = encodedPassword;
+	}
+
+	/** 제공자의 연결 해제 알림을 받았다. 이미 표시했으면 처음 시각을 그대로 두고 false다 */
+	public boolean markUnlinked(Instant now) {
+		if (unlinkedAt != null) {
+			return false;
+		}
+		this.unlinkedAt = now;
+		return true;
+	}
+
+	/** 같은 제공자 계정으로 다시 로그인했다. 연결 해제됨이었으면 true다 */
+	public boolean relink() {
+		boolean wasUnlinked = unlinkedAt != null;
+		this.unlinkedAt = null;
+		return wasUnlinked;
+	}
+
+	public boolean isUnlinked() {
+		return unlinkedAt != null;
 	}
 
 	public static Member local(String email, String password, String nickname) {

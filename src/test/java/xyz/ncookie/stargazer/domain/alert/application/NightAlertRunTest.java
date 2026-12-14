@@ -123,6 +123,26 @@ class NightAlertRunTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("제공자에서 연결을 끊은 회원(연결 해제됨)에게는 알림을 보내지 않고, 다시 로그인해 표시가 지워지면 보낸다")
+	void skipsUnlinkedMember() {
+		enable(member, PHONE, RecommendationLevel.GOOD);
+		saveSpot(member, 1L);
+		forecast(OpenMeteoNight.nights(TONIGHT, 90, 0, 90));
+		List<MockClientHttpRequest> pushes = externalApi.pushServiceAccepts(PHONE.endpoint());
+		member.markUnlinked(clock.instant());
+		memberRepository.save(member);
+
+		assertThat(nightAlertApplicationService.run(AlertRun.EVENING)).isZero();
+		assertThat(pushes).isEmpty();
+
+		member.relink();
+		memberRepository.save(member);
+
+		assertThat(nightAlertApplicationService.run(AlertRun.EVENING)).isEqualTo(1);
+		assertThat(pushes).hasSize(1);
+	}
+
+	@Test
 	@DisplayName("예고한 밤이 다음 날 15:00에 흐려졌으면 예고의 주소로 취소를 보낸다")
 	void cancelAfterPreview() {
 		enable(member, PHONE, RecommendationLevel.GOOD);

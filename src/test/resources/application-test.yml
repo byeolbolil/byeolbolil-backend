@@ -26,6 +26,9 @@ KAKAO_CLIENT_ID: test-kakao-id
 KAKAO_CLIENT_SECRET: test-kakao-secret
 NAVER_CLIENT_ID: test-naver-id
 NAVER_CLIENT_SECRET: test-naver-secret
+# 카카오 연결 해제 웹훅이 헤더로 보내는 대표 어드민 키와 앱 ID
+KAKAO_ADMIN_KEY: test-kakao-admin-key
+KAKAO_APP_ID: "123456"
 
 SERVER_BASE_URL: http://localhost:8080
 CLIENT_REDIRECT_BASE_URL: http://localhost:3000

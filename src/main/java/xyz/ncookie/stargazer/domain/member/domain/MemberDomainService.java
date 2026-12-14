@@ -2,6 +2,7 @@ package xyz.ncookie.stargazer.domain.member.domain;
 
 import java.security.SecureRandom;
 import java.text.Normalizer;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.random.RandomGenerator;
 import java.util.regex.Pattern;
@@ -59,6 +60,18 @@ public class MemberDomainService {
 
 	public void delete(Member member) {
 		memberRepository.delete(member);
+	}
+
+	/**
+	 * 제공자의 연결 해제 알림을 받은 소셜 회원을 연결 해제됨으로 표시한다. 이메일 회원은 표시하지 않는다.
+	 *
+	 * @return 이번에 새로 표시했으면 true. 이미 표시한 회원이면 처음 시각을 두고 false다
+	 */
+	public boolean markUnlinked(Member member, Instant now) {
+		if (member.getAuthProvider() == AuthProvider.LOCAL) {
+			return false;
+		}
+		return member.markUnlinked(now);
 	}
 
 	/** 자체 회원 중에 이 이메일을 쓰는 사람이 있는지. 소셜 회원의 이메일은 보지 않는다 */

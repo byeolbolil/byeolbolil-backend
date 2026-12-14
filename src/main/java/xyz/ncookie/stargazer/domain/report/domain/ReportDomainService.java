@@ -169,6 +169,15 @@ public class ReportDomainService {
 			.orElseThrow(() -> new ReportException(ReportErrorCode.REPORT_ID_NOT_FOUND, "reportId=" + reportId));
 	}
 
+	/** 남에게 보일 후기 하나. 없거나 연결 해제된 회원의 후기면 404다 */
+	public ObservationReport findShownById(Long reportId) {
+		ObservationReport report = findById(reportId);
+		if (report.getMember().isUnlinked()) {
+			throw new ReportException(ReportErrorCode.REPORT_ID_NOT_FOUND, "reportId=" + reportId);
+		}
+		return report;
+	}
+
 	/** 내가 남긴 후기. 없으면 404, 남의 것이면 403이다 */
 	public ObservationReport findOwnById(Long memberId, Long reportId) {
 		ObservationReport report = findById(reportId);
