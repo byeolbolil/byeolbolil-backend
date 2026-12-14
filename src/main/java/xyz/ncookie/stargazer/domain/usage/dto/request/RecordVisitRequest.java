@@ -8,7 +8,7 @@ import xyz.ncookie.stargazer.domain.usage.entity.VisitSource;
 @Schema(description = "바깥 링크로 들어온 방문 하나")
 public record RecordVisitRequest(
 
-	@Schema(description = "링크의 출처. 지금은 mcp뿐이고 대소문자를 가리지 않는다", example = "mcp")
+	@Schema(description = "링크의 출처. mcp, share, kakao, insta, threads, naver, cafe 중 하나이고 대소문자를 가리지 않는다", example = "mcp")
 	@NotNull(message = "출처를 보내야 합니다.")
 	VisitSource source,
 

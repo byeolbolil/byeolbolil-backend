@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import xyz.ncookie.stargazer.domain.member.domain.MemberDomainService;
 import xyz.ncookie.stargazer.domain.usage.application.dto.GetUsageCommand;
+import xyz.ncookie.stargazer.domain.usage.application.dto.RecordEventCommand;
 import xyz.ncookie.stargazer.domain.usage.application.dto.RecordVisitCommand;
 import xyz.ncookie.stargazer.domain.usage.dto.response.UsageDailyResponse;
 import xyz.ncookie.stargazer.domain.usage.entity.UsageKind;
@@ -38,6 +39,10 @@ public class UsageApplicationService {
 
 	public void recordVisit(RecordVisitCommand command) {
 		increment(UsageKind.VISIT, command.usageName());
+	}
+
+	public void recordEvent(RecordEventCommand command) {
+		increment(UsageKind.EVENT, command.event().name());
 	}
 
 	public void recordMcpToolCall(String toolName) {

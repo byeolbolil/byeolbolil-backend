@@ -85,6 +85,8 @@ public class SecurityConfig {
 				.requestMatchers("/.well-known/**").permitAll()
 				// ?ref=mcp 같은 링크로 연 화면이 보내는 방문 세기. 날마다의 합계만 남는다
 				.requestMatchers(HttpMethod.POST, "/api/v1/visits").permitAll()
+				// 화면 안에서 일어난 일(장소를 열었다, 길 안내를 눌렀다 등) 세기. 이름별 합계만 남는다
+				.requestMatchers(HttpMethod.POST, "/api/v1/events").permitAll()
 
 				.anyRequest().authenticated() // 나머지는 인증 필요
 			)

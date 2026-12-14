@@ -341,7 +341,8 @@ Set-Cookie: refresh_token=eyJ...; Path=/; Max-Age=1209600; Secure; HttpOnly; Sam
 | POST | `/api/v1/admin/media/{mediaId}/restore` | 관리자 | 가려진 것 되살리기 |
 | DELETE | `/api/v1/admin/media/{mediaId}` | 관리자 | 사진이나 영상 지우기 |
 | GET | `/api/v1/admin/usage` | 관리자 | 날마다의 방문과 MCP 도구 호출 수 |
-| POST | `/api/v1/visits` | 없음 | 바깥 링크(`?ref=mcp`)로 들어온 방문 세기 |
+| POST | `/api/v1/visits` | 없음 | 바깥 링크(`?ref=mcp` 등)로 들어온 방문 세기 |
+| POST | `/api/v1/events` | 없음 | 화면 안에서 일어난 일(장소 열기, 길 안내 등) 세기 |
 | POST | `/api/v1/auth/email-code` | 없음 | 가입 인증 코드 받기 |
 | POST | `/api/v1/auth/register` | 없음 | 회원가입 |
 | POST | `/api/v1/auth/login` | 없음 | 로그인 |
@@ -2551,12 +2552,40 @@ Content-Type: application/json
 
 | 필드 | 설명 |
 |---|---|
-| `source` | 링크의 출처. 서버가 아는 목록(지금은 `mcp`)에 있어야 하고 대소문자를 가리지 않는다 |
+| `source` | 링크의 출처. `mcp`, `share`(공유 버튼이 만든 주소), `kakao`, `insta`, `threads`, `naver`, `cafe` 중 하나이고 대소문자를 가리지 않는다 |
 | `landing` | 처음 연 화면. `SPOT`(`/s/...`), `PLACE`(`/at/...`), `HOME`(첫 화면) |
 
 성공하면 `data` 없는 공통 응답이다. 목록에 없는 `source`나 `landing`은 400 "요청 본문을 읽을 수 없습니다.", 빠진 값은
 400과 필드별 문구다. 서버가 세다가 실패해도 200이다. 호출 상한은 없다. 이 요청이 부풀리는 것은 우리 통계뿐이고,
 받는 이름이 목록으로 묶여 있어 표가 커지지 않는다.
+
+### 화면에서 일어난 일 세기
+
+```
+POST /api/v1/events
+Content-Type: application/json
+
+{"name":"PLACE_OPEN"}
+```
+
+로그인 없이 부른다. 화면 안에서 일이 일어났을 때 탭마다 같은 이름을 한 번만 보낸다. 몇 번 눌렀는지가 아니라 몇 번의 방문에서
+일어났는지를 보려는 것이다. 방문 세기와 같은 교차 출처 요청을 받는다.
+
+| `name` | 일어난 일 |
+|---|---|
+| `PLACE_OPEN` | 장소 화면을 열었다 |
+| `NIGHT_CHANGE` | 다른 밤을 골랐다 |
+| `DIRECTIONS` | 길 안내 링크를 눌렀다 |
+| `SHARE` | 공유했다 |
+| `SAVE` | 장소를 저장했다 |
+| `ALERT_ON` | 알림을 켰다 |
+| `NEXT_NIGHT` | 별 보기 어려운 밤에 다음 좋은 밤 안내를 눌렀다 |
+| `LOGIN_OPEN` | 로그인 창을 열었다 |
+| `SIGNUP_DONE` | 가입을 마쳤다 |
+
+성공하면 `data` 없는 공통 응답이다. 목록에 없는 `name`은 400 "요청 본문을 읽을 수 없습니다.", 빠진 `name`은 400과 필드별 문구
+(`data.name`: "이름을 보내야 합니다.")다. 서버가 세다가 실패해도 200이다. 호출 상한은 없고, 받는 이름이 목록으로 묶여 있어 표가
+커지지 않는다. 정한 내용은 [decisions.md](./decisions.md)의 2026-12-15 "화면 안의 일을 이름별 합계로 센다"에 있다.
 
 ### 하루 집계 (관리자)
 
@@ -2575,8 +2604,9 @@ GET /api/v1/admin/usage?from=2026-12-13&to=2026-12-19
 
 | `kind` | `name` |
 |---|---|
-| `VISIT` | `출처:화면`. 예: `MCP:SPOT`, `MCP:PLACE`, `MCP:HOME` |
+| `VISIT` | `출처:화면`. 예: `MCP:SPOT`, `SHARE:PLACE`, `KAKAO:HOME` |
 | `MCP_TOOL` | 도구 이름. 예: `recommend_stargazing_spots` |
+| `EVENT` | 화면에서 일어난 일의 이름. 예: `PLACE_OPEN`, `DIRECTIONS`, `ALERT_ON` |
 
 DB에서 바로 볼 때는 `usage_daily` 표를 읽는다.
 
@@ -2586,5 +2616,6 @@ WHERE usage_date BETWEEN '2026-12-13' AND '2026-12-19'
 ORDER BY usage_date, kind, name;
 ```
 
-이 동작은 [`VisitApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/usage/controller/VisitApiTest.java)와
-[`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java)가 고정한다.
+이 동작은 [`VisitApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/usage/controller/VisitApiTest.java),
+[`EventApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/usage/controller/EventApiTest.java)(일 세기, 새 방문 출처,
+관리자 집계의 `EVENT` 줄)와 [`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java)가 고정한다.
