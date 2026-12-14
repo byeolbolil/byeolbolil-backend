@@ -200,7 +200,7 @@ Crumey, "Human contrast threshold and astronomical visibility", MNRAS 442, 2600 
 | 기준 고도 10° | 근거를 찾지 못했다. 은하수 관측 안내 가운데 10°를 쓰는 곳([Go Astronomy](https://go-astronomy.com/milky-way-observing.htm))은 있지만 이유와 출처를 적지 않았다. 위 "눈으로 보이는 별 개수"가 고도 10° 위를 보이는 하늘로 잡은 것과 맞췄다 | 정책 | 적용 |
 | 세차를 넣지 않음 | J2000에서 2027년까지 궁수자리 A*의 적경은 연 3.8초쯤(Meeus 식 21.1의 어림식) 늘어 0.4°쯤 달라진다. 기준 고도를 지나는 시각이 2분 안쪽으로 바뀐다 | 책(어림) | 적용 |
 | 대기 굴절을 넣지 않음 | 고도 10°에서 굴절은 0.1°쯤(Meeus 16장)이라 구간의 끝이 1분 안쪽으로 바뀐다 | 책(어림) | 적용 |
-| 싣는 현상은 한국천문연구원 "주목할 천문현상"의 유성우와 월식, 보라고 권하는 밤도 천문연을 따름 | [2026년도 주목할 천문현상](https://www.kasi.re.kr/kor/publication/post/newsMaterial/32192) (보도자료, 2025-12-27). 2027년도 판은 2026-11-29 현재 나오지 않았다 | 공식 | 적용. 해마다 12월에 옮겨 적는다 |
+| 싣는 현상은 한국천문연구원 "주목할 천문현상"의 유성우와 월식, 보라고 권하는 밤도 천문연을 따름 | [2026년도 주목할 천문현상](https://www.kasi.re.kr/kor/publication/post/newsMaterial/32192) (보도자료, 2025-12-27). 2027년도 판은 2026-12-15 현재 나오지 않았다. 그 전에 오는 사분의자리(1월 3일 밤)와 해마다 실리는 페르세우스자리, 쌍둥이자리는 [IMO 2027 달력](https://www.imo.net/files/meteor-shower/cal2027.pdf)만으로 먼저 실었고, 밤은 극대 전후 가운데 복사점이 어둠 속에 떠 있는 쪽으로 골랐다(목록의 출처 칸이 "잠정"으로 시작한다). 2027년의 월식은 반영월식뿐이라 발표를 보고 정한다 | 공식. 잠정 줄은 발표 전까지 IMO만 | 적용. 해마다 12월에 옮겨 적는다 |
 | 유성우의 복사점, 극대 시각, ZHR | IMO Meteor Shower Calendar의 표 5 "Working List of Visual Meteor Showers"와 유성우마다의 설명. [2026년판](https://www.imo.net/files/meteor-shower/cal2026.pdf), [2027년판](https://imo.net/files/meteor-shower/cal2027.pdf) | 공식(학회) | 적용 |
 | 월식의 시각 | 천문연 발표의 한국 시간. 반영월식처럼 천문연이 시각을 주지 않은 것은 NASA [Five Millennium Canon](https://eclipse.gsfc.nasa.gov/LEdecade/LEdecade2021.html)의 접촉 시각을 쓴다 | 공식 | 적용 |
 
