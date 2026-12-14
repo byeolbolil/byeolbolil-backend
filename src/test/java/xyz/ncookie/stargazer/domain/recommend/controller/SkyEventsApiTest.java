@@ -119,7 +119,14 @@ class SkyEventsApiTest extends IntegrationTestSupport {
 
 		String events = bodyOf(mvc.get().uri("/api/v1/recommendations/events").exchange());
 
-		assertThat((List<Object>) JsonPath.read(events, "$.data.events")).isEmpty();
+		// 2026년 쌍둥이자리의 밤(12월 14일)이 지났으니 목록은 2027년의 첫 현상에서 시작한다
+		assertThat((List<String>) JsonPath.read(events, "$.data.events[*].event.id"))
+			.doesNotContain("2026-geminids").first().isEqualTo("2027-quadrantids");
+
+		// 목록에 적힌 해가 모두 지난 뒤
+		clock.setTo(Instant.parse("2099-01-01T08:30:00Z"));
+		assertThat((List<Object>) JsonPath.read(
+			bodyOf(mvc.get().uri("/api/v1/recommendations/events").exchange()), "$.data.events")).isEmpty();
 	}
 
 	@Test
