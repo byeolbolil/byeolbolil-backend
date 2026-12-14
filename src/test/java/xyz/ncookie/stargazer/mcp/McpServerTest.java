@@ -72,7 +72,7 @@ class McpServerTest extends IntegrationTestSupport {
 	class Protocol {
 
 		@Test
-		@DisplayName("initialize에 서버 이름과 안내, 도구 능력만 알린다")
+		@DisplayName("initialize에 서버 이름과 안내, 도구와 자원 능력을 알린다")
 		void initialize() {
 			String body = rpc("initialize", """
 				{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}""");
@@ -81,7 +81,7 @@ class McpServerTest extends IntegrationTestSupport {
 			assertThat((String) JsonPath.read(body, "$.result.serverInfo.name")).isEqualTo("byeolbolil");
 			assertThat((String) JsonPath.read(body, "$.result.instructions")).contains("South Korea", "url", "ratingScale");
 			Map<String, Object> capabilities = JsonPath.read(body, "$.result.capabilities");
-			assertThat(capabilities).containsKey("tools").doesNotContainKeys("resources", "prompts", "completions");
+			assertThat(capabilities).containsKeys("tools", "resources").doesNotContainKeys("prompts", "completions");
 			// 공통 응답 봉투로 감싸지 않는다
 			assertThat((Map<String, Object>) JsonPath.read(body, "$")).doesNotContainKeys("success", "data");
 		}
@@ -135,6 +135,61 @@ class McpServerTest extends IntegrationTestSupport {
 				"/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server")) {
 				assertThat(mvc.get().uri(path).exchange()).as(path).hasStatus(404);
 			}
+		}
+	}
+
+	@Nested
+	@DisplayName("결과 카드(MCP Apps)")
+	class Card {
+
+		private static final String URI = "ui://byeolbolil/result-card.html";
+		private static final String MIME_TYPE = "text/html;profile=mcp-app";
+
+		@Test
+		@DisplayName("추천과 일곱 밤 도구만 _meta로 카드를 가리킨다")
+		void toolMeta() {
+			String body = rpc("tools/list", "{}");
+
+			for (String name : List.of("recommend_stargazing_spots", "get_week_outlook")) {
+				Map<String, Object> tool = tool(body, name);
+				assertThat((String) JsonPath.read(tool, "$._meta.ui.resourceUri")).as(name).isEqualTo(URI);
+				assertThat((String) JsonPath.read(tool, "$._meta['ui/resourceUri']")).as(name).isEqualTo(URI);
+			}
+			for (String name : List.of("search_spots", "get_sky_brightness", "get_upcoming_sky_events")) {
+				assertThat(tool(body, name)).as(name).doesNotContainKey("_meta");
+			}
+		}
+
+		@Test
+		@DisplayName("resources/list에 카드 하나가 MCP Apps의 MIME 형식으로 있다")
+		void list() {
+			String body = rpc("resources/list", "{}");
+
+			List<Map<String, Object>> resources = JsonPath.read(body, "$.result.resources");
+			assertThat(resources).hasSize(1);
+			assertThat(resources.get(0)).containsEntry("uri", URI).containsEntry("mimeType", MIME_TYPE);
+		}
+
+		@Test
+		@DisplayName("resources/read는 카드의 HTML을 같은 MIME 형식과 테두리 설정으로 준다")
+		void read() {
+			String body = rpc("resources/read", "{\"uri\":\"" + URI + "\"}");
+
+			Map<String, Object> contents = JsonPath.read(body, "$.result.contents[0]");
+			assertThat(contents).containsEntry("uri", URI).containsEntry("mimeType", MIME_TYPE);
+			assertThat((String) contents.get("text")).startsWith("<!DOCTYPE html>").contains("ui/initialize");
+			assertThat((Boolean) JsonPath.read(contents, "$._meta.ui.prefersBorder")).isFalse();
+		}
+
+		@Test
+		@DisplayName("카드를 붙여도 도구 결과는 JSON 글 하나 그대로다")
+		void resultUnchanged() {
+			stubClearNight();
+
+			String body = rpc("tools/call", "{\"name\":\"recommend_stargazing_spots\",\"arguments\":{}}");
+
+			assertThat((List<?>) JsonPath.read(body, "$.result.content")).hasSize(1);
+			assertThat((Map<String, Object>) JsonPath.read(body, "$.result")).doesNotContainKey("structuredContent");
 		}
 	}
 

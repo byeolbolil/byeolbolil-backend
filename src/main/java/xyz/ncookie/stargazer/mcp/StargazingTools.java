@@ -79,7 +79,8 @@ public class StargazingTools {
 			+ "they would leave from." + RATING + COMMON,
 		annotations = @McpTool.McpAnnotations(
 			title = "Best stargazing spots for a night",
-			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true)
+			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
+		metaProvider = ResultCard.ToolMeta.class
 	)
 	public CallToolResult recommendStargazingSpots(
 		@McpToolParam(required = false, description = "Evening the night starts, yyyy-MM-dd (Korea time). "
@@ -116,7 +117,8 @@ public class StargazingTools {
 			+ "best for a given place. Nights when a spot's road is closed for winter are left out." + RATING + COMMON,
 		annotations = @McpTool.McpAnnotations(
 			title = "Seven-night outlook for one place",
-			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true)
+			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
+		metaProvider = ResultCard.ToolMeta.class
 	)
 	public CallToolResult getWeekOutlook(
 		@McpToolParam(required = false, description = "Spot id from search_spots or recommend_stargazing_spots. "
