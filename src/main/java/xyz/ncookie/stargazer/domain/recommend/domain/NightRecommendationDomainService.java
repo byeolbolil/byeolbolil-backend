@@ -1,6 +1,9 @@
 package xyz.ncookie.stargazer.domain.recommend.domain;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
@@ -15,9 +18,11 @@ import xyz.ncookie.stargazer.domain.recommend.engine.MoonCalendar;
 import xyz.ncookie.stargazer.domain.recommend.engine.NightAssessmentEngine;
 import xyz.ncookie.stargazer.domain.recommend.engine.TravelEstimator;
 import xyz.ncookie.stargazer.domain.recommend.model.CandidatePlace;
+import xyz.ncookie.stargazer.domain.recommend.model.DarkPeriod;
 import xyz.ncookie.stargazer.domain.recommend.model.LightCondition;
 import xyz.ncookie.stargazer.domain.recommend.model.MoonNight;
 import xyz.ncookie.stargazer.domain.recommend.model.NightAssessment;
+import xyz.ncookie.stargazer.domain.recommend.model.NightNote;
 import xyz.ncookie.stargazer.domain.recommend.model.PlaceRecommendation;
 import xyz.ncookie.stargazer.domain.recommend.model.RecommendationLevel;
 import xyz.ncookie.stargazer.domain.recommend.model.RecommendationPolicy;
@@ -149,13 +154,69 @@ public class NightRecommendationDomainService {
 	}
 
 	/**
-	 * 한 장소의 여러 밤 가운데 가장 좋은 밤. 장소의 순서를 정할 때와 같은 기준으로 견주고, 똑같이 좋으면 이른 밤이다.
+	 * 한 장소의 여러 밤 가운데 가장 좋은 밤. rankAcrossNights와 같은 기준으로 견주고, 똑같이 좋으면 이른 밤이다.
 	 *
 	 * @param nights 한 장소의 밤들. 날짜순
 	 * @return 밤이 없으면 비어 있다
 	 */
 	public Optional<PlaceRecommendation> bestNight(List<PlaceRecommendation> nights) {
-		return rank(nights).stream().findFirst();
+		return rankAcrossNights(nights).stream().findFirst();
+	}
+
+	/**
+	 * 나갈 만한 밤인지. 별 보기 좋아요 이상이고 달이 밝지 않아야 한다.
+	 *
+	 * 달이 밝은 맑은 밤은 등급이 "별 보기 좋아요"까지 나오지만, 여러 밤 가운데 골라 멀리 나가는 사람에게는 권하지 않는다
+	 * (docs/decisions.md 2026-12-16 "갈 만한 밤이 없으면 다음 기회를 먼저 알린다"). 도시 불빛 때문에 등급이 깎인 밤은
+	 * 장소의 사정이지 밤의 사정이 아니므로 나갈 만한 밤으로 본다.
+	 */
+	public boolean isWorthGoing(NightAssessment night) {
+		if (night.notes().contains(NightNote.BRIGHT_MOON)) {
+			return false;
+		}
+		return night.level().isAbove(RecommendationLevel.MAYBE) || night.notes().contains(NightNote.CITY_LIGHTS);
+	}
+
+	/**
+	 * 달이 별 보기를 방해하지 않는 밤이 이어지는 첫 기간. 날씨는 보지 않는다.
+	 *
+	 * 정책: 어두워진 뒤부터 선호 시각까지의 절반 이상 동안 달이 없으면 그런 밤으로 본다. 밝은 달이 추천 구간의 절반 이상
+	 * 떠 있으면 등급을 내리는 밤 평가(NightAssessmentEngine.BRIGHT_MOON_MIN)와 같은 비율이고, 근거 자료는 없다.
+	 *
+	 * @param nights 이어지는 밤들. 날짜순
+	 * @return 그런 밤이 없으면 비어 있다
+	 */
+	public Optional<DarkPeriod> firstDarkPeriod(List<MoonNight> nights, LocalTime preferBefore, ZoneId zone) {
+		LocalDate from = null;
+		LocalDate until = null;
+		for (MoonNight night : nights) {
+			if (isEveningMoonless(night, preferBefore, zone)) {
+				from = (from != null) ? from : night.date();
+				until = night.date();
+			} else if (from != null) {
+				break;
+			}
+		}
+		return (from != null) ? Optional.of(new DarkPeriod(from, until)) : Optional.empty();
+	}
+
+	private static boolean isEveningMoonless(MoonNight night, LocalTime preferBefore, ZoneId zone) {
+		if (night.dark() == null) {
+			return false;
+		}
+		LocalDate day = preferBefore.isBefore(LocalTime.NOON) ? night.date().plusDays(1) : night.date();
+		Instant limit = day.atTime(preferBefore).atZone(zone).toInstant();
+		Instant start = night.dark().start();
+		Instant end = night.dark().end().isBefore(limit) ? night.dark().end() : limit;
+		if (!start.isBefore(end)) {
+			return false;
+		}
+		Duration moonless = night.moonless().stream()
+			.map(span -> Duration.between(
+				span.start().isBefore(start) ? start : span.start(), span.end().isAfter(end) ? end : span.end()))
+			.filter(span -> !span.isNegative())
+			.reduce(Duration.ZERO, Duration::plus);
+		return moonless.multipliedBy(2).compareTo(Duration.between(start, end)) >= 0;
 	}
 
 	/**
@@ -167,6 +228,22 @@ public class NightRecommendationDomainService {
 	 * 그래도 같으면 이름순이다.
 	 */
 	public List<PlaceRecommendation> rank(List<PlaceRecommendation> recommendations) {
+		return sorted(recommendations, (a, b) -> 0);
+	}
+
+	/**
+	 * 밤이 서로 다른 추천을 늘어놓는다. rank와 같되, 등급이 같으면 나갈 만한 밤(isWorthGoing)을 질보다 먼저 본다.
+	 * 밤새 맑은 보름밤이 몇 시간 맑은 그믐밤을 앞서지 않게 하려는 것이다.
+	 */
+	public List<PlaceRecommendation> rankAcrossNights(List<PlaceRecommendation> recommendations) {
+		return sorted(recommendations, Comparator.comparing(
+			(PlaceRecommendation r) -> isWorthGoing(r.night())).reversed());
+	}
+
+	/** @param afterLevel 등급이 같을 때 질보다 먼저 볼 기준 */
+	private static List<PlaceRecommendation> sorted(
+		List<PlaceRecommendation> recommendations, Comparator<PlaceRecommendation> afterLevel
+	) {
 		Comparator<PlaceRecommendation> byLevel = Comparator.comparing(r -> r.night().level());
 		Comparator<PlaceRecommendation> byQuality = Comparator.comparingDouble(r -> r.night().quality());
 		Comparator<PlaceRecommendation> byTravel = Comparator.comparingInt(
@@ -174,6 +251,7 @@ public class NightRecommendationDomainService {
 
 		return recommendations.stream()
 			.sorted(byLevel.reversed()
+				.thenComparing(afterLevel)
 				.thenComparing(byQuality.reversed())
 				.thenComparing(byTravel)
 				.thenComparing(r -> r.place().name()))

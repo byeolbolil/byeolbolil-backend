@@ -31,6 +31,7 @@ import xyz.ncookie.stargazer.domain.spot.application.dto.SearchObservationSpotsC
 import xyz.ncookie.stargazer.domain.spot.dto.request.SearchObservationSpotsRequest;
 import xyz.ncookie.stargazer.domain.spot.dto.response.ObservationSpotResponse;
 import xyz.ncookie.stargazer.domain.spot.entity.SpotKind;
+import xyz.ncookie.stargazer.mcp.dto.MoonView;
 import xyz.ncookie.stargazer.mcp.dto.RecommendSpotsResult;
 import xyz.ncookie.stargazer.mcp.dto.SkyBrightnessResult;
 import xyz.ncookie.stargazer.mcp.dto.SkyEventsResult;
@@ -56,10 +57,15 @@ public class StargazingTools {
 
 	static final int DEFAULT_LIMIT = 5;
 	static final int MAX_LIMIT = 10;
+	/** 나갈 만한 밤이 없을 때 그래도 간다면 볼 곳의 최대 수. 쉬라는 안내가 먼저라 짧게 둔다 */
+	static final int SKIP_LIMIT = 3;
 
 	private static final String RATING = " Show each grade as its rating stars together with the full levelLabel, for "
 		+ "example \"★★☆ 별 보기 좋아요\", never a shortened label such as \"좋아요\". The scale is three stars, given once "
 		+ "in ratingScale, and matches what the website shows.";
+
+	private static final String MOON = " Describe the moon in everyday words, for example \"보름에 가까워 달이 밝아요\", "
+		+ "never as a percentage.";
 
 	private static final String COMMON = " Covers South Korea only. A night is named by the date of the evening it starts. "
 		+ "Forecasts change, so include each result's url in your answer as the place to check the latest forecast, "
@@ -79,12 +85,15 @@ public class StargazingTools {
 			+ "stargazing spots in South Korea, best first, from the hourly cloud forecast, darkness hours, moon and "
 			+ "light pollution. For one night send date only. When the user is open to several nights (this week, "
 			+ "the weekend, sometime soon) also send end_date: each place then comes with its own best night in date. "
+			+ "If the result has skip, none of those nights is worth a trip: say that first, in the tone of waiting "
+			+ "for a better chance, give the next chance from skip, and mention the places only briefly as an "
+			+ "option for someone who still wants to go. Do not present them as recommendations. "
 			+ "Each place has a level (STRONG, GOOD, MAYBE, NO) "
 			+ "with a Korean label, the best clear time window, sky darkness grade, moon, Milky Way core visibility "
 			+ "and meteor showers or eclipses that night. Distance does not affect the ranking, so for places near a city or region send its "
 			+ "coordinates as origin together with max_travel_minutes (90 unless the user says otherwise). If no area "
 			+ "is named, use the user's usual departure location as origin when known; otherwise ask once where they "
-			+ "would leave from." + RATING + COMMON,
+			+ "would leave from." + RATING + MOON + COMMON,
 		annotations = @McpTool.McpAnnotations(
 			title = "Where to go stargazing",
 			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
@@ -95,8 +104,9 @@ public class StargazingTools {
 			+ "Tonight through six days ahead. Default tonight. With end_date, the first evening to consider.")
 		String date,
 		@McpToolParam(required = false, description = "Last evening to consider, yyyy-MM-dd, inclusive. Send it when "
-			+ "the user is open to several nights: six days ahead for this week, Sunday for the weekend. Later dates "
-			+ "are cut to the last forecast night.")
+			+ "the user is open to several nights. Weeks run Monday to Sunday: this week (이번 주) and this weekend "
+			+ "end on the coming Sunday, even if the forecast reaches further; next week (다음 주) starts on the Monday after it. "
+			+ "Dates past the forecast are cut to the last forecast night.")
 		String end_date,
 		@McpToolParam(required = false, description = "Latitude of the departure point, or of the city or "
 			+ "region the user wants to be near. Send together with origin_longitude.")
@@ -132,7 +142,7 @@ public class StargazingTools {
 			+ "spot by spot_id (find it with search_spots) or an exact point by latitude and longitude. It does not "
 			+ "suggest places. When the user asks where to go, even near a city or this week, call "
 			+ "recommend_stargazing_spots instead, and never send a city's or the user's own coordinates here unless "
-			+ "they ask about the sky at that very place. Nights when a spot's road is closed for winter are left out." + RATING + COMMON,
+			+ "they ask about the sky at that very place. Nights when a spot's road is closed for winter are left out." + RATING + MOON + COMMON,
 		annotations = @McpTool.McpAnnotations(
 			title = "Seven-night outlook for one place",
 			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
@@ -238,7 +248,8 @@ public class StargazingTools {
 			SkyEventsResponse response = nightRecommendationApplicationService.eventsAt(
 				GetSkyEventsCommand.from(request));
 			List<SkyEventsResult.Item> items = response.events().stream()
-				.map(item -> new SkyEventsResult.Item(item.night(), item.withinForecast(), item.event(), item.moon()))
+				.map(item -> new SkyEventsResult.Item(item.night(), item.withinForecast(), item.event(),
+					MoonView.of(item.moon())))
 				.toList();
 			return new SkyEventsResult(response.startDate(), response.latitude(), response.longitude(), items,
 				links.home());
@@ -257,6 +268,7 @@ public class StargazingTools {
 		return new RecommendSpotsResult(
 			response.date(),
 			null,
+			null,
 			response.candidateCount(),
 			response.evaluatedCount(),
 			response.excludedByTravelCount(),
@@ -270,7 +282,12 @@ public class StargazingTools {
 	}
 
 	private RecommendSpotsResult bestNightsResult(BestNightsResponse response, int size) {
-		List<BestNightsResponse.Pick> top = response.picks().stream().limit(size).toList();
+		// 나갈 만한 밤이 없으면 그나마 나은 곳만 몇 곳 준다. 밤새 흐린 곳까지 늘어놓으면 추천으로 읽힌다
+		boolean skip = response.skip() != null;
+		List<BestNightsResponse.Pick> top = response.picks().stream()
+			.filter(pick -> !skip || levelOf(pick.place().level()) != RecommendationLevel.NO)
+			.limit(skip ? Math.min(size, SKIP_LIMIT) : size)
+			.toList();
 		NightRecommendationResponse.Place first = top.isEmpty() ? null : top.get(0).place();
 		List<RecommendSpotsResult.Place> places = IntStream.range(0, top.size())
 			.mapToObj(index -> placeOf(index + 1, top.get(index).date(), top.get(index).place(),
@@ -279,6 +296,7 @@ public class StargazingTools {
 		return new RecommendSpotsResult(
 			response.startDate(),
 			response.endDate(),
+			skip ? SkipAdvice.of(response.skip()) : null,
 			response.candidateCount(),
 			response.evaluatedCount(),
 			response.excludedByTravelCount(),
@@ -323,7 +341,7 @@ public class StargazingTools {
 			place.travel(),
 			place.skyGrade(),
 			place.skyRank(),
-			place.moon(),
+			MoonView.of(place.moon()),
 			place.milkyWay(),
 			place.events(),
 			place.spotId() != null
@@ -343,7 +361,7 @@ public class StargazingTools {
 				night.pattern(),
 				night.notes(),
 				night.bestWindow(),
-				night.moon(),
+				MoonView.of(night.moon()),
 				night.milkyWay(),
 				night.events(),
 				urlOf(place, LocalDate.parse(night.date()))))

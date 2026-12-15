@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +24,10 @@ import xyz.ncookie.stargazer.domain.recommend.engine.SkyEphemeris;
 import xyz.ncookie.stargazer.domain.recommend.model.CandidatePlace;
 import xyz.ncookie.stargazer.domain.recommend.model.LightCondition;
 import xyz.ncookie.stargazer.domain.recommend.model.NightAssessment;
+import xyz.ncookie.stargazer.domain.recommend.model.TimeSpan;
+import xyz.ncookie.stargazer.domain.recommend.model.NightNote;
+import xyz.ncookie.stargazer.domain.recommend.model.MoonNight;
+import xyz.ncookie.stargazer.domain.recommend.model.DarkPeriod;
 import xyz.ncookie.stargazer.domain.recommend.model.NightMoon;
 import xyz.ncookie.stargazer.domain.recommend.model.NightPattern;
 import xyz.ncookie.stargazer.domain.recommend.model.PlaceRecommendation;
@@ -244,6 +250,61 @@ class NightRecommendationDomainServiceTest {
 
 		assertThat(service.bestNight(List.of(cloudy, good, sameLater))).contains(good);
 		assertThat(service.bestNight(List.of())).isEmpty();
+	}
+
+	@Test
+	@DisplayName("나갈 만한 밤은 별 보기 좋아요 이상이고 달이 밝지 않은 밤이다. 도시 불빛으로 깎인 등급은 밤 탓으로 보지 않는다")
+	void worthGoing() {
+		assertThat(service.isWorthGoing(night(RecommendationLevel.STRONG, 80))).isTrue();
+		assertThat(service.isWorthGoing(night(RecommendationLevel.GOOD, 50))).isTrue();
+		assertThat(service.isWorthGoing(noted(RecommendationLevel.GOOD, 70, NightNote.BRIGHT_MOON))).isFalse();
+		assertThat(service.isWorthGoing(night(RecommendationLevel.MAYBE, 30))).isFalse();
+		assertThat(service.isWorthGoing(noted(RecommendationLevel.MAYBE, 30, NightNote.CITY_LIGHTS))).isTrue();
+		assertThat(service.isWorthGoing(
+			noted(RecommendationLevel.MAYBE, 30, NightNote.BRIGHT_MOON, NightNote.CITY_LIGHTS))).isFalse();
+		assertThat(service.isWorthGoing(night(RecommendationLevel.NO, 0))).isFalse();
+	}
+
+	@Test
+	@DisplayName("여러 밤을 견줄 때는 등급이 같으면 달이 밝은 밤이 질이 높아도 뒤에 온다")
+	void moonlitNightComesLater() {
+		PlaceRecommendation moonlit = of("달밤", noted(RecommendationLevel.GOOD, 70, NightNote.BRIGHT_MOON));
+		PlaceRecommendation dark = of("그믐밤", night(RecommendationLevel.GOOD, 40));
+
+		assertThat(service.rankAcrossNights(List.of(moonlit, dark))).containsExactly(dark, moonlit);
+		assertThat(service.rank(List.of(moonlit, dark))).containsExactly(moonlit, dark);
+	}
+
+	@Test
+	@DisplayName("달이 방해하지 않는 첫 기간은 새벽 2시까지의 절반 이상 달이 없는 밤이 이어지는 동안이다")
+	void firstDarkPeriod() {
+		// 저녁 6시에 어두워져 새벽 2시까지 8시간이고, 절반은 4시간이다
+		List<MoonNight> nights = List.of(
+			moonNight(0, "21:59"), moonNight(1, "22:00"), moonNight(2, "23:30"), moonNight(3, "20:00"),
+			moonNight(4, "23:00"));
+
+		assertThat(service.firstDarkPeriod(nights, LocalTime.of(2, 0), SEOUL))
+			.contains(new DarkPeriod(DATE.plusDays(1), DATE.plusDays(2)));
+		assertThat(service.firstDarkPeriod(nights.subList(0, 1), LocalTime.of(2, 0), SEOUL)).isEmpty();
+	}
+
+	/** 저녁 6시부터 다음 날 아침 6시까지 어둡고, 달이 moonrise에 떠서 아침까지 있는 밤 */
+	private static MoonNight moonNight(int day, String moonrise) {
+		LocalDate date = DATE.plusDays(day);
+		Instant dusk = date.atTime(18, 0).atZone(SEOUL).toInstant();
+		Instant rise = date.atTime(LocalTime.parse(moonrise)).atZone(SEOUL).toInstant();
+		return new MoonNight(date, new NightMoon(0.8, false, rise, null),
+			new TimeSpan(dusk, dusk.plus(Duration.ofHours(12))), List.of(new TimeSpan(dusk, rise)));
+	}
+
+	private static PlaceRecommendation of(String name, NightAssessment night) {
+		return new PlaceRecommendation(place(name, 37.5, 127.0), night, LIGHT, null, ForecastSource.OPEN_METEO, null);
+	}
+
+	private static NightAssessment noted(RecommendationLevel level, double quality, NightNote... notes) {
+		return new NightAssessment(
+			DATE, List.of(), List.of(), null, level, NightPattern.BRIEF_CLEAR, List.of(notes), quality,
+			new NightMoon(0.5, true, null, null));
 	}
 
 	private static PlaceRecommendation on(LocalDate date, RecommendationLevel level) {

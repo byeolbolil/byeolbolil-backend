@@ -45,7 +45,7 @@ public record WeekOutlookResult(
 		@JsonInclude(JsonInclude.Include.NON_EMPTY)
 		List<String> notes,
 		NightRecommendationResponse.Window bestWindow,
-		NightRecommendationResponse.Moon moon,
+		MoonView moon,
 		NightSkyViews.MilkyWay milkyWay,
 		@JsonInclude(JsonInclude.Include.NON_EMPTY)
 		List<NightSkyViews.Event> events,
