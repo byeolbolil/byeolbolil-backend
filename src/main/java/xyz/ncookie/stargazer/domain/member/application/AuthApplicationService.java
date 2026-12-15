@@ -181,7 +181,7 @@ public class AuthApplicationService {
 				return;
 			}
 			subject = "[별볼일] 로그인 안내";
-			body = "이 주소로 이메일 가입한 별볼일 계정은 없습니다. " + String.join(", ", providers)
+			body = "이 주소에는 비밀번호로 로그인하는 별볼일 계정이 없습니다. " + String.join(", ", providers)
 				+ "로 가입한 계정이 있으니 " + String.join(", ", providers) + " 로그인 버튼을 눌러 주세요.\n\n"
 				+ "요청한 적이 없다면 이 메일은 지워도 됩니다.";
 		}

@@ -20,7 +20,7 @@ public enum MediaErrorCode implements ErrorCode {
 	MEDIA_TOO_LARGE(HttpStatus.BAD_REQUEST, "사진은 한 장 3MB, 영상은 50MB까지 올릴 수 있어요."),
 	VIDEO_TOO_LONG(HttpStatus.BAD_REQUEST, "영상은 30초까지 올릴 수 있어요."),
 	MEDIA_NOT_UPLOADED(HttpStatus.BAD_REQUEST, "파일이 아직 올라가지 않았어요."),
-	MEDIA_UPLOAD_MISMATCH(HttpStatus.BAD_REQUEST, "올라간 파일의 크기나 형식이 처음 알린 것과 달라요."),
+	MEDIA_UPLOAD_MISMATCH(HttpStatus.BAD_REQUEST, "올린 파일의 크기나 형식이 맞지 않아요. 다시 올려 주세요."),
 	CANNOT_FLAG_OWN(HttpStatus.BAD_REQUEST, "내가 올린 사진은 신고할 수 없어요."),
 	FLAG_DUPLICATED(HttpStatus.CONFLICT, "이미 신고한 사진이에요."),
 	;

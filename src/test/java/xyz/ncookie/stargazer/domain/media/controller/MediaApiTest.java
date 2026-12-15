@@ -130,7 +130,7 @@ class MediaApiTest extends IntegrationTestSupport {
 		@DisplayName("그 밤에 남긴 후기가 없으면 404다. 후기 없이 사진만 올리지 않는다")
 		void requiresReport() {
 			assertThat(upload(member, photo(null))).hasStatus(404).bodyJson()
-				.extractingPath("$.message").isEqualTo("그 밤에 남긴 후기가 없습니다.");
+				.extractingPath("$.message").isEqualTo("그날 밤에 남긴 후기가 없습니다.");
 		}
 
 		@Test
@@ -366,7 +366,7 @@ class MediaApiTest extends IntegrationTestSupport {
 			mediaStorage.put(thumb, THUMB_SIZE, "image/jpeg");
 
 			assertThat(complete(member, id)).hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("올라간 파일의 크기나 형식이 처음 알린 것과 달라요.");
+				.extractingPath("$.message").isEqualTo("올린 파일의 크기나 형식이 맞지 않아요. 다시 올려 주세요.");
 			assertThat(mediaRepository.findById(id)).isEmpty();
 			assertThat(mediaStorage.contains(main)).isFalse();
 			assertThat(mediaStorage.contains(thumb)).isFalse();
