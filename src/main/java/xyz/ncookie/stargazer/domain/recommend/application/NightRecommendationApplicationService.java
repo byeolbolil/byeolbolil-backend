@@ -261,7 +261,8 @@ public class NightRecommendationApplicationService {
 			.map(place -> {
 				ReachableCell cell = place.cell();
 				LightCondition light = new LightCondition(place.sky().skyBrightness(), place.sky().nearbyRadiance(),
-					null, skyLightDomainService.koreaRankOf(place.sky().skyBrightness()));
+					null, skyLightDomainService.koreaRankOf(cell.latitude(), cell.longitude(),
+					place.sky().skyBrightness()));
 				TravelEstimate travel = TravelEstimator.estimate(latitude, longitude, cell.latitude(), cell.longitude());
 				return DarkerPlacesResponse.Place.of(cell.latitude(), cell.longitude(), travel, place.withinKm(),
 					light, cell.parking(), cell.viewpoint(), cell.smallRoad());
@@ -389,7 +390,7 @@ public class NightRecommendationApplicationService {
 	private LightCondition lightOf(CandidatePlace place) {
 		return skyLightDomainService.findSkyLight(place.latitude(), place.longitude())
 			.map(sky -> new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), place.lightsInView(),
-				skyLightDomainService.koreaRankOf(sky.skyBrightness())))
+				skyLightDomainService.koreaRankOf(place.latitude(), place.longitude(), sky.skyBrightness())))
 			.orElseGet(() -> new LightCondition(null, null, place.lightsInView()));
 	}
 

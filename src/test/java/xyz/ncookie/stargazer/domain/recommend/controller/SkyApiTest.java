@@ -48,6 +48,16 @@ class SkyApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("자료 범위 안이라도 일본 땅이면 하늘 밝기만 주고 국내 순위는 뺀다")
+	void japanHasNoKoreaRank() {
+		// 규슈 기쿠치 북쪽
+		assertThat(sky("33.123", "130.772")).hasStatusOk().bodyJson()
+			.hasPathSatisfying("$.data.skyBrightness", value -> assertThat(value).asNumber().isNotNull())
+			.hasPathSatisfying("$.data.skyClass", value -> assertThat(value).asString().isEqualTo("RURAL"))
+			.doesNotHavePath("$.data.skyRank");
+	}
+
+	@Test
 	@DisplayName("자료가 있는 범위 밖이면 지원 범위 밖으로 400이다")
 	void outsideGrid() {
 		// 도쿄 앞바다. 위도와 경도 자체는 올바르다

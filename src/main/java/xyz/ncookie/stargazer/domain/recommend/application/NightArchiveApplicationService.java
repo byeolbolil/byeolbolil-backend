@@ -105,7 +105,7 @@ public class NightArchiveApplicationService {
 	private LightCondition lightOf(ObservationSpot spot) {
 		return skyLightDomainService.findSkyLight(spot.getLatitude(), spot.getLongitude())
 			.map(sky -> new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), spot.getLightsInView(),
-				skyLightDomainService.koreaRankOf(sky.skyBrightness())))
+				skyLightDomainService.koreaRankOf(spot.getLatitude(), spot.getLongitude(), sky.skyBrightness())))
 			.orElseGet(() -> new LightCondition(null, null, spot.getLightsInView()));
 	}
 

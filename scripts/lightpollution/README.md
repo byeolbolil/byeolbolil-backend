@@ -54,6 +54,9 @@ python terrain.py $DATA/dem $DATA/work/vnl2024_korea.tif $DATA/work/points.csv $
 격자를 다시 만들면 `SkyBrightnessGridTest`의 한국 격자 테스트가 값의 범위를 확인한다. 순위표를 다시 만들면
 `KoreaSkyRankTest`와 `SkyApiTest`의 순위 값도 고친다.
 
+국내 순위는 남한 안의 좌표에만 붙인다. 경계 `src/main/resources/skyglow/south_korea.poly`는 스크립트로 만들지 않고 Geofabrik이
+위 추출본을 자르는 [다각형](https://download.geofabrik.de/asia/south-korea.poly)을 2026-12-16에 받아 그대로 둔 것이다.
+
 접근 격자는 "더 어두운 가까운 곳 찾기"가 쓴다. 하늘 밝기 격자와 칸이 같아야 하므로 격자의 범위나 간격을 바꾸면 다시
 만든다. OSM 추출본을 새로 받아 다시 만들면 `AccessGridTest`와 `DarkerPlacesApiTest`의 값을 고친다. 2026-11-30의
 추출본으로 후보는 99,668칸이고 도로망은 187덩어리(뭍 95,883칸, 제주 2,161칸)였다.
