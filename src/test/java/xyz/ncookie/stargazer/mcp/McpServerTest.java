@@ -142,7 +142,7 @@ class McpServerTest extends IntegrationTestSupport {
 	@DisplayName("결과 카드(MCP Apps)")
 	class Card {
 
-		private static final String URI = "ui://byeolbolil/result-card-v3.html";
+		private static final String URI = "ui://byeolbolil/result-card-v4.html";
 		private static final String MIME_TYPE = "text/html;profile=mcp-app";
 
 		@Test
@@ -279,15 +279,29 @@ class McpServerTest extends IntegrationTestSupport {
 		}
 
 		@Test
-		@DisplayName("좌표로 물으면 이름 없이 그 자리의 주소를 준다")
+		@DisplayName("좌표로 물으면 명소 이름 대신 지역 이름과 그 자리의 주소를 준다")
 		void point() {
 			stubClearNight();
+			externalApi.photonReverseReturns("reverse-anbandegi-20261125.json");
 
 			String result = toolResult("get_week_outlook", "{\"latitude\":37.62633,\"longitude\":128.73942}");
 
 			assertThat((Map<String, Object>) JsonPath.read(result, "$")).doesNotContainKeys("spotId", "name");
+			assertThat((String) JsonPath.read(result, "$.areaName")).isEqualTo("강릉시 왕산면");
 			assertThat((String) JsonPath.read(result, "$.nights[0].url"))
 				.isEqualTo(SITE + "/at/37.6263,128.7394/2026-11-09?ref=mcp");
+		}
+
+		@Test
+		@DisplayName("지역 이름을 찾지 못해도 일곱 밤은 준다")
+		void pointWithoutAreaName() {
+			stubClearNight();
+			externalApi.photonReverseFails();
+
+			String result = toolResult("get_week_outlook", "{\"latitude\":37.62633,\"longitude\":128.73942}");
+
+			assertThat((Map<String, Object>) JsonPath.read(result, "$")).doesNotContainKey("areaName");
+			assertThat((List<String>) JsonPath.read(result, "$.nights[*].date")).hasSize(7);
 		}
 
 		@Test

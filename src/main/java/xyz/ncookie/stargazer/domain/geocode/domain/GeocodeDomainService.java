@@ -137,6 +137,14 @@ public class GeocodeDomainService {
 		return reverse(latitude, longitude, true).flatMap(place -> Optional.ofNullable(place.regionName()));
 	}
 
+	/**
+	 * {@link #findAreaName}과 같은 이름이지만 {@link #findRegionName}처럼 Photon 상한의 토큰이 넉넉할 때만 부른다.
+	 * 이름이 없어도 되는 곳(MCP 결과)이 지도 검색의 몫을 빼앗지 않게 한다.
+	 */
+	public Optional<String> findAreaNameIfSpare(double latitude, double longitude) {
+		return reverse(latitude, longitude, true).map(GeocodePlace::areaName);
+	}
+
 	private Optional<GeocodePlace> reverse(double latitude, double longitude, boolean spareOnly) {
 		// 소수 셋째 자리는 100m쯤이다. 동네 이름을 붙이는 데는 그보다 정밀할 필요가 없다.
 		double cellLatitude = roundToCell(latitude);
