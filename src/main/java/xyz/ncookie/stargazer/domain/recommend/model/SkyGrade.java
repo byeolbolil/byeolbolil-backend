@@ -35,7 +35,7 @@ public enum SkyGrade {
 	static final int DARKER_MAX_RANK = 40;
 
 	/**
-	 * @return 국내 순위를 모르면(하늘 밝기 자료가 없는 곳) null
+	 * @return 국내 순위를 모르면(하늘 밝기 자료가 없는 곳과 남한 밖) null
 	 */
 	public static SkyGrade of(LightCondition light) {
 		Integer rank = light.skyRank();

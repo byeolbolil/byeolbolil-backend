@@ -11,7 +11,7 @@ package xyz.ncookie.stargazer.domain.recommend.model;
  * @param lightsInView   1km보다 먼 곳의 불빛 가운데 지형에 가리지 않고 직접 보이는 양의 지수.
  *                       미리 계산해 둔 명소에만 있고 그 밖에는 null
  * @param skyRank        하늘 밝기가 남한 땅에서 몇 번째 칸으로 어두운지(1~100, 1이 가장 어둡다). 평가에는 쓰지 않고
- *                       화면에 보여 주기만 한다. 하늘 밝기를 모르면 null
+ *                       화면에 보여 주기만 한다. 하늘 밝기를 모르거나 남한 밖이면 null
  */
 public record LightCondition(Double skyBrightness, Double nearbyRadiance, Double lightsInView, Integer skyRank) {
 

@@ -176,7 +176,7 @@ public class NightAlertApplicationService {
 		AlertPlace place = placed.place();
 		return skyLightDomainService.findSkyLight(place.latitude(), place.longitude())
 			.map(sky -> new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), placed.lightsInView(),
-				skyLightDomainService.koreaRankOf(sky.skyBrightness())))
+				skyLightDomainService.koreaRankOf(place.latitude(), place.longitude(), sky.skyBrightness())))
 			.orElseGet(() -> new LightCondition(null, null, placed.lightsInView()));
 	}
 

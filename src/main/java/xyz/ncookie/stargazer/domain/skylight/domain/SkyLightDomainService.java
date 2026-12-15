@@ -15,6 +15,7 @@ import xyz.ncookie.stargazer.domain.skylight.model.DarkerPlace;
 import xyz.ncookie.stargazer.domain.skylight.model.ReachableCell;
 import xyz.ncookie.stargazer.domain.skylight.model.SkyLight;
 import xyz.ncookie.stargazer.domain.skylight.provider.AccessGrid;
+import xyz.ncookie.stargazer.domain.skylight.provider.KoreaArea;
 import xyz.ncookie.stargazer.domain.skylight.provider.KoreaSkyRank;
 import xyz.ncookie.stargazer.domain.skylight.provider.SkyBrightnessGrid;
 
@@ -34,6 +35,7 @@ public class SkyLightDomainService {
 
 	private final SkyBrightnessGrid skyBrightnessGrid;
 	private final KoreaSkyRank koreaSkyRank;
+	private final KoreaArea koreaArea;
 	private final AccessGrid accessGrid;
 
 	/**
@@ -97,9 +99,11 @@ public class SkyLightDomainService {
 	}
 
 	/**
-	 * 하늘 밝기가 남한 땅에서 몇 번째 칸으로 어두운지(1~100). 1이 가장 어둡다.
+	 * 좌표의 하늘 밝기가 남한 땅에서 몇 번째 칸으로 어두운지(1~100). 1이 가장 어둡다.
+	 *
+	 * @return 남한 밖의 좌표면 null. 격자가 덮는 일본과 북한의 땅에는 국내 순위를 말하지 않는다
 	 */
-	public int koreaRankOf(double skyBrightness) {
-		return koreaSkyRank.rankOf(skyBrightness);
+	public Integer koreaRankOf(double lat, double lon, double skyBrightness) {
+		return koreaArea.contains(lat, lon) ? koreaSkyRank.rankOf(skyBrightness) : null;
 	}
 }
