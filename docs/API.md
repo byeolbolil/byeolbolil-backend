@@ -2527,7 +2527,7 @@ JSON 글만 쓴다. 도구 결과(`content[0].text`)는 바뀌지 않았고 `str
 | | |
 |---|---|
 | 도구의 `_meta` | `{"ui":{"resourceUri":"ui://byeolbolil/result-card-v4.html"},"ui/resourceUri":"ui://byeolbolil/result-card-v4.html"}`. 뒤의 키는 명세가 GA 전에 없앤다고 한 예전 이름이다 |
-| 자원 | `resources/list`에 하나, `resources/read`로 HTML 한 장을 준다. `mimeType`은 `text/html;profile=mcp-app` |
+| 자원 | `resources/list`에 하나, `resources/read`로 HTML 한 장을 준다. 번호가 다른 예전 주소(`ui://byeolbolil/{card}.html`)로 읽어도 지금의 카드를 준다. `mimeType`은 `text/html;profile=mcp-app` |
 | 자원의 `_meta` | `{"ui":{"prefersBorder":false}}`. `csp`가 없어 호스트는 명세의 가장 좁은 기본값(밖으로 나가는 요청 없음)으로 띄운다 |
 | 서버 능력 | `initialize`의 `capabilities`에 `resources`가 더해졌다 |
 

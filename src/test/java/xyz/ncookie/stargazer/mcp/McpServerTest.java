@@ -13,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -179,6 +181,20 @@ class McpServerTest extends IntegrationTestSupport {
 			assertThat(contents).containsEntry("uri", URI).containsEntry("mimeType", MIME_TYPE);
 			assertThat((String) contents.get("text")).startsWith("<!DOCTYPE html>").contains("ui/initialize");
 			assertThat((Boolean) JsonPath.read(contents, "$._meta.ui.prefersBorder")).isFalse();
+		}
+
+		@ParameterizedTest
+		@ValueSource(strings = {"result-card", "result-card-v2", "result-card-v3"})
+		@DisplayName("예전 번호의 주소로 물어도 지금의 카드를 그 주소로 준다")
+		void readEarlierVersion(String card) {
+			String uri = "ui://byeolbolil/" + card + ".html";
+
+			Map<String, Object> earlier = JsonPath.read(
+				rpc("resources/read", "{\"uri\":\"" + uri + "\"}"), "$.result.contents[0]");
+
+			String current = JsonPath.read(
+				rpc("resources/read", "{\"uri\":\"" + URI + "\"}"), "$.result.contents[0].text");
+			assertThat(earlier).containsEntry("uri", uri).containsEntry("mimeType", MIME_TYPE).containsEntry("text", current);
 		}
 
 		@Test
