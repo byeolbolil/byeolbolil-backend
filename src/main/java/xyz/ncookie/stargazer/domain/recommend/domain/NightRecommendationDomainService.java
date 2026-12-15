@@ -149,6 +149,16 @@ public class NightRecommendationDomainService {
 	}
 
 	/**
+	 * 한 장소의 여러 밤 가운데 가장 좋은 밤. 장소의 순서를 정할 때와 같은 기준으로 견주고, 똑같이 좋으면 이른 밤이다.
+	 *
+	 * @param nights 한 장소의 밤들. 날짜순
+	 * @return 밤이 없으면 비어 있다
+	 */
+	public Optional<PlaceRecommendation> bestNight(List<PlaceRecommendation> nights) {
+		return rank(nights).stream().findFirst();
+	}
+
+	/**
 	 * 등급이 높은 순, 등급이 같으면 추천 구간의 질이 높은 순으로 늘어놓는다.
 	 *
 	 * 이동 시간은 질과 맞바꾸지 않는다. 맨 앞의 장소는 그 밤에 별이 가장 잘 보이는 곳이어야 하고, 얼마나 먼지는

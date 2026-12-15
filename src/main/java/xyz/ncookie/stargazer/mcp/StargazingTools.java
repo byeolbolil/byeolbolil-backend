@@ -20,6 +20,7 @@ import xyz.ncookie.stargazer.domain.recommend.dto.request.GetNightRecommendation
 import xyz.ncookie.stargazer.domain.recommend.dto.request.GetSkyEventsRequest;
 import xyz.ncookie.stargazer.domain.recommend.dto.request.GetSkyRequest;
 import xyz.ncookie.stargazer.domain.recommend.dto.request.GetWeekOutlookRequest;
+import xyz.ncookie.stargazer.domain.recommend.dto.response.BestNightsResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightRecommendationResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.SkyEventsResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.SkyResponse;
@@ -72,51 +73,66 @@ public class StargazingTools {
 
 	@McpTool(
 		name = RECOMMEND,
-		title = "Best stargazing spots for a night",
-		description = "Ranks curated stargazing spots in South Korea for one night, best first, from the hourly cloud "
-			+ "forecast, darkness hours, moon and light pollution. Each place has a level (STRONG, GOOD, MAYBE, NO) "
+		title = "Where to go stargazing",
+		description = "Answers where to go stargazing. Use it whenever the user asks for places, spots or a "
+			+ "recommendation, including near a city or region (\"이번 주 대전 근처 별 보러 갈 만한 곳\"). Ranks curated "
+			+ "stargazing spots in South Korea, best first, from the hourly cloud forecast, darkness hours, moon and "
+			+ "light pollution. For one night send date only. When the user is open to several nights (this week, "
+			+ "the weekend, sometime soon) also send end_date: each place then comes with its own best night in date. "
+			+ "Each place has a level (STRONG, GOOD, MAYBE, NO) "
 			+ "with a Korean label, the best clear time window, sky darkness grade, moon, Milky Way core visibility "
-			+ "and meteor showers or eclipses that night. If the user's usual departure location is known, pass it as "
-			+ "origin so places get a rough driving time and nearer good places rank higher; otherwise ask once where "
-			+ "they would leave from." + RATING + COMMON,
+			+ "and meteor showers or eclipses that night. Distance does not affect the ranking, so for places near a city or region send its "
+			+ "coordinates as origin together with max_travel_minutes (90 unless the user says otherwise). If no area "
+			+ "is named, use the user's usual departure location as origin when known; otherwise ask once where they "
+			+ "would leave from." + RATING + COMMON,
 		annotations = @McpTool.McpAnnotations(
-			title = "Best stargazing spots for a night",
+			title = "Where to go stargazing",
 			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
 		metaProvider = ResultCard.ToolMeta.class
 	)
 	public CallToolResult recommendStargazingSpots(
 		@McpToolParam(required = false, description = "Evening the night starts, yyyy-MM-dd (Korea time). "
-			+ "Tonight through six days ahead. Default tonight.")
+			+ "Tonight through six days ahead. Default tonight. With end_date, the first evening to consider.")
 		String date,
-		@McpToolParam(required = false, description = "Departure latitude. Send together with origin_longitude.")
+		@McpToolParam(required = false, description = "Last evening to consider, yyyy-MM-dd, inclusive. Send it when "
+			+ "the user is open to several nights: six days ahead for this week, Sunday for the weekend. Later dates "
+			+ "are cut to the last forecast night.")
+		String end_date,
+		@McpToolParam(required = false, description = "Latitude of the departure point, or of the city or "
+			+ "region the user wants to be near. Send together with origin_longitude.")
 		Double origin_latitude,
-		@McpToolParam(required = false, description = "Departure longitude. Send together with origin_latitude.")
+		@McpToolParam(required = false, description = "Longitude of the same point. Send together with "
+			+ "origin_latitude.")
 		Double origin_longitude,
 		@McpToolParam(required = false, description = "Leave out places farther than this many minutes by car. "
-			+ "Only used with an origin.")
+			+ "Only used with an origin. Use 90 for near a city or region.")
 		Integer max_travel_minutes,
 		@McpToolParam(required = false, description = "Number of places to return, 1 to 10. Default 5.")
 		Integer limit
 	) {
 		return support.run(RECOMMEND, () -> {
 			LocalDate night = support.date(date);
+			LocalDate lastNight = support.date(end_date);
 			int size = limit != null ? limit : DEFAULT_LIMIT;
 			support.require(size >= 1 && size <= MAX_LIMIT, "장소 수는 1에서 10 사이여야 합니다.");
 			GetNightRecommendationRequest request = support.validated(new GetNightRecommendationRequest(
 				origin_latitude, origin_longitude, null, null, max_travel_minutes, true));
 
-			NightRecommendationResponse response = nightRecommendationApplicationService.recommend(
-				GetNightRecommendationCommand.from(null, night, request));
-			return recommendResult(response, size);
+			GetNightRecommendationCommand command = GetNightRecommendationCommand.from(null, night, request);
+			return lastNight != null
+				? bestNightsResult(nightRecommendationApplicationService.recommendBestNights(command, lastNight), size)
+				: recommendResult(nightRecommendationApplicationService.recommend(command), size);
 		});
 	}
 
 	@McpTool(
 		name = WEEK_OUTLOOK,
 		title = "Seven-night outlook for one place",
-		description = "Evaluates tonight and the next six nights for one place: a curated spot by spot_id (find it "
-			+ "with search_spots) or any point by latitude and longitude. Use it to answer which night this week is "
-			+ "best for a given place. Nights when a spot's road is closed for winter are left out." + RATING + COMMON,
+		description = "Evaluates tonight and the next six nights for one place the user has already chosen: a curated "
+			+ "spot by spot_id (find it with search_spots) or an exact point by latitude and longitude. It does not "
+			+ "suggest places. When the user asks where to go, even near a city or this week, call "
+			+ "recommend_stargazing_spots instead, and never send a city's or the user's own coordinates here unless "
+			+ "they ask about the sky at that very place. Nights when a spot's road is closed for winter are left out." + RATING + COMMON,
 		annotations = @McpTool.McpAnnotations(
 			title = "Seven-night outlook for one place",
 			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
@@ -126,9 +142,11 @@ public class StargazingTools {
 		@McpToolParam(required = false, description = "Spot id from search_spots or recommend_stargazing_spots. "
 			+ "Do not send with latitude and longitude.")
 		Long spot_id,
-		@McpToolParam(required = false, description = "Latitude of any point. Send together with longitude.")
+		@McpToolParam(required = false, description = "Latitude of the exact point the user asked about. "
+			+ "Send together with longitude.")
 		Double latitude,
-		@McpToolParam(required = false, description = "Longitude of any point. Send together with latitude.")
+		@McpToolParam(required = false, description = "Longitude of the exact point the user asked about. "
+			+ "Send together with latitude.")
 		Double longitude
 	) {
 		return support.run(WEEK_OUTLOOK, () -> {
@@ -234,13 +252,11 @@ public class StargazingTools {
 		List<NightRecommendationResponse.Place> top = response.places().stream().limit(size).toList();
 		NightRecommendationResponse.Place first = top.isEmpty() ? null : top.get(0);
 		List<RecommendSpotsResult.Place> places = IntStream.range(0, top.size())
-			.mapToObj(index -> placeOf(index + 1, top.get(index), night))
-			.toList();
-		List<RecommendSpotsResult.ClosedPlace> closed = response.closedPlaces().stream()
-			.map(place -> new RecommendSpotsResult.ClosedPlace(place.name(), place.closedFrom(), place.closedUntil()))
+			.mapToObj(index -> placeOf(index + 1, null, top.get(index), night))
 			.toList();
 		return new RecommendSpotsResult(
 			response.date(),
+			null,
 			response.candidateCount(),
 			response.evaluatedCount(),
 			response.excludedByTravelCount(),
@@ -248,14 +264,49 @@ public class StargazingTools {
 			first != null ? first.forecastIssuedAt() : null,
 			LevelRating.SCALE,
 			places,
-			closed,
+			closedOf(response.closedPlaces()),
 			links.home()
 		);
 	}
 
-	private RecommendSpotsResult.Place placeOf(int rank, NightRecommendationResponse.Place place, LocalDate night) {
+	private RecommendSpotsResult bestNightsResult(BestNightsResponse response, int size) {
+		List<BestNightsResponse.Pick> top = response.picks().stream().limit(size).toList();
+		NightRecommendationResponse.Place first = top.isEmpty() ? null : top.get(0).place();
+		List<RecommendSpotsResult.Place> places = IntStream.range(0, top.size())
+			.mapToObj(index -> placeOf(index + 1, top.get(index).date(), top.get(index).place(),
+				LocalDate.parse(top.get(index).date())))
+			.toList();
+		return new RecommendSpotsResult(
+			response.startDate(),
+			response.endDate(),
+			response.candidateCount(),
+			response.evaluatedCount(),
+			response.excludedByTravelCount(),
+			first != null ? first.forecastSource() : null,
+			first != null ? first.forecastIssuedAt() : null,
+			LevelRating.SCALE,
+			places,
+			closedOf(response.closedPlaces()),
+			links.home()
+		);
+	}
+
+	private static List<RecommendSpotsResult.ClosedPlace> closedOf(List<NightRecommendationResponse.ClosedPlace> places) {
+		return places.stream()
+			.map(place -> new RecommendSpotsResult.ClosedPlace(place.name(), place.closedFrom(), place.closedUntil()))
+			.toList();
+	}
+
+	/**
+	 * @param bestDate 여러 밤을 물었을 때 결과에 적을 그 장소의 밤. 하룻밤이면 null
+	 * @param night    웹 화면 주소에 넣을 밤
+	 */
+	private RecommendSpotsResult.Place placeOf(
+		int rank, String bestDate, NightRecommendationResponse.Place place, LocalDate night
+	) {
 		return new RecommendSpotsResult.Place(
 			rank,
+			bestDate,
 			place.spotId(),
 			place.name(),
 			place.address(),

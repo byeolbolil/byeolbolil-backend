@@ -29,6 +29,7 @@ import xyz.ncookie.stargazer.domain.recommend.application.dto.GetSkyEventsComman
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetWeekOutlookCommand;
 import xyz.ncookie.stargazer.domain.recommend.domain.NightRecommendationDomainService;
 import xyz.ncookie.stargazer.domain.recommend.domain.NightSkyDomainService;
+import xyz.ncookie.stargazer.domain.recommend.dto.response.BestNightsResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.DarkerPlacesResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.MoonCalendarResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightRecommendationResponse;
@@ -131,7 +132,7 @@ public class NightRecommendationApplicationService {
 		List<CandidatePlace> candidates = all.stream()
 			.filter(place -> !place.isClosedOn(date))
 			.toList();
-		List<NightRecommendationResponse.ClosedPlace> closedPlaces = closedPlaces(all, date, command);
+		List<NightRecommendationResponse.ClosedPlace> closedPlaces = closedPlaces(all, List.of(date), command);
 
 		// 외부 호출인 예보를 병렬로 받는다.
 		List<CompletableFuture<Optional<PlaceRecommendation>>> futures = new ArrayList<>();
@@ -170,6 +171,68 @@ public class NightRecommendationApplicationService {
 			places,
 			closedPlaces
 		);
+	}
+
+	/**
+	 * 첫 밤부터 마지막 밤까지 가운데 장소마다 가장 좋은 밤을 골라, 그 밤끼리 견주어 장소를 늘어놓는다.
+	 * "이번 주에 갈 만한 곳"처럼 밤을 정하지 않고 장소를 묻는 말에 답한다. 후보와 순서는 밤 추천과 같은 규칙이다.
+	 *
+	 * @param requested date가 첫 밤이고, null이면 오늘 밤이다
+	 * @param lastNight 마지막 밤. 예보가 닿지 않는 밤이면 닿는 마지막 밤까지만 본다
+	 */
+	@Transactional(readOnly = true)
+	public BestNightsResponse recommendBestNights(GetNightRecommendationCommand requested, LocalDate lastNight) {
+		GetNightRecommendationCommand command = withSupportedOrigin(requested);
+		LocalDate tonight = tonight();
+		LocalDate start = (command.date() != null) ? command.date() : tonight;
+		LocalDate lastSelectable = tonight.plusDays(SELECTABLE_DAYS - 1);
+		if (start.isBefore(tonight) || start.isAfter(lastSelectable)) {
+			throw new RecommendException(RecommendErrorCode.DATE_OUT_OF_RANGE);
+		}
+		if (lastNight.isBefore(start)) {
+			throw new RecommendException(RecommendErrorCode.END_BEFORE_START);
+		}
+		LocalDate end = lastNight.isAfter(lastSelectable) ? lastSelectable : lastNight;
+		List<LocalDate> dates = start.datesUntil(end.plusDays(1)).toList();
+
+		// 하룻밤이라도 길이 열리면 후보로 두고, 막힌 밤만 평가에서 뺀다
+		List<CandidatePlace> all = candidates(command.memberId());
+		List<CandidatePlace> candidates = all.stream()
+			.filter(place -> !dates.stream().allMatch(place::isClosedOn))
+			.toList();
+
+		List<CompletableFuture<Optional<PlaceRecommendation>>> futures = new ArrayList<>();
+		for (CandidatePlace place : candidates) {
+			LightCondition light = lightOf(place);
+			futures.add(CompletableFuture.supplyAsync(
+				() -> evaluateBestNight(place, dates, light, command), recommendTaskExecutor));
+		}
+		List<PlaceRecommendation> evaluated = futures.stream()
+			.map(CompletableFuture::join)
+			.flatMap(Optional::stream)
+			.toList();
+		List<PlaceRecommendation> withinReach = evaluated.stream()
+			.filter(recommendation -> nightRecommendationDomainService.isWithinReach(
+				recommendation.travel(), command.maxTravelMinutes()))
+			.toList();
+
+		Map<LocalDate, List<SkyEvent>> events = skyEventDomainService.findBetween(start, end.plusDays(1)).stream()
+			.collect(Collectors.groupingBy(SkyEvent::night));
+		List<BestNightsResponse.Pick> picks = nightRecommendationDomainService.rank(withinReach).stream()
+			.map(recommendation -> {
+				LocalDate date = recommendation.night().date();
+				return new BestNightsResponse.Pick(date.toString(), NightRecommendationResponse.Place.of(
+					recommendation,
+					nightSkyDomainService.nightSky(
+						recommendation.place().latitude(), recommendation.place().longitude(), date, ZONE,
+						events.getOrDefault(date, List.of())),
+					ZONE,
+					command.detail()));
+			})
+			.toList();
+
+		return new BestNightsResponse(start.toString(), end.toString(), candidates.size(), evaluated.size(),
+			evaluated.size() - withinReach.size(), picks, closedPlaces(all, dates, command));
 	}
 
 	/**
@@ -458,12 +521,12 @@ public class NightRecommendationApplicationService {
 		return places;
 	}
 
-	/** 그 밤에 길이 막힌 명소 가운데 이동 시간 한도 안의 곳. 예보를 받지 않으므로 이동 추정만 계산한다 */
+	/** 그 밤들 내내 길이 막힌 명소 가운데 이동 시간 한도 안의 곳. 예보를 받지 않으므로 이동 추정만 계산한다 */
 	private List<NightRecommendationResponse.ClosedPlace> closedPlaces(
-		List<CandidatePlace> places, LocalDate date, GetNightRecommendationCommand command
+		List<CandidatePlace> places, List<LocalDate> dates, GetNightRecommendationCommand command
 	) {
 		return places.stream()
-			.filter(place -> place.isClosedOn(date))
+			.filter(place -> dates.stream().allMatch(place::isClosedOn))
 			.map(place -> Map.entry(place, Optional.ofNullable(nightRecommendationDomainService.travelTo(
 				place, command.originLatitude(), command.originLongitude()))))
 			.filter(entry -> nightRecommendationDomainService.isWithinReach(
@@ -520,6 +583,25 @@ public class NightRecommendationApplicationService {
 			return nightRecommendationDomainService.evaluate(
 				place, date, ZONE, light, forecast,
 				command.originLatitude(), command.originLongitude(), command.policy());
+		} catch (WeatherException e) {
+			log.warn("예보를 받지 못해 추천에서 뺍니다. place={}", place.name());
+			return Optional.empty();
+		}
+	}
+
+	/** 한 장소의 예보를 한 번 받아 길이 열린 밤을 모두 평가하고 가장 좋은 밤을 고른다. 예보를 받지 못하면 뺀다 */
+	private Optional<PlaceRecommendation> evaluateBestNight(
+		CandidatePlace place, List<LocalDate> dates, LightCondition light, GetNightRecommendationCommand command
+	) {
+		try {
+			WeatherForecast forecast = weatherDomainService.getHourlyForecast(place.latitude(), place.longitude());
+			return nightRecommendationDomainService.bestNight(dates.stream()
+				.filter(date -> !place.isClosedOn(date))
+				.map(date -> nightRecommendationDomainService.evaluate(
+					place, date, ZONE, light, forecast,
+					command.originLatitude(), command.originLongitude(), command.policy()))
+				.flatMap(Optional::stream)
+				.toList());
 		} catch (WeatherException e) {
 			log.warn("예보를 받지 못해 추천에서 뺍니다. place={}", place.name());
 			return Optional.empty();
