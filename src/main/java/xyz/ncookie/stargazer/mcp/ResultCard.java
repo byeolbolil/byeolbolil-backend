@@ -29,6 +29,7 @@ public class ResultCard {
 	// 호스트(claude.ai)는 이 주소로 HTML을 오래 붙들어, 커넥터를 다시 연결해도 예전 카드를 그린다.
 	// result-card.html의 모양을 바꾸면 주소의 번호를 올린다
 	static final String URI = "ui://byeolbolil/result-card-v4.html";
+	static final String ANY_VERSION_URI = "ui://byeolbolil/{card}.html";
 	static final String MIME_TYPE = "text/html;profile=mcp-app";
 	static final String PATH = "mcp/ui/result-card.html";
 
@@ -51,8 +52,28 @@ public class ResultCard {
 		metaProvider = ResourceMeta.class
 	)
 	public ReadResourceResult read() {
+		return contentsOf(URI);
+	}
+
+	/**
+	 * 번호가 다른 주소로 물어도 지금의 카드를 준다. 호스트가 도구 목록을 붙들고 있으면 번호를 올린 뒤에도 예전 주소로
+	 * 물어 오는데, 그때 없는 자원이라고 답하면 카드가 뜨지 않는다. 이 서버의 화면은 카드 하나뿐이라 이름은 가리지 않는다.
+	 */
+	@McpResource(
+		uri = ANY_VERSION_URI,
+		name = "result_card_any_version",
+		title = "별볼일 결과 카드",
+		description = "The current result card, served for addresses of earlier versions (MCP Apps).",
+		mimeType = MIME_TYPE,
+		metaProvider = ResourceMeta.class
+	)
+	public ReadResourceResult readAnyVersion(String card) {
+		return contentsOf(ANY_VERSION_URI.replace("{card}", card));
+	}
+
+	private ReadResourceResult contentsOf(String uri) {
 		return ReadResourceResult.builder(List.of(
-			TextResourceContents.builder(URI, html).mimeType(MIME_TYPE).meta(ResourceMeta.META).build()
+			TextResourceContents.builder(uri, html).mimeType(MIME_TYPE).meta(ResourceMeta.META).build()
 		)).build();
 	}
 
