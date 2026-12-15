@@ -59,10 +59,11 @@ body {
 h1, h2, p, ol { margin: 0; padding: 0; }
 ol { list-style: none; }
 .card { border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; }
-.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px 10px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 10px; }
 .title { font-size: 15px; font-weight: 600; }
-.brand { flex: none; font-size: 12px; color: var(--ink-3); }
-.sub { padding: 0 14px 10px; margin-top: -6px; font-size: 13px; color: var(--ink-2); }
+.logo { flex: none; display: block; height: 24px; width: auto; color: var(--ink); }
+.logo-star { fill: var(--star); }
+.sub { padding: 0 14px 10px; margin-top: -8px; font-size: 13px; color: var(--ink-2); }
 .message { padding: 4px 14px 14px; font-size: 14px; color: var(--ink-2); }
 .row {
   display: grid; grid-template-columns: 18px 1fr auto; column-gap: 10px; align-items: center;
@@ -108,6 +109,16 @@ ol { list-style: none; }
 <main id="app" class="card" aria-live="polite">
   <p class="message">불러오는 중</p>
 </main>
+<template id="logo">
+<svg class="logo" viewBox="14 4 252 88" role="img" aria-label="별볼일">
+<g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M22 14 V46 H44 V14 M22 32 H44 M74 12 V50 M58 25 H74 M58 37 H74 M24 60 H74 V72 H26 V84 H76"/>
+<g transform="translate(92 0)"><path d="M26 10 V30 H56 V10 M26 20 H56 M18 50 H82 M24 62 H74 V73 H26 V84 H76 M50 50 L64 40"/><path d="M62 41.5 L69 36.5" stroke-width="11" stroke-linecap="butt"/></g>
+<g transform="translate(184 0)"><circle cx="36" cy="30" r="15"/><path d="M74 10 V50 M24 62 H74 V73 H26 V84 H76"/></g>
+</g>
+<path class="logo-star" transform="translate(92 0)" d="M84 15 Q85.4 20.6 91 22 Q85.4 23.4 84 29 Q82.6 23.4 77 22 Q82.6 20.6 84 15 Z"/>
+</svg>
+</template>
 <script>
 (function () {
   "use strict";
@@ -289,10 +300,18 @@ ol { list-style: none; }
     return province + " " + district;
   }
 
+  /** 좌표로 물은 자리의 이름. "대전광역시"는 "대전 근처", "강릉시 왕산면"은 그대로 "강릉시 왕산면 근처" */
+  function nearText(areaName) {
+    if (!areaName) return "";
+    var words = areaName.trim().split(/\s+/);
+    words[0] = PROVINCE_SHORT[words[0]] || words[0];
+    return words.join(" ") + " 근처";
+  }
+
   function skyRankText(skyRank) {
     if (typeof skyRank !== "number") return "";
     if (skyRank <= 50) return "국내 상위 " + skyRank + "%의 어두운 하늘이에요";
-    return "국내 땅의 " + (skyRank - 1) + "%가 이곳보다 어두워요";
+    return "하늘이 밝은 편이에요. 국내 땅의 " + (skyRank - 1) + "%가 더 어두워요";
   }
 
   function whenText(item) {
@@ -335,7 +354,7 @@ ol { list-style: none; }
   function header(title) {
     var top = el("div", "top");
     top.appendChild(el("h1", "title", title));
-    top.appendChild(el("span", "brand", "별볼일"));
+    top.appendChild(document.getElementById("logo").content.firstElementChild.cloneNode(true));
     app.appendChild(top);
   }
 
@@ -434,7 +453,7 @@ ol { list-style: none; }
       data.places.forEach(function (place) {
         var item = el("li");
         var meta = [regionOf(place.address), travelText(place.travel)].filter(Boolean).join(" · ");
-        item.appendChild(row("row", el("span", "num", String(place.rank)), place.name || "고른 자리",
+        item.appendChild(row("row", el("span", "num", String(place.rank)), place.name || "이름 없는 명소",
           place.levelLabel + " · " + whenText(place), meta, noteLine(place.notes), place));
         list.appendChild(item);
       });
@@ -447,9 +466,12 @@ ol { list-style: none; }
 
   function renderWeek(data) {
     clear();
-    header(data.name || "고른 자리의 일곱 밤");
-    var meta = [regionOf(data.address), skyRankText(data.skyRank)].filter(Boolean).join(" · ");
-    if (meta) app.appendChild(el("p", "sub", meta));
+    var place = data.name || nearText(data.areaName);
+    header(place || "앞으로 7일 밤하늘");
+    var about = [regionOf(data.address), place ? "앞으로 7일 밤하늘" : ""].filter(Boolean).join(" · ");
+    if (about) app.appendChild(el("p", "sub", about));
+    var sky = skyRankText(data.skyRank);
+    if (sky) app.appendChild(el("p", "sub", sky));
     if (data.closedFrom && data.closedUntil) {
       app.appendChild(el("p", "sub warn", monthDay(data.closedFrom) + "부터 " + monthDay(data.closedUntil) + "까지 길이 막혀요"));
     }

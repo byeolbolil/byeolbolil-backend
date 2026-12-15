@@ -28,7 +28,7 @@ public class ResultCard {
 
 	// 호스트(claude.ai)는 이 주소로 HTML을 오래 붙들어, 커넥터를 다시 연결해도 예전 카드를 그린다.
 	// result-card.html의 모양을 바꾸면 주소의 번호를 올린다
-	static final String URI = "ui://byeolbolil/result-card-v3.html";
+	static final String URI = "ui://byeolbolil/result-card-v4.html";
 	static final String MIME_TYPE = "text/html;profile=mcp-app";
 	static final String PATH = "mcp/ui/result-card.html";
 

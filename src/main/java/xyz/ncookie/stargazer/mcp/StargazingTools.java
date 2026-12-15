@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import lombok.RequiredArgsConstructor;
+import xyz.ncookie.stargazer.domain.geocode.application.GeocodeApplicationService;
 import xyz.ncookie.stargazer.domain.recommend.application.NightRecommendationApplicationService;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetNightRecommendationCommand;
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetSkyCommand;
@@ -65,6 +66,7 @@ public class StargazingTools {
 
 	private final NightRecommendationApplicationService nightRecommendationApplicationService;
 	private final ObservationSpotApplicationService observationSpotApplicationService;
+	private final GeocodeApplicationService geocodeApplicationService;
 	private final McpToolSupport support;
 	private final SiteLinks links;
 
@@ -298,6 +300,8 @@ public class StargazingTools {
 			place.spotId(),
 			place.name(),
 			place.address(),
+			place.spotId() != null ? null
+				: geocodeApplicationService.areaNameIfAvailable(place.latitude(), place.longitude()).orElse(null),
 			place.kind(),
 			place.latitude(),
 			place.longitude(),
