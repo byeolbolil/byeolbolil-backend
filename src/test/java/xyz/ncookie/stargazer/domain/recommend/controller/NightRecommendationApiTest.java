@@ -134,7 +134,7 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 		}
 
 		@Test
-		@DisplayName("꼭 가볼 만한 곳 여섯, 가볼 만한 곳 하나, 잠깐 볼 수 있는 곳 하나 순으로 나온다")
+		@DisplayName("꼭 가볼 만한 곳 넷, 가볼 만한 곳 셋, 잠깐 볼 수 있는 곳 하나 순으로 나온다")
 		void order() {
 			// 이동 시간은 순서에 넣지 않는다. 4시간 50분 거리인 영양이 하늘이 가장 어둡고(하늘 밝기 1.5) 구름도 적어서
 			// 맨 앞이고, 같은 등급 안에서는 추천 시간의 하늘이 좋은 순서다.
@@ -147,13 +147,13 @@ class NightRecommendationApiTest extends IntegrationTestSupport {
 				"영양 반딧불이생태공원",
 				"화천 조경철천문대",
 				"함백산 만항재",
+				"강릉 안반데기",
 				"호명호수",
 				"양평 벗고개",
-				"강릉 안반데기",
 				"신두리 해안사구",
 				"우리집 옥상"
 			);
-			assertThat(levels).containsExactly("STRONG", "STRONG", "STRONG", "STRONG", "STRONG", "STRONG", "GOOD", "MAYBE");
+			assertThat(levels).containsExactly("STRONG", "STRONG", "STRONG", "STRONG", "GOOD", "GOOD", "GOOD", "MAYBE");
 		}
 
 		@Test

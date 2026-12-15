@@ -306,9 +306,9 @@ class NightAssessmentEngineTest {
 	class Level {
 
 		@Test
-		@DisplayName("새벽 2시 전에 맑은 시간이 3시간 이어지면 꼭 가볼 만해요")
+		@DisplayName("새벽 2시 전에 3시간 넘게 이어서 맑고 밤의 절반 넘게 맑으면 꼭 가볼 만해요")
 		void strong() {
-			NightAssessment night = assess(60, 0, 0, 0, 60, 60, 60, 60, 60, 60, 60, 60, 60);
+			NightAssessment night = assess(60, 0, 0, 0, 0, 0, 0, 60, 60, 60, 60, 60, 60);
 
 			assertThat(night.level()).isEqualTo(RecommendationLevel.STRONG);
 			assertThat(night.notes()).isEmpty();
@@ -344,8 +344,8 @@ class NightAssessmentEngineTest {
 		@Test
 		@DisplayName("3시간이 맑아도 새벽 2시에 걸치면 그 전의 시간만 세어 가볼 만해요가 된다")
 		void windowAcrossPreferredTime() {
-			// 자정부터 새벽 4시까지 맑다. 새벽 2시 전은 2시간이다.
-			NightAssessment night = assess(60, 60, 60, 60, 60, 60, 0, 0, 0, 0, 60, 60, 60);
+			// 자정부터 아침까지 맑다. 새벽 2시 전은 2시간이다.
+			NightAssessment night = assess(60, 60, 60, 60, 60, 60, 0, 0, 0, 0, 0, 0, 0);
 
 			assertThat(night.level()).isEqualTo(RecommendationLevel.GOOD);
 			assertThat(night.notes()).doesNotContain(NightNote.CLEARS_LATE);
@@ -364,7 +364,8 @@ class NightAssessmentEngineTest {
 		@Test
 		@DisplayName("설정에서 기준 시간을 2시간으로 낮추면 2시간으로도 꼭 가볼 만해요가 된다")
 		void customMinClearHours() {
-			NightAssessment night = assess(DARK_SKY, clouds(60, 0, 0, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60),
+			// 자정부터 아침까지 맑다. 새벽 2시 전은 2시간이다.
+			NightAssessment night = assess(DARK_SKY, clouds(60, 60, 60, 60, 60, 60, 0, 0, 0, 0, 0, 0, 0),
 				new RecommendationPolicy(2, LocalTime.of(2, 0)));
 
 			assertThat(night.level()).isEqualTo(RecommendationLevel.STRONG);
@@ -382,6 +383,82 @@ class NightAssessmentEngineTest {
 	}
 
 	@Nested
+	@DisplayName("추천 시간 밖의 구름")
+	class CloudyRest {
+
+		@Test
+		@DisplayName("초저녁 3시간만 맑고 나머지가 흐리면 별 보기 좋아요까지만 준다")
+		void clearLessThanHalf() {
+			NightAssessment night = assess(60, 0, 0, 0, 60, 60, 60, 60, 60, 60, 60, 60, 60);
+
+			assertThat(night.level()).isEqualTo(RecommendationLevel.GOOD);
+			assertThat(night.notes()).containsExactly(NightNote.CLOUDY_REST);
+		}
+
+		@Test
+		@DisplayName("밤 9시부터 자정까지만 맑고 앞뒤가 모두 흐리면 별 보기 아쉬워요까지만 준다")
+		void briefClearBetweenClouds() {
+			// 2026-12-17 제천 옥순대교의 모양이다.
+			NightAssessment night = assess(60, 60, 60, 0, 0, 0, 60, 60, 60, 60, 60, 60, 60);
+
+			assertThat(night.bestWindow()).isEqualTo(window(DATE, 21, DATE.plusDays(1), 0));
+			assertThat(night.level()).isEqualTo(RecommendationLevel.MAYBE);
+			assertThat(night.notes()).containsExactly(NightNote.CLOUDY_REST);
+		}
+
+		@Test
+		@DisplayName("절반 넘게 맑아도 앞뒤가 모두 흐리면 별 보기 좋아요까지만 준다")
+		void longClearBetweenClouds() {
+			NightAssessment night = assess(60, 60, 0, 0, 0, 0, 0, 0, 0, 60, 60, 60, 60);
+
+			assertThat(night.level()).isEqualTo(RecommendationLevel.GOOD);
+			assertThat(night.notes()).containsExactly(NightNote.CLOUDY_REST);
+		}
+
+		@ParameterizedTest(name = "어두운 열 시간 가운데 {0}시간 맑음 → {1}")
+		@CsvSource({"5, STRONG", "4, GOOD"})
+		@DisplayName("맑은 시간이 정확히 절반이면 낮추지 않는다")
+		void halfIsEnough(int clearHours, RecommendationLevel expected) {
+			// 저녁 7시부터 새벽 5시까지의 예보만 있어서 어두운 칸이 열 개다.
+			int[] clouds = new int[11];
+			Arrays.fill(clouds, 60);
+			Arrays.fill(clouds, 1, 1 + clearHours, 0);
+
+			assertThat(assess(clouds).level()).isEqualTo(expected);
+		}
+
+		@Test
+		@DisplayName("나뉘어 있는 맑은 구간도 절반을 셀 때 합친다")
+		void countsEveryClearWindow() {
+			// 초저녁 3시간과 새벽 3시간이 맑다. 열한 시간 가운데 여섯 시간이다.
+			NightAssessment night = assess(20, 15, 10, 25, 60, 80, 80, 70, 40, 20, 10, 10, 15);
+
+			assertThat(night.level()).isEqualTo(RecommendationLevel.STRONG);
+			assertThat(night.notes()).isEmpty();
+		}
+
+		@Test
+		@DisplayName("짧아서 이미 별 보기 아쉬워요인 밤에는 구름 주의를 붙이지 않는다")
+		void noNoteWhenNotLowered() {
+			NightAssessment night = assess(60, 60, 60, 0, 60, 60, 60, 60, 60, 60, 60, 60, 60);
+
+			assertThat(night.level()).isEqualTo(RecommendationLevel.MAYBE);
+			assertThat(night.notes()).isEmpty();
+		}
+
+		@Test
+		@DisplayName("구름으로 낮춘 등급에서 밝은 달이 한 단계 더 낮춘다")
+		void moonLowersFurther() {
+			sky.moonUpFrom(18, 24).moonPhaseAngle(0);
+
+			NightAssessment night = assess(60, 0, 0, 0, 60, 60, 60, 60, 60, 60, 60, 60, 60);
+
+			assertThat(night.level()).isEqualTo(RecommendationLevel.MAYBE);
+			assertThat(night.notes()).containsExactly(NightNote.CLOUDY_REST, NightNote.BRIGHT_MOON);
+		}
+	}
+
+	@Nested
 	@DisplayName("달")
 	class Moon {
 
@@ -390,7 +467,7 @@ class NightAssessmentEngineTest {
 		void brightMoonLowersLevel() {
 			sky.moonUpFrom(18, 24).moonPhaseAngle(0);
 
-			NightAssessment night = assess(60, 0, 0, 0, 60, 60, 60, 60, 60, 60, 60, 60, 60);
+			NightAssessment night = assess(60, 0, 0, 0, 0, 0, 0, 60, 60, 60, 60, 60, 60);
 
 			assertThat(night.level()).isEqualTo(RecommendationLevel.GOOD);
 			assertThat(night.notes()).containsExactly(NightNote.BRIGHT_MOON);
@@ -399,10 +476,10 @@ class NightAssessmentEngineTest {
 		@Test
 		@DisplayName("달이 추천 구간의 절반보다 짧게 떠 있으면 내리지 않는다")
 		void moonUpLessThanHalf() {
-			// 추천 구간은 저녁 7시부터 밤 10시까지 3시간, 달은 저녁 8시에 진다.
-			sky.moonUpFrom(18, 20).moonPhaseAngle(0);
+			// 추천 구간은 저녁 7시부터 새벽 1시까지 6시간, 달은 밤 9시에 진다.
+			sky.moonUpFrom(18, 21).moonPhaseAngle(0);
 
-			NightAssessment night = assess(60, 0, 0, 0, 60, 60, 60, 60, 60, 60, 60, 60, 60);
+			NightAssessment night = assess(60, 0, 0, 0, 0, 0, 0, 60, 60, 60, 60, 60, 60);
 
 			assertThat(night.level()).isEqualTo(RecommendationLevel.STRONG);
 			assertThat(night.notes()).isEmpty();
@@ -417,7 +494,7 @@ class NightAssessmentEngineTest {
 		void brightnessThreshold(double phaseAngle, RecommendationLevel expected) {
 			sky.moonUpFrom(18, 24).moonPhaseAngle(phaseAngle);
 
-			NightAssessment night = assess(60, 0, 0, 0, 60, 60, 60, 60, 60, 60, 60, 60, 60);
+			NightAssessment night = assess(60, 0, 0, 0, 0, 0, 0, 60, 60, 60, 60, 60, 60);
 
 			assertThat(night.level()).isEqualTo(expected);
 		}

@@ -156,7 +156,7 @@ public record NightRecommendationResponse(
 		String level,
 		@Schema(description = "밤 패턴. CLEAR_ALL_NIGHT, CLEAR_EARLY, CLEARS_LATE, CLEARS_AGAIN, BRIEF_CLEAR, CLOUDY_ALL_NIGHT")
 		String pattern,
-		@Schema(description = "주의 사항. CLEARS_LATE, BRIGHT_MOON, CITY_LIGHTS, LIGHTS_IN_VIEW, DEW")
+		@Schema(description = "주의 사항. CLOUDY_REST, CLEARS_LATE, BRIGHT_MOON, CITY_LIGHTS, LIGHTS_IN_VIEW, DEW")
 		List<String> notes,
 		@Schema(description = "추천 시간대. 맑은 시간이 없으면 빠진다")
 		Window bestWindow,
