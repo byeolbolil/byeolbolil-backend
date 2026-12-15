@@ -235,6 +235,22 @@ class NightRecommendationDomainServiceTest {
 		assertThat(service.travelTo(place, 37.0, 127.0).minutes()).isEqualTo(145);
 	}
 
+	@Test
+	@DisplayName("한 장소의 가장 좋은 밤은 등급, 질의 순서로 고르고 똑같으면 이른 밤이다")
+	void bestNight() {
+		PlaceRecommendation cloudy = on(DATE, RecommendationLevel.NO);
+		PlaceRecommendation good = on(DATE.plusDays(1), RecommendationLevel.GOOD);
+		PlaceRecommendation sameLater = on(DATE.plusDays(2), RecommendationLevel.GOOD);
+
+		assertThat(service.bestNight(List.of(cloudy, good, sameLater))).contains(good);
+		assertThat(service.bestNight(List.of())).isEmpty();
+	}
+
+	private static PlaceRecommendation on(LocalDate date, RecommendationLevel level) {
+		return new PlaceRecommendation(
+			place("안반데기", 37.5, 127.0), night(date, level), LIGHT, null, ForecastSource.OPEN_METEO, null);
+	}
+
 	private void engineReturns(NightAssessment night) {
 		when(engine.assess(anyDouble(), anyDouble(), any(), any(), any(), any(), any())).thenReturn(Optional.of(night));
 	}
