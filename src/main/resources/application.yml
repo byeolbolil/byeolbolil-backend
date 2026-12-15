@@ -128,6 +128,14 @@ geocode:
 client:
     redirect-base-url: ${CLIENT_REDIRECT_BASE_URL}
 
+# 제공자가 보내는 연결 해제 알림(docs/API.md "제공자의 연결 해제 알림"). 네이버는 위의 client id와 secret으로 검증한다.
+# 카카오는 대표 어드민 키를 헤더에 실어 보내고, 키가 비어 있으면 카카오 웹훅을 모두 거절한다.
+# 앱 ID는 비어 있으면 보지 않는다
+provider-unlink:
+    kakao:
+        admin-key: ${KAKAO_ADMIN_KEY:}
+        app-id: ${KAKAO_APP_ID:}
+
 # 가입 인증 메일. 키가 비어 있으면 보내지 않고 로그에만 남긴다(로컬 개발용)
 mail:
     from: ${MAIL_FROM:별볼일 <noreply@byeolbolil.com>}

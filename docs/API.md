@@ -36,6 +36,7 @@
 15. [좋은 밤 알림](#15-좋은-밤-알림)
 16. [MCP 서버](#16-mcp-서버)
 17. [방문과 도구 호출 세기](#17-방문과-도구-호출-세기)
+18. [제공자의 연결 해제 알림](#18-제공자의-연결-해제-알림)
 
 ## 1. 기본 규칙
 
@@ -2073,6 +2074,10 @@ POST /api/v1/members/me/withdrawal-ticket
 다른 기기에 남은 로그인도 바로 끊긴다. 그 기기는 다음에 재발급할 때 401을 받는다. 만료되지 않은 액세스 토큰으로 내 정보를
 부르면 404다.
 
+소셜 회원이 앱이 아니라 카카오나 네이버의 설정에서 연결을 끊으면 바로 지우지 않고 30일 동안 둔다. 그동안 모든 기기의
+로그인이 끊기고(재발급 401), 후기와 사진, 공개 프로필이 남에게 보이지 않는다. 같은 계정으로 다시 로그인하면 그대로 이어지고,
+30일이 지나면 위의 탈퇴와 같은 것을 지운다. 자세한 것은 [18장](#18-제공자의-연결-해제-알림)에 있다.
+
 ### 장비 묶음
 
 사진을 올릴 때 고르는 내 장비 묶음이다. "S24 Ultra 맨손", "A7M4 + 14mm f/1.8 + 삼각대" 같은 것을 한 사람이 20개까지
@@ -2301,6 +2306,7 @@ POST /api/v1/auth/logout
 | 푸시 구독, 알림 설정 | [`AlertApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/alert/controller/AlertApiTest.java) |
 | 알림 실행과 본문 | [`NightAlertRunTest`](../src/test/java/xyz/ncookie/stargazer/domain/alert/application/NightAlertRunTest.java) |
 | 방문 세기, 하루 집계 | [`VisitApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/usage/controller/VisitApiTest.java) |
+| 제공자의 연결 해제 알림 | [`ProviderUnlinkApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/member/controller/ProviderUnlinkApiTest.java) |
 | MCP 서버 | [`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java), [`McpRateLimitTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpRateLimitTest.java) |
 
 관련 문서는 다음과 같다.
@@ -2621,3 +2627,82 @@ ORDER BY usage_date, kind, name;
 이 동작은 [`VisitApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/usage/controller/VisitApiTest.java),
 [`EventApiTest`](../src/test/java/xyz/ncookie/stargazer/domain/usage/controller/EventApiTest.java)(일 세기, 새 방문 출처,
 관리자 집계의 `EVENT` 줄)와 [`McpServerTest`](../src/test/java/xyz/ncookie/stargazer/mcp/McpServerTest.java)가 고정한다.
+
+## 18. 제공자의 연결 해제 알림
+
+앱이 부르는 API가 아니다. 카카오와 네이버가 회원이 그쪽에서 앱 연결을 끊었을 때(연결된 서비스 관리에서 끊기, 계정 탈퇴 등)
+서버에 알려 주는 주소이고, 각 제공자의 개발자 콘솔에 등록한다. 공통 응답 형식을 쓰지 않고 제공자가 정한 응답을 그대로
+돌려준다. OpenAPI 스펙에도 싣지 않았다. 구글은 받지 않는다([decisions.md](./decisions.md) 2026-12-15).
+
+| 제공자 | 콘솔에 등록하는 주소 | 콘솔의 자리 |
+|---|---|---|
+| 카카오 | `https://api.byeolbolil.com/api/v1/provider-unlink/kakao` | 앱 > 웹훅 > 연결 해제 웹훅 |
+| 네이버 | `https://api.byeolbolil.com/api/v1/provider-unlink/naver` | 애플리케이션 > API 설정 > 연결끊기 Callback URL |
+
+알림을 확인하면 그 회원을 연결 해제됨으로 표시하고 모든 기기의 리프레시 토큰을 지운다. 표시된 회원은 이렇게 된다.
+
+- 그 회원의 후기는 명소의 후기 목록과 개수, 근처 후기, 전국 최근 후기, 지도의 후기 레이어, 명소별 최근 사진에서 빠진다.
+  후기 하나(`GET /api/v1/reports/{id}`)와 공개 프로필은 404다.
+- 좋은 밤 알림을 보내지 않는다. 설정과 구독은 지우지 않는다.
+- 리프레시 토큰은 지웠고, 남은 토큰으로 재발급하면 401이다. 이미 받은 액세스 토큰은 서버가 요청마다 회원을 읽지 않아서
+  만료될 때까지(15분) 통한다.
+- 같은 제공자 계정으로 다시 로그인하면 표시를 지우고 모든 것이 다시 보인다.
+- 표시한 지 30일이 지나면 매일 04:40(한국 시간)의 정리 작업이 앱 안의 탈퇴와 같은 것을 지운다. 제공자의 연결 끊기 API는
+  부르지 않는다.
+
+같은 알림이 여러 번 오거나, 모르는 회원이거나, 이미 탈퇴해 지운 회원이어도 성공으로 답한다. 표시 시각은 처음 받은 때가 남는다.
+
+### 카카오 연결 해제 웹훅
+
+[카카오 로그인 웹훅 문서](https://developers.kakao.com/docs/latest/ko/kakaologin/callback)의 "연결 해제 웹훅"을 따른다.
+GET이면 쿼리, POST면 폼 본문(`application/x-www-form-urlencoded`)으로 온다.
+
+```
+POST /api/v1/provider-unlink/kakao
+Authorization: KakaoAK {대표 어드민 키}
+Content-Type: application/x-www-form-urlencoded
+
+app_id=123456&user_id=4001&referrer_type=UNLINK_FROM_APPS
+```
+
+| 값 | 쓰는 법 |
+|---|---|
+| `Authorization` | `KakaoAK ` 뒤에 앱의 대표 어드민 키. 서버의 `KAKAO_ADMIN_KEY`와 걸린 시간이 새지 않게 비교한다 |
+| `app_id` | 서버에 `KAKAO_APP_ID`가 있으면 같아야 한다. 없으면 보지 않는다 |
+| `user_id` | 회원번호. 로그인할 때 받은 `id`와 같아서 그대로 회원을 찾는다 |
+| `referrer_type` | 끊은 경로(`UNLINK_FROM_APPS`, `ACCOUNT_DELETE` 등). 로그에만 남긴다 |
+
+| 응답 | 언제 |
+|---|---|
+| 200, 본문 없음 | 키가 맞았다. 회원이 없거나 처리 중에 오류가 나도 200이다(문서가 그렇게 요구한다) |
+| 401, 본문 없음 | 헤더가 없거나 키 또는 앱 ID가 틀렸다. `KAKAO_ADMIN_KEY`가 비어 있으면 모든 요청이 401이다 |
+
+카카오는 3초 안에 200을 받아야 한다. 서비스가 연결 끊기 API를 불러 끊은 경우(앱 안의 탈퇴)에는 보내지 않는다.
+
+### 네이버 연결 끊기 알림
+
+[네이버 로그인 개발가이드](https://github.com/naver/naver-openapi-guide/blob/master/ko/login/devguide/devguide.md)
+4.4 "네이버 로그인 연결 끊기 알림 받기"를 따른다.
+
+```
+POST /api/v1/provider-unlink/naver
+Content-Type: application/x-www-form-urlencoded
+
+clientId=...&encryptUniqueId=...&timestamp=1765767600&signature=...
+```
+
+| 값 | 쓰는 법 |
+|---|---|
+| `clientId` | 우리 앱의 client id(`NAVER_CLIENT_ID`)와 같아야 한다 |
+| `signature` | `clientId=%s&encryptUniqueId=%s&timestamp=%s`를 HMAC-SHA256으로 서명해 URL-safe Base64(채움 없음)로 적은 값과 같아야 한다. 키는 client secret의 MD5 16바이트다 |
+| `timestamp` | 초 단위 시각. 서버 시계와 5분보다 멀면 거절한다 |
+| `encryptUniqueId` | Base64(IV 16바이트 + AES128/CBC/PKCS5Padding 암호문)이고 같은 키로 푼다. 푼 값을 로그인할 때 받은 `response.id`로 보고 회원을 찾는다 |
+
+| 응답 | 언제 |
+|---|---|
+| 204, 본문 없음 | 검증을 통과했다. 회원이 없거나 처리 중에 오류가 나도 204다 |
+| 400, 본문 없음 | 값이 빠졌거나, `timestamp`가 숫자가 아니거나, 암호문을 풀 수 없다 |
+| 403, 본문 없음 | `clientId`가 다르거나, 서명이 맞지 않거나, 시각이 허용 범위 밖이다 |
+
+네이버는 실패한 요청을 다시 보내지 않는다. 가이드는 푼 값이 `/v1/nid/me`의 `response.id`와 같다고 적지 않았다. 검증한 알림에
+맞는 회원이 없으면 경고 로그에 값의 길이와 SHA-256 앞 8자만 남기므로, 실제 계정으로 시험할 때 저장한 값과 비교해 본다.

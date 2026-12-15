@@ -26,6 +26,9 @@ KAKAO_CLIENT_ID: test-kakao-id
 KAKAO_CLIENT_SECRET: test-kakao-secret
 NAVER_CLIENT_ID: test-naver-id
 NAVER_CLIENT_SECRET: test-naver-secret
+# 카카오 연결 해제 웹훅이 헤더로 보내는 대표 어드민 키와 앱 ID
+KAKAO_ADMIN_KEY: test-kakao-admin-key
+KAKAO_APP_ID: "123456"
 
 SERVER_BASE_URL: http://localhost:8080
 CLIENT_REDIRECT_BASE_URL: http://localhost:3000
@@ -46,6 +49,10 @@ night-alert:
 
 # 한 시간마다 도는 미완료 업로드 정리를 끈다. 테스트는 MediaApplicationService를 직접 부른다
 media-cleanup:
+  cron: "-"
+
+# 매일 04:40의 연결 해제된 회원 정리를 끈다. 테스트는 MemberApplicationService를 직접 부른다
+member-purge:
   cron: "-"
 
 # 10분마다 도는 예보 미리 받기를 끈다. 테스트는 ForecastWarmingApplicationService를 직접 부른다

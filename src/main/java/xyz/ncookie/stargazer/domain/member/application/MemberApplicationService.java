@@ -1,10 +1,14 @@
 package xyz.ncookie.stargazer.domain.member.application;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +50,8 @@ public class MemberApplicationService {
 	private final WithdrawalTicketRedisRepository withdrawalTicketRedisRepository;
 	private final RefreshTokenRedisRepository refreshTokenRedisRepository;
 	private final SocialUnlinkClient socialUnlinkClient;
+	private final PlatformTransactionManager transactionManager;
+	private final Clock clock;
 
 	@Transactional(readOnly = true)
 	public MemberInfoResponse getMyInfo(Long memberId) {
@@ -143,6 +149,44 @@ public class MemberApplicationService {
 		delete(member);
 		log.info("회원 {} 탈퇴 ({}, 연결 끊기 {})", member.getId(), provider, unlinked ? "성공" : "실패");
 		return member.getId();
+	}
+
+	/**
+	 * 제공자에서 연결을 끊은 지 30일(Member.UNLINKED_RETENTION)이 지난 회원을 앱 안의 탈퇴와 같은 길로 지운다.
+	 * 제공자 연결 끊기는 부르지 않는다. 연결은 이미 끊겼고 부를 토큰도 없다. 회원마다 따로 트랜잭션을 열어,
+	 * 한 사람에서 실패해도 다음 사람으로 넘어간다(docs/decisions.md 2026-12-15 "제공자에서 연결을 끊으면 30일 뒤에 지운다").
+	 *
+	 * @return 지운 회원의 수
+	 */
+	public int purgeUnlinked() {
+
+		TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+		List<Long> ids = transaction.execute(status -> memberDomainService.findPurgeableIds(clock.instant()));
+		int purged = 0;
+		for (Long memberId : ids) {
+			try {
+				Boolean deleted = transaction.execute(status -> purgeIfStillUnlinked(memberId));
+				if (Boolean.TRUE.equals(deleted)) {
+					purged++;
+				}
+			} catch (RuntimeException e) {
+				log.error("연결 해제된 회원 {}를 지우지 못했다. 다음 사람으로 넘어간다", memberId, e);
+			}
+		}
+		log.info("연결 해제된 회원 정리: 대상 {}명, 지운 사람 {}명", ids.size(), purged);
+		return purged;
+	}
+
+	/** 목록을 읽은 뒤 다시 로그인했으면 지우지 않는다 */
+	private boolean purgeIfStillUnlinked(Long memberId) {
+
+		Member member = memberDomainService.findByIdForUpdate(memberId);
+		if (!member.isPurgeable(clock.instant())) {
+			return false;
+		}
+		delete(member);
+		log.info("회원 {} 삭제 (제공자 {}에서 연결 해제된 지 30일)", memberId, member.getAuthProvider());
+		return true;
 	}
 
 	/** 북마크, 후기 사진과 신고, 장비 묶음, 관측 후기, 알림 구독과 설정, 회원, 그 회원의 모든 기기의 리프레시 토큰을 지운다 */
