@@ -2432,7 +2432,7 @@ Claude 같은 AI 비서가 밤 추천을 도구로 부를 수 있게 [MCP](https
 | 전송 | Streamable HTTP, 상태 없음(세션 없음). `POST`만 받고 `GET`은 405다 |
 | 인증 | 없다. OAuth 메타데이터(`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`)는 404다 |
 | 도구 | 다섯 개, 모두 읽기 전용(`readOnlyHint: true`) |
-| 자원 | 결과 카드 하나(`ui://byeolbolil/result-card.html`, 아래 "결과 카드") |
+| 자원 | 결과 카드 하나(`ui://byeolbolil/result-card-v2.html`, 아래 "결과 카드") |
 
 이 경로는 공통 응답 봉투(2장)를 쓰지 않는다. 요청과 응답은 JSON-RPC 2.0 그대로이고, 요청의 `Accept`에
 `application/json`과 `text/event-stream`이 함께 있어야 한다. 없으면 400이다. 응답은 `application/json`이다.
@@ -2524,7 +2524,7 @@ JSON 글만 쓴다. 도구 결과(`content[0].text`)는 바뀌지 않았고 `str
 
 | | |
 |---|---|
-| 도구의 `_meta` | `{"ui":{"resourceUri":"ui://byeolbolil/result-card.html"},"ui/resourceUri":"ui://byeolbolil/result-card.html"}`. 뒤의 키는 명세가 GA 전에 없앤다고 한 예전 이름이다 |
+| 도구의 `_meta` | `{"ui":{"resourceUri":"ui://byeolbolil/result-card-v2.html"},"ui/resourceUri":"ui://byeolbolil/result-card-v2.html"}`. 뒤의 키는 명세가 GA 전에 없앤다고 한 예전 이름이다 |
 | 자원 | `resources/list`에 하나, `resources/read`로 HTML 한 장을 준다. `mimeType`은 `text/html;profile=mcp-app` |
 | 자원의 `_meta` | `{"ui":{"prefersBorder":false}}`. `csp`가 없어 호스트는 명세의 가장 좁은 기본값(밖으로 나가는 요청 없음)으로 띄운다 |
 | 서버 능력 | `initialize`의 `capabilities`에 `resources`가 더해졌다 |
