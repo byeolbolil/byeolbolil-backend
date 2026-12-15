@@ -8,59 +8,39 @@
   MCP Apps 결과 카드. recommend_stargazing_spots와 get_week_outlook의 결과를 그린다.
   명세: modelcontextprotocol/ext-apps specification/2026-01-26/apps.mdx
   밖으로 나가는 요청이 없다. 글꼴, 그림, 스크립트를 따로 받지 않고, 저장소와 추적도 쓰지 않는다.
-  색과 크기는 웹 화면의 토큰(stargazer-front docs/DESIGN.md, app/globals.css)을 옮겼다. 웹 화면은 어두운 테마뿐이라
-  밝은 테마의 값은 같은 색상(hue)으로 여기서 만들었다.
+  바탕은 비워 두고 글자색은 무채색으로 두어 호스트의 대화 화면에 섞이게 했다. 색은 별에만 쓴다.
+  한 줄에 한 곳씩 보여 주고 줄을 누르면 그 장소의 웹 화면이 열린다. 문구는 웹 화면과 같다.
 -->
 <style>
 :root {
-  --night-0: oklch(0.985 0.005 268);
-  --night-1: oklch(0.97 0.01 268);
-  --night-2: oklch(0.94 0.015 270);
-  --night-3: oklch(0.9 0.02 272);
-  --hair: oklch(0.78 0.03 270 / 0.6);
-  --ink: oklch(0.2 0.03 268);
-  --ink-2: oklch(0.38 0.03 265);
-  --ink-3: oklch(0.5 0.03 265);
-  --star: oklch(0.88 0.12 86);
-  --on-star: oklch(0.2 0.03 268);
-  --star-glyph: oklch(0.66 0.14 80);
-  --cloud: oklch(0.55 0.02 262);
-  --warn: oklch(0.58 0.13 62);
-  --t-12: 12px; --t-13: 13px; --t-15: 15px; --t-17: 17px; --t-20: 20px;
-  --r-4: 4px; --r-8: 8px; --r-12: 12px; --r-20: 20px; --r-full: 999px;
+  --ink: rgba(20, 20, 19, 0.92);
+  --ink-2: rgba(20, 20, 19, 0.64);
+  --ink-3: rgba(20, 20, 19, 0.46);
+  --hair: rgba(20, 20, 19, 0.12);
+  --hover: rgba(20, 20, 19, 0.05);
+  --star: #b97f00;
+  --warn: #a35f0c;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --night-0: oklch(0.12 0.03 268);
-  --night-1: oklch(0.155 0.04 268);
-  --night-2: oklch(0.2 0.045 270);
-  --night-3: oklch(0.25 0.05 272);
-  --hair: oklch(0.34 0.04 270 / 0.55);
-  --ink: oklch(0.96 0.012 90);
-  --ink-2: oklch(0.8 0.02 265);
-  --ink-3: oklch(0.62 0.03 265);
-  --star: oklch(0.88 0.12 86);
-  --on-star: oklch(0.12 0.03 268);
-  --star-glyph: oklch(0.88 0.12 86);
-  --cloud: oklch(0.74 0.02 262);
-  --warn: oklch(0.8 0.11 62);
+  --ink: rgba(250, 249, 245, 0.94);
+  --ink-2: rgba(250, 249, 245, 0.66);
+  --ink-3: rgba(250, 249, 245, 0.46);
+  --hair: rgba(250, 249, 245, 0.12);
+  --hover: rgba(250, 249, 245, 0.06);
+  --star: #f2c35a;
+  --warn: #dba463;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --night-0: oklch(0.12 0.03 268);
-    --night-1: oklch(0.155 0.04 268);
-    --night-2: oklch(0.2 0.045 270);
-    --night-3: oklch(0.25 0.05 272);
-    --hair: oklch(0.34 0.04 270 / 0.55);
-    --ink: oklch(0.96 0.012 90);
-    --ink-2: oklch(0.8 0.02 265);
-    --ink-3: oklch(0.62 0.03 265);
-    --star: oklch(0.88 0.12 86);
-    --on-star: oklch(0.12 0.03 268);
-    --star-glyph: oklch(0.88 0.12 86);
-    --cloud: oklch(0.74 0.02 262);
-    --warn: oklch(0.8 0.11 62);
+    --ink: rgba(250, 249, 245, 0.94);
+    --ink-2: rgba(250, 249, 245, 0.66);
+    --ink-3: rgba(250, 249, 245, 0.46);
+    --hair: rgba(250, 249, 245, 0.12);
+    --hover: rgba(250, 249, 245, 0.06);
+    --star: #f2c35a;
+    --warn: #dba463;
     color-scheme: dark;
   }
 }
@@ -68,8 +48,8 @@
 html, body { margin: 0; padding: 0; background: transparent; }
 body {
   font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
-  font-size: var(--t-15);
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.4;
   color: var(--ink);
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -78,74 +58,54 @@ body {
 }
 h1, h2, p, ol { margin: 0; padding: 0; }
 ol { list-style: none; }
-.card {
-  background: var(--night-1);
-  border: 1px solid var(--hair);
-  border-radius: var(--r-20);
-  padding: 16px;
-}
-.brand { font-size: var(--t-12); font-weight: 600; color: var(--ink-3); letter-spacing: 0.02em; }
-.title { font-size: var(--t-20); font-weight: 700; margin-top: 4px; }
-.sub { font-size: var(--t-13); color: var(--ink-2); margin-top: 4px; }
-.message { font-size: var(--t-15); color: var(--ink-2); margin-top: 16px; }
-.places { margin-top: 8px; }
-.place { padding: 16px 0; border-top: 1px solid var(--hair); }
-.place:first-child { border-top: 0; }
-.head { display: flex; gap: 12px; align-items: flex-start; }
-.rank {
-  flex: none; width: 28px; height: 28px; border-radius: var(--r-full);
-  display: flex; align-items: center; justify-content: center;
-  background: var(--night-3); color: var(--ink); font-size: var(--t-13); font-weight: 700;
-}
-.names { min-width: 0; flex: 1; }
-.name { font-size: var(--t-17); font-weight: 700; line-height: 1.3; }
-.grade { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-weight: 600; }
-.stars { font-size: var(--t-17); letter-spacing: 1px; white-space: nowrap; }
-.on { color: var(--star-glyph); }
-.off { color: var(--ink-3); opacity: 0.6; }
-.cloudy { color: var(--cloud); }
-.when { margin-top: 4px; font-size: var(--t-20); font-weight: 700; }
-.when.none { font-size: var(--t-15); font-weight: 400; color: var(--ink-2); }
-.sky { margin-top: 4px; font-size: var(--t-13); color: var(--ink-3); }
-.note { margin-top: 4px; font-size: var(--t-13); color: var(--warn); }
-.go {
-  display: block; width: 100%; min-height: 44px; margin-top: 12px; padding: 8px 16px;
-  border-radius: var(--r-12); border: 1px solid var(--hair);
-  background: var(--night-2); color: var(--ink);
-  font: inherit; font-size: var(--t-15); font-weight: 600; cursor: pointer;
-  transition: transform 120ms;
-}
-.go.primary { background: var(--star); color: var(--on-star); border-color: transparent; }
-.go:active { transform: scale(0.98); }
-.go:focus-visible, .night:focus-visible { outline: 2px solid var(--star-glyph); outline-offset: 2px; }
-@media (hover: hover) {
-  .go:hover { background: var(--night-3); }
-  .go.primary:hover { background: var(--star); filter: brightness(1.05); }
-  .night:hover { background: var(--night-2); }
-}
-.nights { margin-top: 16px; }
-.night {
-  display: grid; grid-template-columns: 76px 48px 1fr; align-items: center; gap: 8px;
-  width: 100%; min-height: 44px; padding: 8px; margin: 0;
+.card { border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; }
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px 10px; }
+.title { font-size: 15px; font-weight: 600; }
+.brand { flex: none; font-size: 12px; color: var(--ink-3); }
+.sub { padding: 0 14px 10px; margin-top: -6px; font-size: 13px; color: var(--ink-2); }
+.message { padding: 4px 14px 14px; font-size: 14px; color: var(--ink-2); }
+.row {
+  display: grid; grid-template-columns: 18px 1fr auto; column-gap: 10px; align-items: center;
+  width: 100%; min-height: 44px; margin: 0; padding: 10px 14px;
   border: 0; border-top: 1px solid var(--hair); border-radius: 0;
   background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
-  transition: background 200ms;
+  transition: background 150ms;
 }
-.nights li:first-child .night { border-top: 0; }
-.night .date { font-size: var(--t-13); font-weight: 600; color: var(--ink-2); }
-.night .stars { font-size: var(--t-15); letter-spacing: 0; }
-.night .what { min-width: 0; font-size: var(--t-13); color: var(--ink-2); }
-.night .what b { display: block; font-size: var(--t-15); font-weight: 600; color: var(--ink); }
-.foot { margin-top: 16px; font-size: var(--t-12); color: var(--ink-3); }
+.row.night { grid-template-columns: 76px 1fr auto; }
+.num { align-self: start; padding-top: 1px; font-size: 13px; color: var(--ink-3); }
+.date { white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.main { min-width: 0; }
+.name { display: block; font-size: 15px; font-weight: 600; }
+.line { display: block; margin-top: 1px; font-size: 13px; color: var(--ink-2); }
+.meta { display: block; margin-top: 1px; font-size: 12px; color: var(--ink-3); }
+.warn { color: var(--warn); }
+.side { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.stars { font-size: 15px; letter-spacing: 1px; }
+.on { color: var(--star); }
+.off { color: var(--ink-3); opacity: 0.55; }
+.cloudy { color: var(--ink-3); }
+.chev { font-size: 16px; color: var(--ink-3); }
+.bottom {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 6px 6px 6px 14px; border-top: 1px solid var(--hair);
+}
+.foot { font-size: 12px; color: var(--ink-3); }
+.go {
+  flex: none; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: background 150ms;
+}
+.row:focus-visible, .go:focus-visible { outline: 2px solid var(--star); outline-offset: -2px; }
+@media (hover: hover) {
+  .row:hover, .go:hover { background: var(--hover); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .go, .night { transition: none; }
-  .go:active { transform: none; }
+  .row, .go { transition: none; }
 }
 </style>
 </head>
 <body>
 <main id="app" class="card" aria-live="polite">
-  <p class="brand">별볼일</p>
   <p class="message">불러오는 중</p>
 </main>
 <script>
@@ -369,11 +329,18 @@ ol { list-style: none; }
 
   function clear() {
     while (app.firstChild) app.removeChild(app.firstChild);
-    app.appendChild(el("p", "brand", "별볼일"));
+  }
+
+  function header(title) {
+    var top = el("div", "top");
+    top.appendChild(el("h1", "title", title));
+    top.appendChild(el("span", "brand", "별볼일"));
+    app.appendChild(top);
   }
 
   function showMessage(text) {
     clear();
+    header("별 보기 좋은 밤");
     app.appendChild(el("p", "message", text));
   }
 
@@ -389,18 +356,43 @@ ol { list-style: none; }
     return node;
   }
 
-  function gradeNode(item) {
-    var node = el("p", "grade");
-    node.appendChild(starsNode(item.stars, item.levelLabel));
-    node.appendChild(el("span", "", item.levelLabel));
+  /** 한 줄. 줄 전체가 그 장소(또는 그 밤)의 웹 화면을 여는 단추다 */
+  function row(className, lead, name, line, meta, warn, item) {
+    var node = el("button", className);
+    node.type = "button";
+    node.appendChild(lead);
+    var main = el("span", "main");
+    main.appendChild(el("span", "name", name));
+    if (line) main.appendChild(el("span", "line", line));
+    if (meta || warn) {
+      var metaNode = el("span", "meta", meta);
+      if (warn) {
+        if (meta) metaNode.appendChild(document.createTextNode(" · "));
+        metaNode.appendChild(el("span", "warn", warn));
+      }
+      main.appendChild(metaNode);
+    }
+    node.appendChild(main);
+    var side = el("span", "side");
+    side.appendChild(starsNode(item.stars, item.levelLabel));
+    var chev = el("span", "chev", "›");
+    chev.setAttribute("aria-hidden", "true");
+    side.appendChild(chev);
+    node.appendChild(side);
+    node.addEventListener("click", function () { openLink(item.url); });
     return node;
   }
 
-  function button(text, url, primary) {
-    var node = el("button", primary ? "go primary" : "go", text);
-    node.type = "button";
-    node.addEventListener("click", function () { openLink(url); });
-    return node;
+  function bottom(lines, url) {
+    var node = el("div", "bottom");
+    node.appendChild(el("p", "foot", lines.filter(Boolean).join(" · ")));
+    if (url) {
+      var go = el("button", "go", "별볼일에서 보기 ›");
+      go.type = "button";
+      go.addEventListener("click", function () { openLink(url); });
+      node.appendChild(go);
+    }
+    app.appendChild(node);
   }
 
   function resultOf(result) {
@@ -430,73 +422,49 @@ ol { list-style: none; }
 
   function renderNight(data) {
     clear();
-    app.appendChild(el("h1", "title", nightTitle(data.date)));
+    header(nightTitle(data.date));
     if (!data.places.length) {
       var reason = data.excludedByTravelCount > 0
         ? "이동 시간 한도 안에 드는 곳이 없어요. 한도를 늘려서 다시 물어봐 주세요."
         : "이 밤에 볼 곳을 찾지 못했어요.";
       app.appendChild(el("p", "message", reason));
     } else {
-      var list = el("ol", "places");
-      data.places.forEach(function (place, index) {
-        var item = el("li", "place");
-        var head = el("div", "head");
-        head.appendChild(el("span", "rank", String(place.rank)));
-        var names = el("div", "names");
-        names.appendChild(el("h2", "name", place.name || "고른 자리"));
+      var list = el("ol");
+      data.places.forEach(function (place) {
+        var item = el("li");
         var meta = [regionOf(place.address), travelText(place.travel)].filter(Boolean).join(" · ");
-        if (meta) names.appendChild(el("p", "sub", meta));
-        head.appendChild(names);
-        item.appendChild(head);
-        item.appendChild(gradeNode(place));
-        item.appendChild(el("p", place.bestWindow ? "when" : "when none", whenText(place)));
-        var notes = noteLine(place.notes);
-        if (notes) item.appendChild(el("p", "note", notes));
-        var sky = skyRankText(place.skyRank);
-        if (sky) item.appendChild(el("p", "sky", sky));
-        if (place.url) item.appendChild(button("별볼일에서 보기", place.url, index === 0));
+        item.appendChild(row("row", el("span", "num", String(place.rank)), place.name || "고른 자리",
+          place.levelLabel + " · " + whenText(place), meta, noteLine(place.notes), place));
         list.appendChild(item);
       });
       app.appendChild(list);
     }
     var closed = (data.closedPlaces || []).length;
-    var foot = [closed ? "겨울에 길이 막혀 뺀 곳이 " + closed + "곳 있어요" : "", footText(data.forecastSource, data.forecastIssuedAt)]
-      .filter(Boolean);
-    foot.forEach(function (line) { app.appendChild(el("p", "foot", line)); });
+    bottom([footText(data.forecastSource, data.forecastIssuedAt), closed ? "길이 막혀 뺀 곳 " + closed + "곳" : ""],
+      data.siteUrl);
   }
 
   function renderWeek(data) {
     clear();
-    app.appendChild(el("h1", "title", data.name || "고른 자리의 일곱 밤"));
+    header(data.name || "고른 자리의 일곱 밤");
     var meta = [regionOf(data.address), skyRankText(data.skyRank)].filter(Boolean).join(" · ");
     if (meta) app.appendChild(el("p", "sub", meta));
     if (data.closedFrom && data.closedUntil) {
-      app.appendChild(el("p", "note", monthDay(data.closedFrom) + "부터 " + monthDay(data.closedUntil) + "까지 길이 막혀요"));
+      app.appendChild(el("p", "sub warn", monthDay(data.closedFrom) + "부터 " + monthDay(data.closedUntil) + "까지 길이 막혀요"));
     }
     if (!data.nights.length) {
       app.appendChild(el("p", "message", "길이 막혀 볼 수 있는 밤이 없어요."));
     } else {
-      var list = el("ol", "nights");
+      var list = el("ol");
       data.nights.forEach(function (night) {
         var item = el("li");
-        var row = el("button", "night");
-        row.type = "button";
-        row.appendChild(el("span", "date", shortDay(night.date)));
-        row.appendChild(starsNode(night.stars, night.levelLabel));
-        var what = el("span", "what");
-        what.appendChild(el("b", "", night.levelLabel));
-        what.appendChild(document.createTextNode(whenText(night)));
-        row.appendChild(what);
-        row.setAttribute("aria-label", shortDay(night.date) + " " + night.levelLabel + ", " + whenText(night));
-        row.addEventListener("click", function () { openLink(night.url); });
-        item.appendChild(row);
+        item.appendChild(row("row night", el("span", "date", shortDay(night.date)), night.levelLabel,
+          whenText(night), "", noteLine(night.notes), night));
         list.appendChild(item);
       });
       app.appendChild(list);
     }
-    if (data.url) app.appendChild(button("별볼일에서 보기", data.url, true));
-    var foot = footText(data.forecastSource, data.forecastIssuedAt);
-    if (foot) app.appendChild(el("p", "foot", foot));
+    bottom([footText(data.forecastSource, data.forecastIssuedAt)], data.url);
   }
 
   // ---- 시작: ui/initialize → ui/notifications/initialized ----

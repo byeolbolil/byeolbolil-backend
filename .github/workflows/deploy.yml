@@ -42,6 +42,8 @@ jobs:
               with:
                   java-version: '17'
                   distribution: 'temurin'
+                  # 의존성을 매번 새로 받다가 Maven Central의 429로 빌드가 실패한 적이 있어 캐시를 쓴다
+                  cache: 'gradle'
 
             # 테스트까지 통과해야 배포한다. 통합 테스트는 러너의 Docker로 MySQL과 Redis를 띄운다.
             - name: Build and test with Gradle
