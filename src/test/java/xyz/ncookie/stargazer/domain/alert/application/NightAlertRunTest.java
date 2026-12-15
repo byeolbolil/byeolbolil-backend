@@ -266,10 +266,10 @@ class NightAlertRunTest extends IntegrationTestSupport {
 	void usesSavedPolicy() {
 		enable(member, PHONE, RecommendationLevel.STRONG);
 		saveSpot(member, 1L);
-		// 내일 저녁 6시부터 자정까지만 맑고 나머지는 흐리다
+		// 내일 저녁 6시부터 새벽 2시까지만 맑고 나머지는 흐리다
 		int[] clouds = new int[48];
 		java.util.Arrays.fill(clouds, 95);
-		for (int hour = 24; hour < 30; hour++) {
+		for (int hour = 24; hour < 32; hour++) {
 			clouds[hour] = 0;
 		}
 		forecast(OpenMeteoNight.body(TONIGHT, clouds, 60));

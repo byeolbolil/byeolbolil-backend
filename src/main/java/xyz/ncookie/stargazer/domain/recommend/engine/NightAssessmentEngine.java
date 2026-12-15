@@ -123,6 +123,11 @@ public class NightAssessmentEngine {
 	// 정책: 추천 구간이 이 시간 이상이면 "별 보기 좋아요", 그보다 짧으면 "별 보기 아쉬워요".
 	static final int GOOD_MIN_HOURS = 2;
 
+	// 정책: 어두운 시간 가운데 맑은 시간이 이 비율에 못 미치거나 추천 구간의 앞뒤가 모두 구름이면 "별 보기 좋아요"까지,
+	// 둘 다면 "별 보기 아쉬워요"까지만 준다. 예보가 한두 시간만 어긋나도 허탕이 되는 밤이다.
+	// 2024-01~2025-08의 전날 예보를 관측소 열 곳의 운량과 맞춰 보고 정했다(docs/SCORING.md "맑은 구간 둘레의 구름").
+	static final double MOSTLY_CLEAR_RATIO = 0.5;
+
 	// ---- 밤 패턴 ----
 
 	// 정책: 어두운 시간 가운데 맑은 시간이 이 비율 이상이면 "밤새 맑아요"로 부른다. 근거 자료가 없다.
@@ -173,6 +178,11 @@ public class NightAssessmentEngine {
 				level = RecommendationLevel.MAYBE;
 			}
 
+			RecommendationLevel limit = cloudLimit(hours, best);
+			if (level.isAbove(limit)) {
+				level = limit;
+				notes.add(NightNote.CLOUDY_REST);
+			}
 			if (preferredHours == 0) {
 				notes.add(NightNote.CLEARS_LATE);
 			}
@@ -372,6 +382,24 @@ public class NightAssessmentEngine {
 
 	private static boolean endsBy(NightHour hour, Instant limit) {
 		return !hour.time().plus(ONE_HOUR).isAfter(limit);
+	}
+
+	/**
+	 * 추천 구간 밖의 구름 때문에 줄 수 있는 가장 높은 등급.
+	 * 예보는 지금 시각부터만 있으므로, 밤중에 보면 남은 시간만으로 판단한다. 지금 이미 맑으면 앞쪽은 트인 것으로 본다.
+	 */
+	private static RecommendationLevel cloudLimit(List<NightHour> hours, ClearWindow best) {
+		List<NightHour> dark = hours.stream().filter(NightHour::dark).toList();
+		long clear = dark.stream().filter(NightHour::clear).count();
+
+		boolean mostlyClear = clear >= dark.size() * MOSTLY_CLEAR_RATIO;
+		boolean cloudyOnBothSides = !best.start().equals(dark.get(0).time())
+			&& !best.end().equals(dark.get(dark.size() - 1).time().plus(ONE_HOUR));
+
+		if (mostlyClear && !cloudyOnBothSides) {
+			return RecommendationLevel.STRONG;
+		}
+		return (mostlyClear || !cloudyOnBothSides) ? RecommendationLevel.GOOD : RecommendationLevel.MAYBE;
 	}
 
 	private static boolean isMoonBright(List<NightHour> bestHours) {
