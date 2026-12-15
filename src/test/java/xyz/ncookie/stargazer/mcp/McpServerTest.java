@@ -81,7 +81,8 @@ class McpServerTest extends IntegrationTestSupport {
 
 			assertThat((String) JsonPath.read(body, "$.jsonrpc")).isEqualTo("2.0");
 			assertThat((String) JsonPath.read(body, "$.result.serverInfo.name")).isEqualTo("byeolbolil");
-			assertThat((String) JsonPath.read(body, "$.result.instructions")).contains("South Korea", "url", "ratingScale");
+			assertThat((String) JsonPath.read(body, "$.result.instructions")).contains("South Korea", "url", "ratingScale",
+				"recommend_stargazing_spots", "end_date");
 			Map<String, Object> capabilities = JsonPath.read(body, "$.result.capabilities");
 			assertThat(capabilities).containsKeys("tools", "resources").doesNotContainKeys("prompts", "completions");
 			// 공통 응답 봉투로 감싸지 않는다
@@ -101,7 +102,7 @@ class McpServerTest extends IntegrationTestSupport {
 
 			Map<String, Object> recommend = tool(body, "recommend_stargazing_spots");
 			assertThat((Map<String, Object>) JsonPath.read(recommend, "$.inputSchema.properties")).containsOnlyKeys(
-				"date", "origin_latitude", "origin_longitude", "max_travel_minutes", "limit");
+				"date", "end_date", "origin_latitude", "origin_longitude", "max_travel_minutes", "limit");
 			assertThat((List<String>) JsonPath.read(recommend, "$.inputSchema.required")).isEmpty();
 
 			assertThat((List<String>) JsonPath.read(tool(body, "get_sky_brightness"), "$.inputSchema.required"))
@@ -144,7 +145,7 @@ class McpServerTest extends IntegrationTestSupport {
 	@DisplayName("결과 카드(MCP Apps)")
 	class Card {
 
-		private static final String URI = "ui://byeolbolil/result-card-v4.html";
+		private static final String URI = "ui://byeolbolil/result-card-v5.html";
 		private static final String MIME_TYPE = "text/html;profile=mcp-app";
 
 		@Test
@@ -184,7 +185,7 @@ class McpServerTest extends IntegrationTestSupport {
 		}
 
 		@ParameterizedTest
-		@ValueSource(strings = {"result-card", "result-card-v2", "result-card-v3"})
+		@ValueSource(strings = {"result-card", "result-card-v2", "result-card-v3", "result-card-v4"})
 		@DisplayName("예전 번호의 주소로 물어도 지금의 카드를 그 주소로 준다")
 		void readEarlierVersion(String card) {
 			String uri = "ui://byeolbolil/" + card + ".html";
@@ -268,6 +269,57 @@ class McpServerTest extends IntegrationTestSupport {
 				.isEqualTo("날짜는 yyyy-MM-dd 형식으로 보내야 합니다.");
 			assertThat(toolError("recommend_stargazing_spots", "{\"date\":\"2026-11-20\"}"))
 				.isEqualTo("오늘 밤부터 7일 안의 밤만 볼 수 있어요.");
+			assertThat(toolError("recommend_stargazing_spots", "{\"date\":\"2026-11-20\",\"end_date\":\"2026-11-21\"}"))
+				.isEqualTo("오늘 밤부터 7일 안의 밤만 볼 수 있어요.");
+			assertThat(toolError("recommend_stargazing_spots", "{\"date\":\"2026-11-11\",\"end_date\":\"2026-11-10\"}"))
+				.isEqualTo("마지막 밤은 첫 밤보다 앞설 수 없어요.");
+		}
+
+		@Test
+		@DisplayName("여러 밤을 물으면 장소마다 가장 좋은 밤을 골라 그 밤의 날짜와 주소를 준다")
+		void severalNights() {
+			stubNights(100, 100, 0, 100, 100, 100, 100);
+
+			String result = toolResult("recommend_stargazing_spots", "{\"end_date\":\"2026-11-15\"}");
+
+			assertThat((String) JsonPath.read(result, "$.date")).isEqualTo("2026-11-09");
+			assertThat((String) JsonPath.read(result, "$.endDate")).isEqualTo("2026-11-15");
+			assertThat((List<String>) JsonPath.read(result, "$.places[*].date")).hasSize(5).containsOnly("2026-11-11");
+			Map<String, Object> first = JsonPath.read(result, "$.places[0]");
+			assertThat(first).containsEntry("rank", 1).containsEntry("level", "STRONG");
+			assertThat((String) first.get("url")).isEqualTo(SITE + "/s/" + first.get("spotId") + "/2026-11-11?ref=mcp");
+		}
+
+		@Test
+		@DisplayName("마지막 밤 뒤의 맑은 밤은 보지 않고, 하늘이 똑같으면 이른 밤을 고른다")
+		void nightsOutsideTheRange() {
+			stubNights(100, 100, 0, 100, 100, 100, 100);
+
+			String result = toolResult("recommend_stargazing_spots", "{\"end_date\":\"2026-11-10\"}");
+
+			assertThat((List<String>) JsonPath.read(result, "$.places[*].level")).containsOnly("NO");
+			assertThat((List<String>) JsonPath.read(result, "$.places[*].date")).containsOnly("2026-11-09");
+		}
+
+		@Test
+		@DisplayName("예보가 닿지 않는 마지막 밤은 닿는 밤까지로 줄인다")
+		void endDateBeyondForecast() {
+			stubClearNight();
+
+			String result = toolResult("recommend_stargazing_spots", "{\"end_date\":\"2026-11-30\"}");
+
+			assertThat((String) JsonPath.read(result, "$.endDate")).isEqualTo("2026-11-15");
+		}
+
+		@Test
+		@DisplayName("하룻밤을 물으면 장소에 날짜가 따로 붙지 않는다")
+		void oneNightHasNoPlaceDate() {
+			stubClearNight();
+
+			String result = toolResult("recommend_stargazing_spots", "{\"date\":\"2026-11-09\"}");
+
+			assertThat((Map<String, Object>) JsonPath.read(result, "$")).doesNotContainKey("endDate");
+			assertThat((Map<String, Object>) JsonPath.read(result, "$.places[0]")).doesNotContainKey("date");
 		}
 	}
 
@@ -412,8 +464,13 @@ class McpServerTest extends IntegrationTestSupport {
 	// ---- 준비 ----
 
 	private void stubClearNight() {
+		stubNights(0, 0, 0, 0, 0, 0, 0);
+	}
+
+	/** 모든 자리에 같은 일곱 밤을 준다. 값은 NIGHT부터 밤마다의 총운량(%)이다 */
+	private void stubNights(int... clouds) {
 		externalApi.openMeteoModelMetaReturns("meta-ecmwf-ifs-20261123.json");
-		externalApi.openMeteoForecastReturnsBodyForOthers(OpenMeteoNight.nights(NIGHT, 0, 0, 0, 0, 0, 0, 0));
+		externalApi.openMeteoForecastReturnsBodyForOthers(OpenMeteoNight.nights(NIGHT, clouds));
 	}
 
 	private String rpc(String method, String params) {

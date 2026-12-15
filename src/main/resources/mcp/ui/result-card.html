@@ -272,18 +272,26 @@ ol { list-style: none; }
     return p.m + "월 " + p.d + "일 (" + WEEKDAYS[p.w] + ") 밤";
   }
 
+  /** 여러 밤의 제목. 같은 달이면 달을 한 번만 적는다: "12월 16일 – 22일 밤" */
+  function nightsTitle(from, to) {
+    var a = parts(from);
+    var b = parts(to);
+    return monthDay(from) + " – " + (a.m === b.m ? b.d + "일" : monthDay(to)) + " 밤";
+  }
+
   function shortDay(date) {
     var p = parts(date);
     return p.m + "/" + p.d + " (" + WEEKDAYS[p.w] + ")";
   }
 
   function windowText(span) {
-    return koreanHour(hourOf(span.start)) + " – " + koreanHour(hourOf(span.end));
+    // 좁은 화면에서 시각 가운데가 끊기지 않게 한 덩어리로 묶는다
+    return (koreanHour(hourOf(span.start)) + " – " + koreanHour(hourOf(span.end))).replace(/ /g, "\u00a0").replace("–", "–\u2060");
   }
 
   function travelText(travel) {
     if (!travel) return "";
-    if (travel.minutes < 5) return "지금 있는 곳 근처";
+    if (travel.minutes < 5) return "출발지 근처";
     var rounded = Math.max(10, Math.round(travel.minutes / 10) * 10);
     var hours = Math.floor(rounded / 60);
     var minutes = rounded % 60;
@@ -442,11 +450,13 @@ ol { list-style: none; }
 
   function renderNight(data) {
     clear();
-    header(nightTitle(data.date));
+    var several = data.endDate && data.endDate !== data.date;
+    header(several ? nightsTitle(data.date, data.endDate) : nightTitle(data.date));
+    if (several && data.places.length) app.appendChild(el("p", "sub", "곳마다 가장 좋은 밤을 골랐어요"));
     if (!data.places.length) {
       var reason = data.excludedByTravelCount > 0
         ? "이동 시간 한도 안에 드는 곳이 없어요. 한도를 늘려서 다시 물어봐 주세요."
-        : "이 밤에 볼 곳을 찾지 못했어요.";
+        : (several ? "이 기간에" : "이 밤에") + " 볼 곳을 찾지 못했어요.";
       app.appendChild(el("p", "message", reason));
     } else {
       var list = el("ol");
@@ -454,7 +464,7 @@ ol { list-style: none; }
         var item = el("li");
         var meta = [regionOf(place.address), travelText(place.travel)].filter(Boolean).join(" · ");
         item.appendChild(row("row", el("span", "num", String(place.rank)), place.name || "이름 없는 명소",
-          place.levelLabel + " · " + whenText(place), meta, noteLine(place.notes), place));
+          [several && place.date ? shortDay(place.date) : "", place.levelLabel, whenText(place)].filter(Boolean).join(" · "), meta, noteLine(place.notes), place));
         list.appendChild(item);
       });
       app.appendChild(list);
