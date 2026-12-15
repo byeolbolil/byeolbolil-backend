@@ -177,7 +177,7 @@ class WeekOutlookApiTest extends IntegrationTestSupport {
 		void locationRequired() {
 			assertThat(mvc.get().uri("/api/v1/recommendations/week").exchange())
 				.hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("볼 명소의 ID나 위치의 위도와 경도를 보내야 합니다.");
+				.extractingPath("$.message").isEqualTo("명소 ID나 위도와 경도를 보내야 합니다.");
 			assertThat(mvc.get().uri("/api/v1/recommendations/week").param("lat", LAT).exchange())
 				.hasStatus(400).bodyJson()
 				.extractingPath("$.data.locationComplete").isEqualTo("위치는 위도와 경도를 함께 보내야 합니다.");

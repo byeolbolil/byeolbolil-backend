@@ -424,7 +424,7 @@ class McpServerTest extends IntegrationTestSupport {
 		@DisplayName("없는 명소와 빠진 위치는 오류 결과다")
 		void errors() {
 			assertThat(toolError("get_week_outlook", "{\"spot_id\":999999}")).isEqualTo("없는 명소입니다.");
-			assertThat(toolError("get_week_outlook", "{}")).isEqualTo("볼 명소의 ID나 위치의 위도와 경도를 보내야 합니다.");
+			assertThat(toolError("get_week_outlook", "{}")).isEqualTo("명소 ID나 위도와 경도를 보내야 합니다.");
 			assertThat(toolError("get_week_outlook", "{\"spot_id\":1,\"latitude\":37.5,\"longitude\":127.0}"))
 				.isEqualTo("명소 ID와 좌표는 함께 보낼 수 없습니다.");
 		}

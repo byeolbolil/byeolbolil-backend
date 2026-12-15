@@ -264,7 +264,7 @@ class ReportApiTest extends IntegrationTestSupport {
 			put(member, ANBANDEGI, "2026-11-27", "{ \"outcome\": \"CLEAR\" }");
 
 			assertThat(delete(stranger, ANBANDEGI, "2026-11-27")).hasStatus(404).bodyJson().isLenientlyEqualTo("""
-				{ "message": "그 밤에 남긴 후기가 없습니다." }
+				{ "message": "그날 밤에 남긴 후기가 없습니다." }
 				""");
 			assertThat(reportRepository.count()).isEqualTo(1);
 		}

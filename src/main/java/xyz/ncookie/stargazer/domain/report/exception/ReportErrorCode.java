@@ -16,7 +16,7 @@ public enum ReportErrorCode implements ErrorCode {
 	NEARBY_CENTER_REQUIRED(HttpStatus.BAD_REQUEST, "spotId나 lat, lon 가운데 하나로 중심을 정해 주세요."),
 	INVALID_SPOT_IDS(HttpStatus.BAD_REQUEST, "spotIds는 명소 번호를 쉼표로 구분해 1개에서 50개까지 보내 주세요."),
 	REPORT_FORBIDDEN(HttpStatus.FORBIDDEN, "다른 사람의 후기입니다."),
-	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "그 밤에 남긴 후기가 없습니다."),
+	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "그날 밤에 남긴 후기가 없습니다."),
 	REPORT_ID_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 후기입니다."),
 	DAILY_PLACE_REPORT_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "좌표 후기는 하루 10개까지 남길 수 있습니다."),
 	;

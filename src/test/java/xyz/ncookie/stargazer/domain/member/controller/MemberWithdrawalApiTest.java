@@ -158,7 +158,7 @@ class MemberWithdrawalApiTest extends IntegrationTestSupport {
 			Member local = memberRepository.save(Member.local(EMAIL, passwordEncoder.encode(PASSWORD), "별지기"));
 
 			assertThat(ticket(local)).hasStatus(400).bodyJson()
-				.extractingPath("$.message").isEqualTo("이메일로 가입한 회원은 비밀번호를 넣어 탈퇴합니다.");
+				.extractingPath("$.message").isEqualTo("이메일로 가입한 회원은 비밀번호를 입력해 탈퇴합니다.");
 		}
 
 		@Test

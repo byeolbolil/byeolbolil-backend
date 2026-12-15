@@ -42,7 +42,7 @@ final class SkipAdvice {
 		String when = dark.from().equals(dark.until())
 			? DAY.format(dark.from()) + "을"
 			: DAY.format(dark.from()) + "부터 " + DAY.format(dark.until()) + " 사이를";
-		return "달빛이 약한 " + when + " 노려 보세요. 날씨는 " + DAY.format(skip.forecastFrom()) + "부터 볼 수 있어요.";
+		return "달빛이 약한 " + when + " 노려 보세요. 그때 예보는 " + DAY.format(skip.forecastFrom()) + "부터 나와요.";
 	}
 
 	private static String text(LocalDate date) {
