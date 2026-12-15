@@ -42,7 +42,7 @@ class ResultCardTest {
 	void resource() {
 		TextResourceContents contents = (TextResourceContents) card.read().contents().get(0);
 
-		assertThat(contents.uri()).isEqualTo("ui://byeolbolil/result-card.html");
+		assertThat(contents.uri()).isEqualTo("ui://byeolbolil/result-card-v2.html");
 		assertThat(contents.mimeType()).isEqualTo("text/html;profile=mcp-app");
 		assertThat(new ResultCard.ToolMeta().getMeta()).containsKey("ui").containsEntry("ui/resourceUri", contents.uri());
 	}

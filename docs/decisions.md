@@ -4571,7 +4571,7 @@ MCP 도구(2026-12-13 "MCP 서버")는 JSON 글을 돌려주고, 비서가 그 �
 ### 선택
 
 - `recommend_stargazing_spots`와 `get_week_outlook`에 MCP Apps 카드를 붙인다. 두 도구는 `_meta.ui.resourceUri`로
-  `ui://byeolbolil/result-card.html`을 가리키고, 서버는 그 자원을 `text/html;profile=mcp-app`으로 준다. 한 장이 결과의
+  `ui://byeolbolil/result-card-v2.html`을 가리키고, 서버는 그 자원을 `text/html;profile=mcp-app`으로 준다. 한 장이 결과의
   모양(`places` 또는 `nights`)을 보고 두 도구를 모두 그린다. 나머지 세 도구는 글로 충분해서 그대로 둔다.
 - 카드는 지금의 JSON 글을 그대로 읽는다. `structuredContent`를 더하지 않아 도구 결과도, MCP Apps를 모르는 호스트의 동작도
   바뀌지 않는다. 시간별 구름 줄 같은 값은 결과를 키우고 모델이 읽는 글도 늘리므로 싣지 않았다. 자세한 것은 "별볼일에서 보기"로
@@ -4612,6 +4612,9 @@ MCP 도구(2026-12-13 "MCP 서버")는 JSON 글을 돌려주고, 비서가 그 �
   (2026-12-13 "MCP로 들어온 방문과 도구 호출 세기")는 그대로 잡힌다.
 - 웹 화면과 모바일 앱은 고칠 것이 없다. 웹 화면의 등급 문구나 시간 표기를 바꾸면 카드의 같은 말도 함께 고친다.
 - 자세한 모양은 [API.md](./API.md) 16장 "결과 카드"에 있다.
+- 카드의 모양을 바꾸면 자원 주소의 번호를 올린다(`result-card-v2.html`). claude.ai가 주소를 기준으로 HTML을 붙들어, 모양을
+  바꿔 배포한 뒤 커넥터를 다시 연결해도 예전 카드가 그려졌다. 주소가 바뀌면 도구의 `_meta`도 바뀌므로 호스트가 도구 목록을
+  다시 받을 때 새 카드를 읽는다.
 
 ## 2026-12-15 화면 안의 일을 이름별 합계로 센다
 

@@ -142,7 +142,7 @@ class McpServerTest extends IntegrationTestSupport {
 	@DisplayName("결과 카드(MCP Apps)")
 	class Card {
 
-		private static final String URI = "ui://byeolbolil/result-card.html";
+		private static final String URI = "ui://byeolbolil/result-card-v2.html";
 		private static final String MIME_TYPE = "text/html;profile=mcp-app";
 
 		@Test
