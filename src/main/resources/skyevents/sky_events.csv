@@ -2,7 +2,8 @@
 #
 # 싣는 것: 한국천문연구원이 해마다 내는 "주목할 천문현상"의 유성우와 월식. 무엇을 실을지를 여기서 고르지 않는다.
 # 해마다 12월에 다음 해의 발표가 나오면 그 해의 줄을 더한다. 지난 줄은 지우지 않아도 된다(지난 밤은 나오지 않는다).
-# 발표 전에 오는 현상은 IMO 달력만으로 먼저 싣고 출처 칸을 "잠정"으로 시작한다. 발표가 나오면 천문연이 권한 밤과 출처로 고친다.
+# 발표 전에 오는 현상은 IMO 달력만으로 먼저 싣고 출처 칸을 "잠정"으로 시작한다. 출처 칸은 현상 페이지에 그대로 보이므로
+# 밤이나 시각을 고른 까닭은 그 줄 위의 주석에 적는다. 발표가 나오면 천문연이 권한 밤과 출처로 고친다.
 #
 # 칸: id,type,name,night,peak,radiant_ra,radiant_dec,zhr,eclipse_kind,start,end,source
 # - type: METEOR_SHOWER 또는 LUNAR_ECLIPSE
@@ -13,6 +14,10 @@
 # - source: 마지막 칸이라 쉼표가 들어가도 된다
 2026-lunar-eclipse-0303,LUNAR_ECLIPSE,개기월식,2026-03-03,2026-03-03T11:33:42Z,,,,TOTAL,2026-03-03T09:49:48Z,2026-03-03T13:17:36Z,한국천문연구원 2026년도 주목할 천문현상(보도자료 2025-12-27) https://www.kasi.re.kr/kor/publication/post/newsMaterial/32192
 2026-geminids,METEOR_SHOWER,쌍둥이자리 유성우,2026-12-14,2026-12-14T14:00:00Z,112,33,150,,,,한국천문연구원 2026년도 주목할 천문현상(12월 14일 밤부터 15일 새벽) https://www.kasi.re.kr/kor/publication/post/newsMaterial/32192 / IMO Meteor Shower Calendar 2026 표 5와 쌍둥이자리 항목 https://www.imo.net/files/meteor-shower/cal2026.pdf
-2027-quadrantids,METEOR_SHOWER,사분의자리 유성우,2027-01-03,2027-01-04T03:25:00Z,230,49,80,,,,잠정: 한국천문연구원 2027년도 발표 전이라 IMO만 따름. 밤은 극대(한국 1월 4일 12시 25분) 전 새벽에 복사점이 높은 1월 3일 밤으로 골랐다. IMO Meteor Shower Calendar 2027 표 5와 사분의자리 항목 https://www.imo.net/files/meteor-shower/cal2027.pdf
-2027-perseids,METEOR_SHOWER,페르세우스자리 유성우,2027-08-13,2027-08-13T08:00:00Z,48,58,110,,,,잠정: 한국천문연구원 2027년도 발표 전이라 IMO만 따름. 극대는 8월 13일 08~10h UT(한국 17~19시)이고 시각은 표 5의 태양황경 140.0°에 해당하는 08h를 적었다. 밤은 극대에 더 가까운 8월 13일 밤으로 골랐다. IMO Meteor Shower Calendar 2027 표 5와 페르세우스자리 항목 https://www.imo.net/files/meteor-shower/cal2027.pdf
-2027-geminids,METEOR_SHOWER,쌍둥이자리 유성우,2027-12-14,2027-12-14T20:00:00Z,112,33,150,,,,잠정: 한국천문연구원 2027년도 발표 전이라 IMO만 따름. IMO Meteor Shower Calendar 2027 표 5와 10~12월 설명(극대 12월 14일 20h UT 무렵) https://www.imo.net/files/meteor-shower/cal2027.pdf
+# 2027-quadrantids: 극대가 한국 1월 4일 12시 25분이라, 그 전 새벽에 복사점이 높은 1월 3일 밤으로 골랐다.
+2027-quadrantids,METEOR_SHOWER,사분의자리 유성우,2027-01-03,2027-01-04T03:25:00Z,230,49,80,,,,잠정(한국천문연구원 2027년도 발표 전) IMO Meteor Shower Calendar 2027 표 5와 사분의자리 항목 https://www.imo.net/files/meteor-shower/cal2027.pdf
+# 2027-perseids: 극대는 8월 13일 08~10h UT(한국 17~19시)이고 시각은 표 5의 태양황경 140.0°에 해당하는 08h를 적었다.
+# 밤은 극대에 더 가까운 8월 13일 밤으로 골랐다.
+2027-perseids,METEOR_SHOWER,페르세우스자리 유성우,2027-08-13,2027-08-13T08:00:00Z,48,58,110,,,,잠정(한국천문연구원 2027년도 발표 전) IMO Meteor Shower Calendar 2027 표 5와 페르세우스자리 항목 https://www.imo.net/files/meteor-shower/cal2027.pdf
+# 2027-geminids: 극대는 12월 14일 20h UT 무렵이다(달력의 10~12월 설명).
+2027-geminids,METEOR_SHOWER,쌍둥이자리 유성우,2027-12-14,2027-12-14T20:00:00Z,112,33,150,,,,잠정(한국천문연구원 2027년도 발표 전) IMO Meteor Shower Calendar 2027 표 5와 10~12월 설명 https://www.imo.net/files/meteor-shower/cal2027.pdf
