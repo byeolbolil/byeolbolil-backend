@@ -2433,7 +2433,7 @@ Claude 같은 AI 비서가 밤 추천을 도구로 부를 수 있게 [MCP](https
 | 전송 | Streamable HTTP, 상태 없음(세션 없음). `POST`만 받고 `GET`은 405다 |
 | 인증 | 없다. OAuth 메타데이터(`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`)는 404다 |
 | 도구 | 다섯 개, 모두 읽기 전용(`readOnlyHint: true`) |
-| 자원 | 결과 카드 하나(`ui://byeolbolil/result-card-v5.html`, 아래 "결과 카드") |
+| 자원 | 결과 카드 하나(`ui://byeolbolil/result-card-v6.html`, 아래 "결과 카드") |
 
 이 경로는 공통 응답 봉투(2장)를 쓰지 않는다. 요청과 응답은 JSON-RPC 2.0 그대로이고, 요청의 `Accept`에
 `application/json`과 `text/event-stream`이 함께 있어야 한다. 없으면 400이다. 응답은 `application/json`이다.
@@ -2467,7 +2467,12 @@ Content-Type: application/json
 
 `end_date`를 보내면 `date`부터 그 밤까지(그날 포함) 가운데 장소마다 가장 좋은 밤을 하나 고르고, 그 밤끼리 견주어 장소를
 늘어놓는다. "이번 주에 갈 만한 곳"처럼 밤을 정하지 않은 물음에 쓴다. 예보가 닿지 않는 날짜를 보내면 닿는 마지막 밤까지로
-줄이고, `date`보다 앞서면 "마지막 밤은 첫 밤보다 앞설 수 없어요." 오류 결과다. REST에는 이 조회가 없다.
+줄이고, `date`보다 앞서면 "마지막 밤은 첫 밤보다 앞설 수 없어요." 오류 결과다. REST에는 이 조회가 없다. 순서는 밤 추천과
+같되, 등급이 같으면 달이 밝지 않은 밤이 앞선다.
+
+그 사이에 나갈 만한 밤이 하나도 없으면 `skip`이 온다. 나갈 만한 밤은 별 보기 좋아요 이상이고 `BRIGHT_MOON`이 붙지 않은 밤이다.
+도시 불빛(`CITY_LIGHTS`) 때문에 등급이 깎인 밤도 나갈 만한 밤으로 본다. 이때 `places`는 별 보기 어려워요를 뺀 세 곳까지만 오고,
+비어 있을 수 있다.
 
 `recommend_stargazing_spots`의 결과:
 
@@ -2475,11 +2480,14 @@ Content-Type: application/json
 |---|---|
 | `date`, `candidateCount`, `evaluatedCount`, `excludedByTravelCount` | REST 응답과 같다 |
 | `endDate`, `places[].date` | `end_date`를 보냈을 때만 있다. 실제로 본 마지막 밤과, 그 장소의 가장 좋은 밤. 장소의 나머지 값과 `url`도 그 밤의 것이다 |
+| `skip` | 나갈 만한 밤이 없을 때만 있다. `reason`(까닭)과 `next`(다음 기회)는 카드에 그대로 나가는 글이다. 마지막 밤 뒤로 예보가 닿는 밤 가운데 나갈 만한 밤이 있으면 `nextGoodNight`, 없으면 예보 밖에서 달이 방해하지 않는 첫 기간 `darkFrom`, `darkUntil`과 그 첫 밤의 예보를 볼 수 있는 날 `forecastFrom`이 온다. 이 기간은 달의 위치만 본 것이고 날씨는 모른다 |
 | `forecastSource`, `forecastIssuedAt` | 첫 장소의 예보 출처와 만든 시각. 장소가 없으면 빠진다 |
 | `ratingScale` | `rating`의 전체 눈금을 맨 위 등급부터 한 줄로 적은 글 |
 | `places[]` | `rank`(1부터), `spotId`, `name`, `address`, `viewpoint`, `description`, `caution`, `level`, `levelLabel`, `stars`, `rating`, `pattern`, `notes`, `bestWindow`, `travel`, `skyGrade`, `skyRank`, `moon`, `milkyWay`, `events`, `url`. 값이 없는 필드와 빈 배열은 빠진다 |
 | `closedPlaces[]` | 그 밤(여러 밤이면 그 사이 내내)에 길이 막혀 뺀 명소의 `name`, `closedFrom`, `closedUntil`. 없으면 빠진다 |
 | `siteUrl` | 웹 화면의 첫 화면 |
+
+도구 결과의 `moon`은 REST와 달리 `phase`(예: "보름에 가까운 달"), `rise`, `set`이다. 밝은 면의 비율은 싣지 않는다.
 
 `levelLabel`은 `STRONG` 별 보기 아주 좋아요, `GOOD` 별 보기 좋아요, `MAYBE` 별 보기 아쉬워요, `NO` 별 보기 어려워요다.
 `stars`는 웹 화면이 그리는 별의 수(`STRONG` 3, `GOOD` 2, `MAYBE` 1, `NO` 0)이고, `rating`은 그것을 글로 적은 `★★★`, `★★☆`,
@@ -2531,7 +2539,7 @@ JSON 글만 쓴다. 도구 결과(`content[0].text`)는 바뀌지 않았고 `str
 
 | | |
 |---|---|
-| 도구의 `_meta` | `{"ui":{"resourceUri":"ui://byeolbolil/result-card-v5.html"},"ui/resourceUri":"ui://byeolbolil/result-card-v5.html"}`. 뒤의 키는 명세가 GA 전에 없앤다고 한 예전 이름이다 |
+| 도구의 `_meta` | `{"ui":{"resourceUri":"ui://byeolbolil/result-card-v6.html"},"ui/resourceUri":"ui://byeolbolil/result-card-v6.html"}`. 뒤의 키는 명세가 GA 전에 없앤다고 한 예전 이름이다 |
 | 자원 | `resources/list`에 하나, `resources/read`로 HTML 한 장을 준다. 번호가 다른 예전 주소(`ui://byeolbolil/{card}.html`)로 읽어도 지금의 카드를 준다. `mimeType`은 `text/html;profile=mcp-app` |
 | 자원의 `_meta` | `{"ui":{"prefersBorder":false}}`. `csp`가 없어 호스트는 명세의 가장 좁은 기본값(밖으로 나가는 요청 없음)으로 띄운다 |
 | 서버 능력 | `initialize`의 `capabilities`에 `resources`가 더해졌다 |

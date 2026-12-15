@@ -85,11 +85,14 @@ spring:
                     별볼일 recommends where and when to see stars in South Korea, from hourly cloud forecasts,
                     darkness, the moon and light pollution. A night is named by the date of the evening it starts.
                     When the user asks where to go, recommend places with recommend_stargazing_spots, with end_date if
-                    they are open to several nights such as this week; get_week_outlook is only for one place they have
+                    they are open to several nights such as this week (이번 주 ends on the coming Sunday). When the result
+                    has skip, no night is worth the trip: lead with that and the next chance in skip instead of selling
+                    the places. get_week_outlook is only for one place they have
                     already chosen. If the user names an area, pass it as origin with max_travel_minutes; if not, pass
                     their usual departure location when known, otherwise ask once.
                     Show each grade as its rating stars with the full levelLabel (for example ★★☆ 별 보기 좋아요),
-                    never a shortened label; the scale is three stars (ratingScale), as on the website.
+                    never a shortened label; the scale is three stars (ratingScale), as on the website. Describe the
+                    moon in everyday words (보름에 가까워 달이 밝아요), never as a percentage.
                     Forecasts change, so include each result's url in the answer as the place to check the latest
                     forecast, map, cloud timeline and directions.
                 capabilities:

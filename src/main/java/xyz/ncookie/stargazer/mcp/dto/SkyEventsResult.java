@@ -4,7 +4,6 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import xyz.ncookie.stargazer.domain.recommend.dto.response.NightRecommendationResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightSkyViews;
 
 /**
@@ -28,6 +27,6 @@ public record SkyEventsResult(
 		String night,
 		boolean withinForecast,
 		NightSkyViews.Event event,
-		NightRecommendationResponse.Moon moon
+		MoonView moon
 	) {}
 }

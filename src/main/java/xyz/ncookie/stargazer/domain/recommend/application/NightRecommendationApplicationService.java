@@ -54,6 +54,7 @@ import xyz.ncookie.stargazer.domain.recommend.model.PlacePoint;
 import xyz.ncookie.stargazer.domain.recommend.model.PlaceVideo;
 import xyz.ncookie.stargazer.domain.recommend.model.PlaceRecommendation;
 import xyz.ncookie.stargazer.domain.recommend.model.PlaceType;
+import xyz.ncookie.stargazer.domain.recommend.model.RecommendationLevel;
 import xyz.ncookie.stargazer.domain.recommend.model.RecommendationPolicy;
 import xyz.ncookie.stargazer.domain.recommend.model.TravelEstimate;
 import xyz.ncookie.stargazer.domain.recommend.model.WeekOutlook;
@@ -175,7 +176,8 @@ public class NightRecommendationApplicationService {
 
 	/**
 	 * 첫 밤부터 마지막 밤까지 가운데 장소마다 가장 좋은 밤을 골라, 그 밤끼리 견주어 장소를 늘어놓는다.
-	 * "이번 주에 갈 만한 곳"처럼 밤을 정하지 않고 장소를 묻는 말에 답한다. 후보와 순서는 밤 추천과 같은 규칙이다.
+	 * "이번 주에 갈 만한 곳"처럼 밤을 정하지 않고 장소를 묻는 말에 답한다. 후보는 밤 추천과 같은 규칙이다.
+	 * 나갈 만한 밤이 하나도 없으면 까닭과 다음 기회를 함께 준다.
 	 *
 	 * @param requested date가 첫 밤이고, null이면 오늘 밤이다
 	 * @param lastNight 마지막 밤. 예보가 닿지 않는 밤이면 닿는 마지막 밤까지만 본다
@@ -201,14 +203,18 @@ public class NightRecommendationApplicationService {
 			.filter(place -> !dates.stream().allMatch(place::isClosedOn))
 			.toList();
 
-		List<CompletableFuture<Optional<PlaceRecommendation>>> futures = new ArrayList<>();
+		// 다음 기회를 찾을 수 있게 마지막 밤 뒤로 예보가 닿는 밤까지 함께 평가한다. 예보는 장소마다 한 번만 받는다
+		List<LocalDate> forecastDates = start.datesUntil(lastSelectable.plusDays(1)).toList();
+		List<CompletableFuture<List<PlaceRecommendation>>> futures = new ArrayList<>();
 		for (CandidatePlace place : candidates) {
 			LightCondition light = lightOf(place);
 			futures.add(CompletableFuture.supplyAsync(
-				() -> evaluateBestNight(place, dates, light, command), recommendTaskExecutor));
+				() -> evaluateNights(place, forecastDates, light, command), recommendTaskExecutor));
 		}
-		List<PlaceRecommendation> evaluated = futures.stream()
-			.map(CompletableFuture::join)
+		List<List<PlaceRecommendation>> nightsByPlace = futures.stream().map(CompletableFuture::join).toList();
+		List<PlaceRecommendation> evaluated = nightsByPlace.stream()
+			.map(nights -> nightRecommendationDomainService.bestNight(
+				nights.stream().filter(night -> !night.night().date().isAfter(end)).toList()))
 			.flatMap(Optional::stream)
 			.toList();
 		List<PlaceRecommendation> withinReach = evaluated.stream()
@@ -218,7 +224,7 @@ public class NightRecommendationApplicationService {
 
 		Map<LocalDate, List<SkyEvent>> events = skyEventDomainService.findBetween(start, end.plusDays(1)).stream()
 			.collect(Collectors.groupingBy(SkyEvent::night));
-		List<BestNightsResponse.Pick> picks = nightRecommendationDomainService.rank(withinReach).stream()
+		List<BestNightsResponse.Pick> picks = nightRecommendationDomainService.rankAcrossNights(withinReach).stream()
 			.map(recommendation -> {
 				LocalDate date = recommendation.night().date();
 				return new BestNightsResponse.Pick(date.toString(), NightRecommendationResponse.Place.of(
@@ -232,7 +238,48 @@ public class NightRecommendationApplicationService {
 			.toList();
 
 		return new BestNightsResponse(start.toString(), end.toString(), candidates.size(), evaluated.size(),
-			evaluated.size() - withinReach.size(), picks, closedPlaces(all, dates, command));
+			evaluated.size() - withinReach.size(), picks, closedPlaces(all, dates, command),
+			skipOf(withinReach, nightsByPlace, end, lastSelectable, command));
+	}
+
+	/**
+	 * 고른 밤이 모두 나갈 만하지 않을 때의 까닭과 다음 기회. 예보가 닿는 밤에서 먼저 찾고, 없으면 그 뒤로 달이 방해하지 않는
+	 * 기간을 달의 위치만으로 찾는다.
+	 *
+	 * @return 나갈 만한 밤이 있거나 한도 안에 장소가 없으면 null
+	 */
+	private BestNightsResponse.Skip skipOf(
+		List<PlaceRecommendation> picks, List<List<PlaceRecommendation>> nightsByPlace, LocalDate end,
+		LocalDate lastSelectable, GetNightRecommendationCommand command
+	) {
+		if (picks.isEmpty()
+			|| picks.stream().anyMatch(pick -> nightRecommendationDomainService.isWorthGoing(pick.night()))) {
+			return null;
+		}
+		boolean brightMoon = picks.stream().anyMatch(pick -> pick.night().level().isAbove(RecommendationLevel.MAYBE));
+
+		Optional<LocalDate> nextGoodNight = nightsByPlace.stream()
+			.flatMap(List::stream)
+			.filter(night -> night.night().date().isAfter(end))
+			.filter(night -> nightRecommendationDomainService.isWithinReach(night.travel(), command.maxTravelMinutes()))
+			.filter(night -> nightRecommendationDomainService.isWorthGoing(night.night()))
+			.map(night -> night.night().date())
+			.min(Comparator.naturalOrder());
+		if (nextGoodNight.isPresent()) {
+			return new BestNightsResponse.Skip(brightMoon, nextGoodNight.get(), null, null);
+		}
+
+		// 달이 뜨고 지는 시각은 국내에서 수십 분 안에서만 달라서, 출발지를 모르면 아무 후보의 자리로 계산해도 된다
+		CandidatePlace place = picks.get(0).place();
+		double latitude = command.hasOrigin() ? command.originLatitude() : place.latitude();
+		double longitude = command.hasOrigin() ? command.originLongitude() : place.longitude();
+		return nightRecommendationDomainService.firstDarkPeriod(
+				nightRecommendationDomainService.moonNights(
+					latitude, longitude, lastSelectable.plusDays(1), MOON_CALENDAR_DAYS, ZONE),
+				command.policy().preferBefore(), ZONE)
+			.map(period -> new BestNightsResponse.Skip(
+				brightMoon, null, period, period.from().minusDays(SELECTABLE_DAYS - 1)))
+			.orElseGet(() -> new BestNightsResponse.Skip(brightMoon, null, null, null));
 	}
 
 	/**
@@ -589,22 +636,22 @@ public class NightRecommendationApplicationService {
 		}
 	}
 
-	/** 한 장소의 예보를 한 번 받아 길이 열린 밤을 모두 평가하고 가장 좋은 밤을 고른다. 예보를 받지 못하면 뺀다 */
-	private Optional<PlaceRecommendation> evaluateBestNight(
+	/** 한 장소의 예보를 한 번 받아 길이 열린 밤을 모두 평가한다. 날짜순이고, 예보를 받지 못하면 비어 있다 */
+	private List<PlaceRecommendation> evaluateNights(
 		CandidatePlace place, List<LocalDate> dates, LightCondition light, GetNightRecommendationCommand command
 	) {
 		try {
 			WeatherForecast forecast = weatherDomainService.getHourlyForecast(place.latitude(), place.longitude());
-			return nightRecommendationDomainService.bestNight(dates.stream()
+			return dates.stream()
 				.filter(date -> !place.isClosedOn(date))
 				.map(date -> nightRecommendationDomainService.evaluate(
 					place, date, ZONE, light, forecast,
 					command.originLatitude(), command.originLongitude(), command.policy()))
 				.flatMap(Optional::stream)
-				.toList());
+				.toList();
 		} catch (WeatherException e) {
 			log.warn("예보를 받지 못해 추천에서 뺍니다. place={}", place.name());
-			return Optional.empty();
+			return List.of();
 		}
 	}
 }

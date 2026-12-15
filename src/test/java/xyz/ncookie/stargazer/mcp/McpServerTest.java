@@ -145,7 +145,7 @@ class McpServerTest extends IntegrationTestSupport {
 	@DisplayName("결과 카드(MCP Apps)")
 	class Card {
 
-		private static final String URI = "ui://byeolbolil/result-card-v5.html";
+		private static final String URI = "ui://byeolbolil/result-card-v6.html";
 		private static final String MIME_TYPE = "text/html;profile=mcp-app";
 
 		@Test
@@ -185,7 +185,7 @@ class McpServerTest extends IntegrationTestSupport {
 		}
 
 		@ParameterizedTest
-		@ValueSource(strings = {"result-card", "result-card-v2", "result-card-v3", "result-card-v4"})
+		@ValueSource(strings = {"result-card", "result-card-v2", "result-card-v3", "result-card-v4", "result-card-v5"})
 		@DisplayName("예전 번호의 주소로 물어도 지금의 카드를 그 주소로 준다")
 		void readEarlierVersion(String card) {
 			String uri = "ui://byeolbolil/" + card + ".html";
@@ -297,8 +297,56 @@ class McpServerTest extends IntegrationTestSupport {
 
 			String result = toolResult("recommend_stargazing_spots", "{\"end_date\":\"2026-11-10\"}");
 
-			assertThat((List<String>) JsonPath.read(result, "$.places[*].level")).containsOnly("NO");
-			assertThat((List<String>) JsonPath.read(result, "$.places[*].date")).containsOnly("2026-11-09");
+			// 두 밤이 모두 밤새 흐려서 늘어놓을 곳이 없고, 맑은 11일은 다음 기회로만 알린다
+			assertThat((List<?>) JsonPath.read(result, "$.places")).isEmpty();
+			assertThat((Map<String, Object>) JsonPath.read(result, "$.skip"))
+				.containsEntry("reason", "구름이 많아서 별을 보기 어려워요.")
+				.containsEntry("next", "11월 11일 수요일 밤은 예보가 좋아요. 그때를 노려 보세요.")
+				.containsEntry("nextGoodNight", "2026-11-11")
+				.doesNotContainKeys("darkFrom", "darkUntil", "forecastFrom");
+		}
+
+		@Test
+		@DisplayName("예보가 닿는 밤이 모두 흐리면 달이 방해하지 않는 다음 기간과 그 예보를 볼 수 있는 날을 준다")
+		void skipToDarkPeriod() {
+			stubNights(100, 100, 100, 100, 100, 100, 100);
+
+			String result = toolResult("recommend_stargazing_spots", "{\"end_date\":\"2026-11-15\"}");
+
+			Map<String, Object> skip = JsonPath.read(result, "$.skip");
+			LocalDate from = LocalDate.parse((String) skip.get("darkFrom"));
+			LocalDate until = LocalDate.parse((String) skip.get("darkUntil"));
+			// 11월 24일이 보름, 12월 9일이 삭이다
+			assertThat(from).isBetween(LocalDate.of(2026, 11, 27), LocalDate.of(2026, 12, 1));
+			assertThat(until).isBetween(LocalDate.of(2026, 12, 12), LocalDate.of(2026, 12, 16));
+			assertThat(skip).containsEntry("forecastFrom", from.minusDays(6).toString()).doesNotContainKey("nextGoodNight");
+			assertThat((String) skip.get("next")).startsWith("달빛이 약한 11월 ").contains("12월 ");
+		}
+
+		@Test
+		@DisplayName("맑아도 보름 무렵이면 나갈 만한 밤으로 보지 않고, 갈 곳은 세 곳까지만 준다")
+		void skipBrightMoon() {
+			clock.setTo(Instant.parse("2026-11-22T08:30:00Z"));
+			externalApi.openMeteoModelMetaReturns("meta-ecmwf-ifs-20261123.json");
+			externalApi.openMeteoForecastReturnsBodyForOthers(
+				OpenMeteoNight.nights(LocalDate.of(2026, 11, 22), 0, 0, 0, 100, 100, 100, 100));
+
+			String result = toolResult("recommend_stargazing_spots", "{\"end_date\":\"2026-11-24\"}");
+
+			assertThat((String) JsonPath.read(result, "$.skip.reason")).isEqualTo("맑은 밤에도 달이 밝아서 별이 적게 보여요.");
+			assertThat((List<String>) JsonPath.read(result, "$.places[*].level")).hasSize(3).containsOnly("GOOD");
+		}
+
+		@Test
+		@DisplayName("나갈 만한 밤이 있으면 안내가 없고, 달은 비율 없이 이름으로 적는다")
+		void noSkipAndMoonName() {
+			stubClearNight();
+
+			String result = toolResult("recommend_stargazing_spots", "{\"end_date\":\"2026-11-15\"}");
+
+			assertThat((Map<String, Object>) JsonPath.read(result, "$")).doesNotContainKey("skip");
+			assertThat((Map<String, Object>) JsonPath.read(result, "$.places[0].moon"))
+				.containsKey("phase").doesNotContainKeys("illuminatedFraction", "waxing");
 		}
 
 		@Test
