@@ -233,6 +233,19 @@ class ObservationSpotApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
+	@DisplayName("글마다 말이 다른 명소는 확실하지 않다고 적고 서로 다른 글을 함께 싣는다")
+	void uncertainFactsCarryBothSources() {
+		String body = bodyOf(mvc.get().uri("/api/v1/spots").exchange());
+
+		for (String title : List.of("정선 타임캡슐공원", "가평 화악터널 쌈지공원", "태안 운여해변", "의령 한우산",
+			"송암스페이스센터", "평창 대관령 옛 휴게소", "울주 배내고개")) {
+			Map<String, Object> spot = spotNamed(body, title);
+			assertThat((String) spot.get("caution")).as(title).contains("확실하지 않아요");
+			assertThat((List<Map<String, Object>>) spot.get("links")).as(title).hasSizeGreaterThanOrEqualTo(2);
+		}
+	}
+
+	@Test
 	@DisplayName("반경으로 찾으면 가까운 순으로 오고, kind도 함께 걸 수 있다")
 	void withinRadius() {
 		// 멍에전망대 주차장에서 60km 안
