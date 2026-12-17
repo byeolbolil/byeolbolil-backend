@@ -65,8 +65,11 @@ def kernel(latitude: float, cell_degrees: float) -> np.ndarray:
     return weight(distance)
 
 
-def all_sky_ratio(radiance: np.ndarray, transform) -> np.ndarray:
-    """레이디언스 격자와 같은 모양의 ALR 격자. 가장자리 300km는 둘레의 불빛이 빠져 있어 쓰면 안 된다."""
+def all_sky_ratio(radiance: np.ndarray, transform, rows: tuple[int, int] | None = None) -> np.ndarray:
+    """레이디언스 격자와 같은 모양의 ALR 격자. 가장자리 300km는 둘레의 불빛이 빠져 있어 쓰면 안 된다.
+
+    rows(시작 줄, 끝 줄)를 주면 그 줄만 계산하고 나머지는 0으로 둔다.
+    """
     cell = transform.a
     north = transform.f
     height = radiance.shape[0]
@@ -78,8 +81,9 @@ def all_sky_ratio(radiance: np.ndarray, transform) -> np.ndarray:
 
     result = np.zeros_like(source)
     rows_per_band = max(1, int(round(BAND_DEGREES / cell)))
-    for start in range(0, height, rows_per_band):
-        stop = min(height, start + rows_per_band)
+    first, last = rows or (0, height)
+    for start in range(first, last, rows_per_band):
+        stop = min(last, start + rows_per_band)
         k = kernel(float(latitudes[start:stop].mean()), cell)
         half = k.shape[0] // 2
         # 이 띠의 줄에 닿는 원본 줄만 잘라서 합성곱한다
@@ -90,8 +94,8 @@ def all_sky_ratio(radiance: np.ndarray, transform) -> np.ndarray:
     return np.clip(result, 0, None) / CALIBRATION
 
 
-def nearby_mean(radiance: np.ndarray, transform) -> np.ndarray:
-    """칸마다 둘레 NEARBY_RADIUS_KM 안의 평균 레이디언스(nW/cm2/sr)."""
+def nearby_mean(radiance: np.ndarray, transform, rows: tuple[int, int] | None = None) -> np.ndarray:
+    """칸마다 둘레 NEARBY_RADIUS_KM 안의 평균 레이디언스(nW/cm2/sr). rows는 all_sky_ratio와 같다."""
     cell = transform.a
     height = radiance.shape[0]
     latitudes = transform.f - (np.arange(height) + 0.5) * cell
@@ -99,14 +103,15 @@ def nearby_mean(radiance: np.ndarray, transform) -> np.ndarray:
     dy = cell * KM_PER_DEGREE
     result = np.zeros_like(source)
     rows_per_band = max(1, int(round(BAND_DEGREES / cell)))
-    for start in range(0, height, rows_per_band):
-        stop = min(height, start + rows_per_band)
+    first, last = rows or (0, height)
+    for start in range(first, last, rows_per_band):
+        stop = min(last, start + rows_per_band)
         dx = dy * np.cos(np.radians(float(latitudes[start:stop].mean())))
         half_rows = int(np.ceil(NEARBY_RADIUS_KM / dy))
         half_cols = int(np.ceil(NEARBY_RADIUS_KM / dx))
-        rows = np.arange(-half_rows, half_rows + 1) * dy
-        cols = np.arange(-half_cols, half_cols + 1) * dx
-        disc = (np.hypot(rows[:, None], cols[None, :]) <= NEARBY_RADIUS_KM).astype(np.float64)
+        y = np.arange(-half_rows, half_rows + 1) * dy
+        x = np.arange(-half_cols, half_cols + 1) * dx
+        disc = (np.hypot(y[:, None], x[None, :]) <= NEARBY_RADIUS_KM).astype(np.float64)
         disc /= disc.sum()
         top = max(0, start - half_rows)
         bottom = min(height, stop + half_rows)
