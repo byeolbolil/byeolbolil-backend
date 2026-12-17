@@ -63,15 +63,23 @@ python terrain.py $DATA/dem $DATA/work/vnl2024_korea.tif $DATA/work/points.csv $
 
 ## 세계로 넓혀 계산하기
 
-앱이 읽는 파일은 아직 한국뿐이고, 여기서 만드는 조각은 세계 지도를 위한 중간 결과다.
+앱이 읽는 파일은 아직 한국뿐이고, 여기서 만드는 것은 프론트의 광해 지도가 쓰는 타일이다.
 
 ```bash
 # 1. 위성 원본을 아무 데나 바로 읽는 파일로 바꾼다 (9분, 356MB). 한 번만 하면 된다
 python tile_source.py $DATA/VNL_npp_2024_global_vcmslcfg_v2_c202502261200.average_masked.dat.tif.gz $DATA/work/world/vnl2024_world.tif
 
 # 2. 10도 조각마다 계산한다. 멈췄으면 같은 명령을 다시 돌리면 남은 조각만 계산한다
-python world_skyglow.py $DATA/work/world/vnl2024_world.tif $DATA/work/world/chunks --workers 6
+python world_skyglow.py $DATA/work/world/vnl2024_world.tif $DATA/work/world/chunks --workers 3
+
+# 3. 조각과 위성 불빛을 지도 타일로 그리고, 레이어마다 파일 하나로 묶는다. Pillow와 pmtiles가 더 필요하다
+python render_tiles.py $DATA/work/world/chunks $DATA/work/world/vnl2024_world.tif $DATA/work/world/tiles
+python pack_tiles.py $DATA/work/world/tiles $DATA/work/world/pmtiles
 ```
+
+2번은 극에 가까운 조각일수록 경도로 넓은 둘레를 읽어서 프로세스 하나가 메모리를 3GB까지 쓴다. 32GB PC에서는 3개가 알맞다.
+묶은 파일 세 개는 R2 버킷 `byeolbolil-tiles`의 `light/<자료 연도>-<판>/`에 올린다. 브라우저가 오래 캐시하므로 덮어쓰지 않고
+새 판의 폴더에 올린 뒤 프론트의 `lib/tonight/night-overlay.ts`에서 주소를 바꾼다.
 
 `--bounds 110 20 150 50`처럼 범위를 주면 그 안의 조각만 계산한다. 2026-12-18에 이 범위(일본, 중국 동부, 한국)를 계산한
 결과는 이렇다.
