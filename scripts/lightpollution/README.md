@@ -75,7 +75,12 @@ python world_skyglow.py $DATA/work/world/vnl2024_world.tif $DATA/work/world/chun
 # 3. 조각과 위성 불빛을 지도 타일로 그리고, 레이어마다 파일 하나로 묶는다. Pillow와 pmtiles가 더 필요하다
 python render_tiles.py $DATA/work/world/chunks $DATA/work/world/vnl2024_world.tif $DATA/work/world/tiles
 python pack_tiles.py $DATA/work/world/tiles $DATA/work/world/pmtiles
+
+# 4. 조각을 앱이 읽는 파일로 바꾼다 (540개, 340MB). 한국 밖 좌표의 하늘 밝기는 앱이 이 파일을 받아 읽는다
+python export_chunks.py $DATA/work/world/chunks $DATA/work/world/sky
 ```
+
+4번의 파일은 같은 버킷의 `sky/<자료 연도>-<판>/`에 올리고, 판을 바꾸면 `application.yml`의 `skyglow.world.base-url`을 고친다.
 
 2번은 극에 가까운 조각일수록 경도로 넓은 둘레를 읽어서 프로세스 하나가 메모리를 3GB까지 쓴다. 32GB PC에서는 3개가 알맞다.
 묶은 파일 세 개는 R2 버킷 `byeolbolil-tiles`의 `light/<자료 연도>-<판>/`에 올린다. 브라우저가 오래 캐시하므로 덮어쓰지 않고
