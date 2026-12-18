@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.GZIPInputStream;
 
@@ -80,9 +81,15 @@ final class SkyGrid {
 	}
 
 	private static short[] readLayer(DataInputStream in, int length) throws IOException {
+		// 값을 하나씩 읽으면 압축을 푸는 스트림을 값마다 두 번 부르게 되어 조각 하나에 몇 초가 걸린다. 덩어리로 읽는다
 		short[] layer = new short[length];
-		for (int i = 0; i < length; i++) {
-			layer[i] = in.readShort();
+		byte[] block = new byte[1 << 16];
+		int done = 0;
+		while (done < length) {
+			int count = Math.min(length - done, block.length / Short.BYTES);
+			in.readFully(block, 0, count * Short.BYTES);
+			ByteBuffer.wrap(block, 0, count * Short.BYTES).asShortBuffer().get(layer, done, count);
+			done += count;
 		}
 		return layer;
 	}
