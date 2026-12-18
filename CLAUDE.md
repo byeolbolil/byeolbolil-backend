@@ -124,6 +124,10 @@ Cross-domain communication always goes through Application-layer orchestration �
   per grid cell, whether an ordinary road passes, whether a parking lot or viewpoint is there, one representative
   point, and a road-network id that separates ferry-only islands. `DarkerPlaceFinder` uses it for the experimental
   `GET /api/v1/recommendations/darker?lat&lon`, which returns the darkest drivable place within 10, 25, 50 and 100 km.
+  Outside the Korea grid, `WorldSkyGrid` reads the world sky brightness in 10° chunks fetched on demand from R2
+  (`skyglow.world.base-url`, same file format, at most three chunks kept in memory, downloads capped by
+  `SkyChunkRateLimitConfig`); only `/sky` and the MCP `get_sky_brightness` use it (`findSkyLightWorldwide`), and
+  `isSupported` still means the Korea grid. Tests stub the chunk URL through `ExternalApiStubs.skyChunkReturns`.
 - `spot/` — observation spot lookup by lat/lng + radius, backed by MySQL spatial indexing (Hibernate Spatial).
   Spots are either `OPEN_SITE` (free night access, the only recommendation candidates) or `FACILITY`
   (observatories and science museums, served separately via `?kind=FACILITY`). `src/main/resources/data.sql` is the

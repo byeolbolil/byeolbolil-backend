@@ -65,7 +65,10 @@ import xyz.ncookie.stargazer.domain.spot.entity.ObservationSpot;
 import xyz.ncookie.stargazer.domain.spot.entity.OvernightPolicy;
 import xyz.ncookie.stargazer.domain.spot.entity.RestroomStatus;
 import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
+import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightErrorCode;
+import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightException;
 import xyz.ncookie.stargazer.domain.skylight.model.ReachableCell;
+import xyz.ncookie.stargazer.domain.skylight.model.SkyLight;
 import xyz.ncookie.stargazer.domain.weather.domain.WeatherDomainService;
 import xyz.ncookie.stargazer.domain.weather.exception.WeatherException;
 import xyz.ncookie.stargazer.domain.weather.model.WeatherForecast;
@@ -347,11 +350,16 @@ public class NightRecommendationApplicationService {
 
 	/**
 	 * 한 좌표의 하늘 밝기. 지도에서 고른 자리가 얼마나 어두운지 보여 줄 때 쓴다. 예보를 받지 않으므로 가볍다.
+	 * 지원 범위 밖이어도 세계 자료로 답한다. 그곳의 밤 평가는 하지 않으므로 응답에 지원 범위인지를 싣는다.
 	 */
 	public SkyResponse skyAt(GetSkyCommand command) {
-		skyLightDomainService.requireSupported(command.latitude(), command.longitude());
-		CandidatePlace place = new CandidatePlace(null, null, null, null, null, command.latitude(), command.longitude());
-		return SkyResponse.of(command.latitude(), command.longitude(), lightOf(place));
+		double latitude = command.latitude();
+		double longitude = command.longitude();
+		SkyLight sky = skyLightDomainService.findSkyLightWorldwide(latitude, longitude)
+			.orElseThrow(() -> new SkyLightException(SkyLightErrorCode.NO_SKY_DATA));
+		LightCondition light = new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), null,
+			skyLightDomainService.koreaRankOf(latitude, longitude, sky.skyBrightness()));
+		return SkyResponse.of(latitude, longitude, light, skyLightDomainService.isSupported(latitude, longitude));
 	}
 
 	/**

@@ -7,10 +7,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import xyz.ncookie.stargazer.support.IntegrationTestSupport;
+import xyz.ncookie.stargazer.support.SkyGridFiles;
 
 /**
- * 한 좌표의 하늘 밝기. 클래스패스의 실제 하늘 밝기 격자를 읽으므로 값은 격자를 다시 만들면 바뀐다.
- * 예보를 부르지 않으므로 외부 API 대체 응답을 등록하지 않는다. 부르면 테스트가 실패한다.
+ * 한 좌표의 하늘 밝기. 한국 둘레는 클래스패스의 실제 하늘 밝기 격자를 읽으므로 값은 격자를 다시 만들면 바뀐다.
+ * 그 밖은 세계 조각을 받으므로 테스트가 만든 작은 조각을 대체 응답으로 준다.
+ * 예보는 부르지 않으므로 대체 응답을 등록하지 않는다. 부르면 테스트가 실패한다.
  */
 class SkyApiTest extends IntegrationTestSupport {
 
@@ -30,7 +32,8 @@ class SkyApiTest extends IntegrationTestSupport {
 			    "skyBrightness": 3.11,
 			    "skyClass": "RURAL",
 			    "skyRank": 22,
-			    "litSurroundings": false
+			    "litSurroundings": false,
+			    "supported": true
 			  }
 			}
 			""");
@@ -58,11 +61,54 @@ class SkyApiTest extends IntegrationTestSupport {
 	}
 
 	@Test
-	@DisplayName("자료가 있는 범위 밖이면 지원 범위 밖으로 400이다")
-	void outsideGrid() {
-		// 도쿄 앞바다. 위도와 경도 자체는 올바르다
-		assertThat(sky("35.0", "140.0")).hasStatus(400).bodyJson().isLenientlyEqualTo("""
-			{ "success": false, "status": 400, "message": "지금은 한국 안의 위치만 볼 수 있어요." }
+	@DisplayName("한국 격자 밖이면 세계 조각에서 읽고, 국내 순위 없이 지원 범위 밖이라고 알린다")
+	void abroad() {
+		// 파리는 위도 40~50도, 경도 0~10도 조각에 든다. 모든 칸이 ALR 10^0.5, 둘레 불빛 0.1인 작은 조각이다
+		externalApi.skyChunkReturns("N50E000", SkyGridFiles.uniform(50, 0, 5, 2, 2, (short) 500, (short) -1000));
+
+		assertThat(sky("48.85", "2.35")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+			{
+			  "success": true,
+			  "data": {
+			    "latitude": 48.85,
+			    "longitude": 2.35,
+			    "skyBrightness": 3.16,
+			    "skyClass": "RURAL",
+			    "litSurroundings": false,
+			    "supported": false
+			  }
+			}
+			""");
+		assertThat(sky("48.85", "2.35")).bodyJson().doesNotHavePath("$.data.skyRank");
+		externalApi.verifyAllCalled();
+	}
+
+	@Test
+	@DisplayName("세계 자료도 없는 극지방은 400이고 조각을 받으러 가지 않는다")
+	void noDataNearPole() {
+		// 대체 응답을 등록하지 않았으므로 조각을 받으러 가면 테스트가 실패한다
+		assertThat(sky("85.0", "20.0")).hasStatus(400).bodyJson().isLenientlyEqualTo("""
+			{ "success": false, "status": 400, "message": "이 위치는 하늘 밝기 자료가 없어요." }
+			""");
+	}
+
+	@Test
+	@DisplayName("저장소에 없는 조각(바다 한가운데)도 자료가 없는 400이다")
+	void missingChunk() {
+		externalApi.skyChunkMissing("S30W140");
+
+		assertThat(sky("-35.0", "-135.0")).hasStatus(400).bodyJson().isLenientlyEqualTo("""
+			{ "success": false, "status": 400, "message": "이 위치는 하늘 밝기 자료가 없어요." }
+			""");
+	}
+
+	@Test
+	@DisplayName("조각을 받지 못하면 503이다")
+	void chunkUnavailable() {
+		externalApi.skyChunksFail();
+
+		assertThat(sky("35.68", "139.77")).hasStatus(503).bodyJson().isLenientlyEqualTo("""
+			{ "success": false, "status": 503, "message": "하늘 밝기를 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요." }
 			""");
 	}
 

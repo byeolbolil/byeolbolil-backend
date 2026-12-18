@@ -27,7 +27,7 @@ import org.springframework.web.client.RestTemplate;
 import xyz.ncookie.stargazer.domain.weather.model.ForecastCell;
 
 /**
- * 외부 API(Open-Meteo, MET Norway, Photon, 카카오 로컬, 푸시 서비스)를 기록해 둔 응답으로 대체한다.
+ * 외부 API(Open-Meteo, MET Norway, Photon, 카카오 로컬, 푸시 서비스, 세계 하늘 밝기 조각)를 기록해 둔 응답으로 대체한다.
  *
  * 애플리케이션이 쓰는 RestTemplate 빈의 요청 팩토리를 바꿔 끼우므로, 이 빈으로 나가는 요청은
  * 소켓을 열지 않는다. 대체해 두지 않은 주소를 호출하면 AssertionError가 나서 테스트가 실패한다.
@@ -49,6 +49,7 @@ public class ExternalApiStubs {
 	private static final String KAKAO_UNLINK = "https://kapi.kakao.com/v1/user/unlink";
 	private static final String NAVER_TOKEN = "https://nid.naver.com/oauth2.0/token";
 	private static final String GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke";
+	private static final String SKY_CHUNKS = "https://tiles.byeolbolil.com/sky/2024-1/";
 
 	private final MockRestServiceServer server;
 
@@ -204,6 +205,28 @@ public class ExternalApiStubs {
 			.andExpect(method(HttpMethod.POST))
 			.andExpect(content().formDataContains(java.util.Map.of("token", accessToken)))
 			.andRespond(withSuccess());
+	}
+
+	/**
+	 * 세계 하늘 밝기 조각 하나. 본문은 {@link SkyGridFiles}로 만든 gzip 파일이다.
+	 *
+	 * @param name 조각 이름. 예: "N50E000"
+	 */
+	public void skyChunkReturns(String name, byte[] body) {
+		server.expect(ExpectedCount.manyTimes(), requestTo(SKY_CHUNKS + name + ".bin.gz"))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withSuccess(body, MediaType.APPLICATION_OCTET_STREAM));
+	}
+
+	/** 저장소에 없는 조각 */
+	public void skyChunkMissing(String name) {
+		server.expect(ExpectedCount.manyTimes(), requestTo(SKY_CHUNKS + name + ".bin.gz"))
+			.andExpect(method(HttpMethod.GET))
+			.andRespond(withStatus(HttpStatus.NOT_FOUND));
+	}
+
+	public void skyChunksFail() {
+		stub(HttpMethod.GET, SKY_CHUNKS, withServerError());
 	}
 
 	/**

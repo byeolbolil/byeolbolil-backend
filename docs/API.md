@@ -47,8 +47,8 @@
   (`2026-11-24T22:00:00+09:00`). 서버는 한국 시간만 쓴다.
 - 좌표의 쿼리 이름은 `lat`, `lon`이다. 응답과 북마크 본문에서는 `latitude`, `longitude`다.
 - 지원하는 좌표는 한국 둘레(위도 32.904~38.696, 경도 124.504~130.996)뿐이다. 이 밖의 좌표를 받는 API는
-  모두 400과 "지금은 한국 안의 위치만 볼 수 있어요."로 답한다. 위도 -90~90, 경도 -180~180을 벗어난 값은
-  이 오류가 아니라 입력 검증 400이다. 자세한 목록은 [도메인 오류 목록](#도메인-오류-목록)을 본다.
+  모두 400과 "지금은 한국 안의 위치만 볼 수 있어요."로 답한다. 한 좌표의 하늘 밝기(`/recommendations/sky`)만은
+  세계 어디든 답한다. 위도 -90~90, 경도 -180~180을 벗어난 값은 이 오류가 아니라 입력 검증 400이다. 자세한 목록은 [도메인 오류 목록](#도메인-오류-목록)을 본다.
 - 로그인이 필요한 API에는 `Authorization: Bearer {accessToken}` 헤더를 붙인다.
 - 호출 횟수 제한은 없다. 다만 서버가 메모리 1GB짜리 한 대라서, 화면 하나에 필요한 만큼만 부른다.
 - 웹 브라우저에서 직접 부를 수 있는 출처는 `https://www.byeolbolil.com`, `https://api.byeolbolil.com`,
@@ -157,8 +157,9 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 상태 | `message` | 나오는 곳 |
 |---|---|---|
 | 400 | 오늘 밤부터 7일 안의 밤만 볼 수 있어요. | 날짜별 밤 추천 |
-| 400 | 지금은 한국 안의 위치만 볼 수 있어요. | 지원 범위(한국 둘레) 밖의 좌표를 보낸 API. 한 위치의 이번 주 밤, 하늘 밝기, 달력, 좌표의 지역 이름, `CUSTOM` 북마크 추가, 좌표에 후기 남기기, 후기 고치기(옮길 때). 밤 추천, 밤마다 등급의 출발지와 천문 현상의 위치는 막지 않고 보내지 않은 것으로 본다 |
+| 400 | 지금은 한국 안의 위치만 볼 수 있어요. | 지원 범위(한국 둘레) 밖의 좌표를 보낸 API. 한 위치의 이번 주 밤, 달력, 좌표의 지역 이름, `CUSTOM` 북마크 추가, 좌표에 후기 남기기, 후기 고치기(옮길 때). 밤 추천, 밤마다 등급의 출발지와 천문 현상의 위치는 막지 않고 보내지 않은 것으로 본다 |
 | 400 | 명소 ID나 위도와 경도를 보내야 합니다. | 한 장소의 이번 주 밤 |
+| 400 | 이 위치는 하늘 밝기 자료가 없어요. | 한 좌표의 하늘 밝기. 세계 자료가 없는 곳(위도 80도 이북, 70도 이남, 조각이 없는 바다) |
 | 400 | 북마크 종류와 보낸 값이 맞지 않습니다. | 북마크 추가. `CUSTOM`에 `address`가 없을 때 |
 | 400 | 요청 본문을 읽을 수 없습니다. | 본문이 JSON이 아니거나 enum에 없는 값을 보냈을 때 |
 | 400 | 인증 코드가 맞지 않습니다. | 회원가입 |
@@ -213,6 +214,7 @@ OpenAPI 스펙에는 이 봉투가 나오지 않는다. 스펙의 응답 스키�
 | 503 | 지명 검색을 지금 쓸 수 없습니다. 잠시 뒤에 다시 시도해 주세요. | 지명 검색 |
 | 503 | 지금은 알림을 보낼 수 없습니다. | 푸시 공개키, 구독 등록과 지우기. 서버에 VAPID 키가 없을 때 |
 | 503 | 지금은 사진을 올릴 수 없어요. | 사진 업로드 주소 받기. 서버에 저장소 설정이 없을 때 |
+| 503 | 하늘 밝기를 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요. | 한 좌표의 하늘 밝기. 한국 밖 자료를 받지 못했거나 서버가 1분에 받는 양을 넘겼을 때 |
 
 ## 4. 인증
 
@@ -813,8 +815,12 @@ GET /api/v1/recommendations/week?lat=37.62633&lon=128.73942
 GET /api/v1/recommendations/sky?lat=37.62633&lon=128.73942
 ```
 
-지도에서 고른 자리가 얼마나 어두운지 보여 줄 때 쓴다. 예보를 받지 않고 서버 메모리의 격자만 읽어서 가볍다.
-`lat`, `lon`은 필수이고, 빠지거나 범위를 벗어나면 400이다.
+지도에서 고른 자리가 얼마나 어두운지 보여 줄 때 쓴다. 예보를 받지 않는다. `lat`, `lon`은 필수이고, 빠지거나
+범위를 벗어나면 400이다.
+
+좌표를 받는 API 가운데 이것만 한국 밖에도 답한다. 지원 범위(한국 둘레) 안은 서버 메모리의 한국 격자를 읽어서 가볍고,
+밖은 경위도 10도씩 자른 세계 자료 조각을 서버가 그때 받아 읽는다. 최근에 읽은 조각 셋은 메모리에 두므로 한 지역을
+둘러보는 동안은 빠르지만, 처음 읽는 조각은 받는 만큼 더 걸린다.
 
 ```json
 {
@@ -823,7 +829,8 @@ GET /api/v1/recommendations/sky?lat=37.62633&lon=128.73942
   "skyBrightness": 3.11,
   "skyClass": "RURAL",
   "skyRank": 22,
-  "litSurroundings": false
+  "litSurroundings": false,
+  "supported": true
 }
 ```
 
@@ -832,11 +839,13 @@ GET /api/v1/recommendations/sky?lat=37.62633&lon=128.73942
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `latitude`, `longitude` | number | 요청한 좌표 |
-| `skyBrightness`, `skyClass`, `skyRank` | number, string, integer | 밤 추천과 같다 |
+| `skyBrightness`, `skyClass`, `skyRank` | number, string, integer | 밤 추천과 같다. `skyRank`는 남한 땅에서만 온다 |
 | `litSurroundings` | boolean | 둘레 1km가 가로등과 건물 불빛으로 밝은지. `true`면 밤 추천에서 맑아도 "별 보기 아쉬워요"까지만 준다 |
+| `supported` | boolean | 지원 범위 안인지. `true`면 같은 좌표로 이번 주 밤, 달력, 지역 이름을 물을 수 있다. `false`면 하늘 밝기만 있고, 그 API들은 지원 범위 밖 400으로 답한다 |
 
-자료가 있는 범위(한국 둘레) 밖이면 400이다(지원 범위 밖). 예전에는 하늘 값을 빼고 200으로 답했다. 직접 보이는 불빛
-(`LIGHTS_IN_VIEW`)은 명소마다 미리 계산한 값이라 이 API에는 없다.
+세계 자료가 없는 곳(위도 80도 이북과 70도 이남, 조각이 없는 바다)은 400 "이 위치는 하늘 밝기 자료가 없어요."다.
+한국 밖 조각을 받지 못했거나 서버가 1분에 받는 조각 수(30개)를 넘기면 503이고, 잠시 뒤 다시 부르면 된다.
+직접 보이는 불빛(`LIGHTS_IN_VIEW`)은 명소마다 미리 계산한 값이라 이 API에는 없다.
 
 ### 더 어두운 가까운 곳 (실험)
 
@@ -2501,7 +2510,8 @@ Content-Type: application/json
 `date`, `level`, `levelLabel`, `stars`, `rating`, `pattern`, `notes`, `bestWindow`, `moon`, `milkyWay`, `events`, `url`(그 밤의 주소)이 있다.
 
 `search_spots`는 `query`, `kind`, `spots[]`(`spotId`, `name`, `address`, `kind`, `tags`, `description`, `url`)를,
-`get_sky_brightness`는 `latitude`, `longitude`, `skyBrightness`, `skyClass`, `skyRank`, `litSurroundings`, `url`을,
+`get_sky_brightness`는 `latitude`, `longitude`, `skyBrightness`, `skyClass`, `skyRank`, `litSurroundings`, `supported`, `url`을
+(REST처럼 한국 밖도 답하고, 도구 설명은 `supported`가 `false`인 자리에는 다른 도구를 쓸 수 없다고 적는다),
 `get_upcoming_sky_events`는 `startDate`, `latitude`, `longitude`, `events[]`(`night`, `withinForecast`, `event`, `moon`),
 `siteUrl`을 준다. 지명 검색(8장)은 도구로 열지 않는다. 카카오 로컬의 결과는 다시 내보낼 수 없다.
 

@@ -23,6 +23,8 @@ import xyz.ncookie.stargazer.support.IntegrationTestSupport;
 /**
  * 지원 좌표 범위. 하늘 밝기 격자가 덮는 범위(위도 32.904~38.696, 경도 124.504~130.996) 밖의 좌표는
  * 좌표를 받는 API가 같은 400으로 막는다. 출발지(밤 추천, 밤마다 등급)와 천문 현상의 선택 위치는 막지 않고 없는 것으로 본다. 막히는 쪽에서는 예보를 부르지 않으므로 외부 API 대체 응답을 등록하지 않는다.
+ * 한 좌표의 하늘 밝기(/sky)는 범위 밖도 세계 자료로 답하므로 여기서 다루지 않는다(SkyApiTest). 경계값은 예보도 세계 자료도
+ * 부르지 않는 달력으로 확인한다.
  */
 class UnsupportedAreaApiTest extends IntegrationTestSupport {
 
@@ -57,7 +59,7 @@ class UnsupportedAreaApiTest extends IntegrationTestSupport {
 		})
 		@DisplayName("범위 안의 모서리 가까운 좌표는 통과한다 (제주 남쪽, 울릉도 포함)")
 		void insideEdges(String query) {
-			assertThat(sky(query)).hasStatusOk();
+			assertThat(moon(query)).hasStatusOk();
 		}
 
 		@ParameterizedTest(name = "{0}")
@@ -67,13 +69,13 @@ class UnsupportedAreaApiTest extends IntegrationTestSupport {
 		})
 		@DisplayName("모서리를 넘으면 막힌다 (독도는 아직 범위 밖이다)")
 		void outsideEdges(String query) {
-			assertThat(sky(query)).hasStatus(400).bodyJson().isLenientlyEqualTo(unsupported());
+			assertThat(moon(query)).hasStatus(400).bodyJson().isLenientlyEqualTo(unsupported());
 		}
 
 		@Test
 		@DisplayName("위도와 경도 자체가 틀리면 원래대로 입력 검증 400이다")
 		void invalidCoordinate() {
-			MvcTestResult result = sky("lat=91&lon=128.0");
+			MvcTestResult result = moon("lat=91&lon=128.0");
 
 			assertThat(result).hasStatus(400).bodyJson().isLenientlyEqualTo("""
 				{ "success": false, "status": 400, "message": "유효성 검사에 실패하였습니다.",
@@ -149,8 +151,8 @@ class UnsupportedAreaApiTest extends IntegrationTestSupport {
 		}
 	}
 
-	private MvcTestResult sky(String query) {
-		return get("/api/v1/recommendations/sky?" + query);
+	private MvcTestResult moon(String query) {
+		return get("/api/v1/recommendations/moon?" + query);
 	}
 
 	private MvcTestResult get(String uri) {

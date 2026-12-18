@@ -131,6 +131,11 @@ geocode:
         base-url: ${KAKAO_LOCAL_BASE_URL:https://dapi.kakao.com}
         rest-api-key: ${KAKAO_REST_API_KEY:}
 
+# 세계 하늘 밝기 조각(scripts/lightpollution이 만들어 R2에 올린다). 한국 격자 밖의 /sky가 조각을 그때그때 받는다
+skyglow:
+    world:
+        base-url: https://tiles.byeolbolil.com/sky/2024-1
+
 client:
     redirect-base-url: ${CLIENT_REDIRECT_BASE_URL}
 
