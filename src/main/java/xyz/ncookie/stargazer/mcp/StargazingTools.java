@@ -203,11 +203,13 @@ public class StargazingTools {
 		name = SKY_BRIGHTNESS,
 		title = "Light pollution at a point",
 		description = "Returns how bright the night sky is at a point from light pollution, without weather. "
+			+ "Works anywhere between latitudes 70 S and 80 N. "
 			+ "skyBrightness is the artificial all-sky brightness as a multiple of the natural sky; skyClass is "
 			+ "NATURAL, DARK, RURAL, SUBURBAN or URBAN; skyRank is the rank among South Korean land from 1 (darkest "
 			+ "1%) to 100, absent outside South Korea; litSurroundings is true when street and building lights "
-			+ "within 1 km make the spot bright."
-			+ COMMON,
+			+ "within 1 km make the spot bright. supported is false outside the area around South Korea: "
+			+ "there only the sky brightness is known, and the other tools (forecast, nights, spots) cannot be used "
+			+ "for that point.",
 		annotations = @McpTool.McpAnnotations(
 			title = "Light pollution at a point",
 			readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = false)
@@ -222,7 +224,7 @@ public class StargazingTools {
 			GetSkyRequest request = support.validated(new GetSkyRequest(latitude, longitude));
 			SkyResponse sky = nightRecommendationApplicationService.skyAt(GetSkyCommand.from(request));
 			return new SkyBrightnessResult(sky.latitude(), sky.longitude(), sky.skyBrightness(), sky.skyClass(),
-				sky.skyRank(), sky.litSurroundings(), links.point(sky.latitude(), sky.longitude(), null));
+				sky.skyRank(), sky.litSurroundings(), sky.supported(), links.point(sky.latitude(), sky.longitude(), null));
 		});
 	}
 

@@ -24,6 +24,7 @@ import com.jayway.jsonpath.JsonPath;
 
 import xyz.ncookie.stargazer.support.IntegrationTestSupport;
 import xyz.ncookie.stargazer.support.OpenMeteoNight;
+import xyz.ncookie.stargazer.support.SkyGridFiles;
 
 /**
  * MCP 서버를 실제 JSON-RPC로 부른다. 응답은 공통 봉투 없이 JSON-RPC 그대로여야 하고, 도구의 실패는 HTTP 오류가 아니라
@@ -481,8 +482,22 @@ class McpServerTest extends IntegrationTestSupport {
 			assertThat((Map<String, Object>) JsonPath.read(result, "$"))
 				.containsEntry("skyClass", "RURAL")
 				.containsEntry("litSurroundings", false)
+				.containsEntry("supported", true)
 				.containsEntry("url", SITE + "/at/37.6263,128.7394?ref=mcp")
 				.containsKeys("skyBrightness", "skyRank");
+		}
+
+		@Test
+		@DisplayName("한국 밖도 세계 자료로 하늘 밝기를 주고, 밤 평가는 없다고 알린다")
+		void skyBrightnessAbroad() {
+			externalApi.skyChunkReturns("N50E000", SkyGridFiles.uniform(50, 0, 5, 2, 2, (short) 500, (short) -1000));
+
+			String result = toolResult("get_sky_brightness", "{\"latitude\":48.85,\"longitude\":2.35}");
+
+			assertThat((Map<String, Object>) JsonPath.read(result, "$"))
+				.containsEntry("skyClass", "RURAL")
+				.containsEntry("supported", false)
+				.doesNotContainKey("skyRank");
 		}
 
 		@Test
@@ -490,8 +505,9 @@ class McpServerTest extends IntegrationTestSupport {
 		void skyErrors() {
 			// 빠진 필수 인자는 MCP SDK가 입력 스키마로 먼저 막는다. 문구는 SDK의 것이다
 			assertThat(toolError("get_sky_brightness", "{\"latitude\":37.5}")).contains("longitude");
-			assertThat(toolError("get_sky_brightness", "{\"latitude\":48.85,\"longitude\":2.35}"))
-				.isEqualTo("지금은 한국 안의 위치만 볼 수 있어요.");
+			// 세계 조각도 없는 극지방. 조각을 받으러 가지 않는다
+			assertThat(toolError("get_sky_brightness", "{\"latitude\":85.0,\"longitude\":20.0}"))
+				.isEqualTo("이 위치는 하늘 밝기 자료가 없어요.");
 		}
 
 		@Test

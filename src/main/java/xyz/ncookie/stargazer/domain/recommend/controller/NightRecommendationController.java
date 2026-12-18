@@ -102,7 +102,8 @@ public class NightRecommendationController {
 	@Operation(
 		summary = "한 좌표의 하늘 밝기",
 		description = "lat, lon의 하늘 밝기와 등급, 둘레 1km가 밝은지를 돌려준다. 예보를 보지 않아 가볍다. "
-			+ "자료가 있는 범위(한국 둘레) 밖이면 값이 null이다. 인증 없이 쓸 수 있다."
+			+ "한국 둘레 밖은 세계 자료 조각을 받아 읽고 supported가 false다. 세계 자료도 없는 곳이면 400, 조각을 받지 "
+			+ "못하면 503이다. 인증 없이 쓸 수 있다."
 	)
 	@GetMapping("/sky")
 	public SkyResponse getSky(@Valid @ModelAttribute GetSkyRequest request) {

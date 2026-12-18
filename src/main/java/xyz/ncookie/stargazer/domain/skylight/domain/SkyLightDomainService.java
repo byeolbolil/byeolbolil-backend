@@ -18,6 +18,7 @@ import xyz.ncookie.stargazer.domain.skylight.provider.AccessGrid;
 import xyz.ncookie.stargazer.domain.skylight.provider.KoreaArea;
 import xyz.ncookie.stargazer.domain.skylight.provider.KoreaSkyRank;
 import xyz.ncookie.stargazer.domain.skylight.provider.SkyBrightnessGrid;
+import xyz.ncookie.stargazer.domain.skylight.provider.WorldSkyGrid;
 
 /**
  * 좌표의 불빛 자료. 밤 추천이 장소마다 하늘 밝기와 둘레의 불빛을 찾을 때 쓴다.
@@ -34,6 +35,7 @@ public class SkyLightDomainService {
 	private static final double EARTH_RADIUS_KM = 6371.0;
 
 	private final SkyBrightnessGrid skyBrightnessGrid;
+	private final WorldSkyGrid worldSkyGrid;
 	private final KoreaSkyRank koreaSkyRank;
 	private final KoreaArea koreaArea;
 	private final AccessGrid accessGrid;
@@ -43,6 +45,18 @@ public class SkyLightDomainService {
 	 */
 	public Optional<SkyLight> findSkyLight(double lat, double lon) {
 		return skyBrightnessGrid.lookup(lat, lon);
+	}
+
+	/**
+	 * 세계 어디든 좌표의 하늘 밝기와 둘레의 불빛. 한국 격자가 덮는 곳은 그 값을, 밖이면 세계 조각에서 읽는다.
+	 * 밤 평가는 지원 범위 안에서만 하므로 이 값은 지도에서 고른 자리의 하늘 밝기를 보여 줄 때만 쓴다.
+	 *
+	 * @return 세계 자료도 없는 곳(극지방, 조각이 없는 바다)이면 비어 있다
+	 * @throws SkyLightException {@link SkyLightErrorCode#SKY_DATA_UNAVAILABLE}. 세계 조각을 받지 못했을 때
+	 */
+	public Optional<SkyLight> findSkyLightWorldwide(double lat, double lon) {
+		Optional<SkyLight> korea = skyBrightnessGrid.lookup(lat, lon);
+		return korea.isPresent() ? korea : worldSkyGrid.lookup(lat, lon);
 	}
 
 	/**

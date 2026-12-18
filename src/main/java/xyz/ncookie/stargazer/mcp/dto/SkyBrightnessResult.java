@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param skyClass        NATURAL, DARK, RURAL, SUBURBAN, URBAN
  * @param skyRank         남한 땅에서 하늘이 어두운 순서(1~100). 1이면 가장 어두운 1% 안이다
  * @param litSurroundings 둘레 1km가 가로등과 건물 불빛으로 밝은지
+ * @param supported       지원 범위(한국 둘레) 안인지. 거짓이면 그 자리의 밤 평가는 없다
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SkyBrightnessResult(
@@ -18,5 +19,6 @@ public record SkyBrightnessResult(
 	String skyClass,
 	Integer skyRank,
 	Boolean litSurroundings,
+	boolean supported,
 	String url
 ) {}
