@@ -87,6 +87,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/v1/visits").permitAll()
 				// 화면 안에서 일어난 일(장소를 열었다, 길 안내를 눌렀다 등) 세기. 이름별 합계만 남는다
 				.requestMatchers(HttpMethod.POST, "/api/v1/events").permitAll()
+				// 화면 어디서나 남기는 의견. 회원과 주소를 저장하지 않고, 주소마다 상한을 둔다(docs/decisions.md 2026-12-20)
+				.requestMatchers(HttpMethod.POST, "/api/v1/feedback").permitAll()
 				// 카카오와 네이버가 보내는 연결 해제 알림. 로그인 대신 제공자가 실어 보낸 키와 서명으로 확인한다
 				.requestMatchers("/api/v1/provider-unlink/**").permitAll()
 

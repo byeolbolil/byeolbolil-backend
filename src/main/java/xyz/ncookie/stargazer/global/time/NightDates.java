@@ -1,6 +1,7 @@
 package xyz.ncookie.stargazer.global.time;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -21,7 +22,12 @@ public final class NightDates {
 
 	/** 지금 시각의 "오늘 밤"이 시작하는 날짜 */
 	public static LocalDate tonight(Clock clock) {
-		ZonedDateTime now = clock.instant().atZone(ZONE);
+		return tonight(clock.instant());
+	}
+
+	/** 그 시각의 "오늘 밤"이 시작하는 날짜 */
+	public static LocalDate tonight(Instant instant) {
+		ZonedDateTime now = instant.atZone(ZONE);
 		return (now.getHour() < NIGHT_ROLLOVER_HOUR) ? now.toLocalDate().minusDays(1) : now.toLocalDate();
 	}
 }
