@@ -17,6 +17,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import xyz.ncookie.stargazer.global.security.jwt.JwtAuthenticationEntryPoint;
 import xyz.ncookie.stargazer.global.security.jwt.JwtAuthenticationFilter;
@@ -59,6 +60,9 @@ public class SecurityConfig {
 
 			// URL별 권한 관리
 			.authorizeHttpRequests(authorize -> authorize
+				// 필터나 컨테이너에서 난 오류는 /error로 다시 들어온다. 이때는 토큰을 다시 읽지 않으므로, 막아 두면
+				// 공개 API의 400이나 500까지 401로 바뀐다. 원래 요청은 이미 위 규칙을 지났다(ErrorDispatchController)
+				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()			// preflight 무조건 허용
 				.requestMatchers("/", "/css/**", "/images/**", "/js/**", "/favicon.ico", "/h2-console/**").permitAll()
 

@@ -3,6 +3,7 @@ package xyz.ncookie.stargazer.support;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.RedisCallback;
@@ -22,8 +23,10 @@ import xyz.ncookie.stargazer.mcp.McpRateLimiter;
  * 애플리케이션 전체를 띄우되 MySQL과 Redis는 Testcontainers로, 외부 API는 ExternalApiStubs로 바꾼다.
  * 이 클래스를 상속한 테스트는 같은 컨텍스트 설정을 쓰므로 컨텍스트와 컨테이너를 공유한다.
  * 설정이 다른 컨텍스트가 필요해지면 컨테이너가 한 벌 더 뜬다는 점을 감안해야 한다.
+ * 보통은 MockMvc로 부르지만 실제 포트도 연다. MockMvc는 Tomcat의 파라미터 해석과 /error 재전달을 거치지 않으므로,
+ * 그 경로를 봐야 하는 테스트는 {@link #port}로 실제 HTTP 요청을 보낸다.
  */
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Import({TestContainersConfig.class, ExternalApiStubConfig.class, TestClockConfig.class, FakeMediaStorageConfig.class})
@@ -31,6 +34,9 @@ public abstract class IntegrationTestSupport {
 
 	@Autowired
 	protected MockMvcTester mvc;
+
+	@LocalServerPort
+	protected int port;
 
 	@Autowired
 	protected ExternalApiStubs externalApi;
