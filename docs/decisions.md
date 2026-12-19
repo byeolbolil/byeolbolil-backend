@@ -5348,3 +5348,34 @@ MCP의 여러 밤 추천에 12월 16일(수)에 "이번 주 대전 근처"를 �
   더해지고, 이때 `url`은 `/plans/{id}`, `tag`는 `plan-{id}`다. 서비스 워커는 모르는 `kind`도 `title`, `body`, `url`로 띄우면 된다.
 - 좋은 밤 알림: 계획을 둔 밤과 장소는 예고, 확정, 취소에서 빠진다.
 - 탈퇴: 계획과 기록이 지워지고, 피드백은 계획 번호가 빈 채 남는다.
+
+## 2026-12-20 필터와 서버에서 난 오류의 상태 코드
+
+`GET /api/v1/geocode/search?q=%BF%C0`처럼 UTF-8로 풀리지 않는 쿼리가 오면 공개 API인데도 401 "인증이 필요합니다."가 나갔다.
+Tomcat 11은 이런 요청에서 `getParameter`를 부를 때마다 `InvalidParameterException`을 던진다. 처음 부르는 곳이 소셜 로그인
+필터(`OAuth2AuthorizationRequestRedirectFilter`가 부르는 `WithdrawalAuthorizationRequestResolver`)였고, 이 필터는 예외를
+`sendError(500)`로 바꾼다. 서버는 `/error`로 다시 보내는데 이 재전달에도 보안 규칙이 걸리고, 그때는 JWT 필터가 돌지 않아
+익명이므로 `anyRequest().authenticated()`에 막혀 401이 됐다. 클라이언트는 401에 토큰을 재발급하므로 해롭다.
+
+### 선택
+
+- 파라미터를 읽지 못하는 요청은 `MalformedParameterFilter`가 보안 필터보다 먼저 한 번 읽어 보고 400으로 끝낸다. 어느 필터나
+  컨트롤러가 먼저 파라미터를 읽든 결과가 같다.
+- `/error` 재전달(`DispatcherType.ERROR`)은 보안 규칙에서 열고, `ErrorDispatchController`가 상태 코드를 그대로 두고 공통 봉투에
+  상태별 문구만 담는다. 원래 요청은 이미 보안 규칙을 지났으므로 여는 것은 없다. `/error`를 직접 부르면 여전히 401이다.
+- 소셜 로그인 리졸버는 로그인 주소일 때만 `withdraw` 파라미터를 읽는다.
+- 테스트는 공유 컨텍스트(`IntegrationTestSupport`)를 실제 포트로 띄워 HTTP로 보낸다. MockMvc는 Tomcat의 파라미터 해석과
+  `/error` 재전달을 거치지 않아 재현하지 못한다. 컨텍스트가 하나뿐이라 컨테이너가 더 뜨지 않는다.
+
+### 버린 대안
+
+- `GlobalExceptionHandler`에서 잡기: 예외가 보안 필터 안에서 나므로 컨트롤러 조언까지 오지 않는다.
+- 리졸버만 고치기: 그다음에 파라미터를 읽는 컨트롤러 바인딩에서 같은 예외가 500으로 나간다.
+- 테스트만 따로 실제 포트 컨텍스트를 두기: Testcontainers가 한 벌 더 뜬다.
+
+### 영향
+
+- UTF-8이 아닌 퍼센트 인코딩: 모든 경로에서 401이 400이 된다. 로그인이 필요한 API에 토큰 없이 와도 400이 먼저다.
+- 필터나 서버가 `sendError`를 부르거나 필터에서 예외가 새어 나간 경우: 401 대신 그 상태(대개 500)가 공통 봉투로 나간다.
+  예를 들어 없는 제공자의 `/oauth2/authorization/{id}`는 401에서 500이 된다.
+- 토큰 없이 로그인이 필요한 API를 부르면 여전히 401이다(진입점이 바로 답하므로 `/error`를 거치지 않는다).

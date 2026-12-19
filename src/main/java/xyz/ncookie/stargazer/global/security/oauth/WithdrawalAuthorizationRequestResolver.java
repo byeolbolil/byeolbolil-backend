@@ -35,8 +35,12 @@ public class WithdrawalAuthorizationRequestResolver implements OAuth2Authorizati
 	private static OAuth2AuthorizationRequest withTicket(HttpServletRequest request,
 		OAuth2AuthorizationRequest authorizationRequest) {
 
+		// 이 필터는 모든 요청을 지나므로, 로그인 주소가 아니면 파라미터를 읽지 않는다
+		if (authorizationRequest == null) {
+			return null;
+		}
 		String ticket = request.getParameter(WITHDRAW_PARAMETER);
-		if (authorizationRequest == null || ticket == null || ticket.isBlank()) {
+		if (ticket == null || ticket.isBlank()) {
 			return authorizationRequest;
 		}
 		return OAuth2AuthorizationRequest.from(authorizationRequest)
