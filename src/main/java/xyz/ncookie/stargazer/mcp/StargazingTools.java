@@ -204,8 +204,11 @@ public class StargazingTools {
 		title = "Light pollution at a point",
 		description = "Returns how bright the night sky is at a point from light pollution, without weather. "
 			+ "Works anywhere between latitudes 70 S and 80 N. "
+			+ "Use it to check any place in the world, including places you found elsewhere, before calling it dark. "
 			+ "skyBrightness is the artificial all-sky brightness as a multiple of the natural sky; skyClass is "
-			+ "NATURAL, DARK, RURAL, SUBURBAN or URBAN; skyRank is the rank from 1 (darkest "
+			+ "NATURAL (close to a natural sky), DARK (lights only toward the horizon), RURAL (the Milky Way is "
+			+ "visible but glow spreads over parts of the sky), SUBURBAN (the Milky Way is not visible) or URBAN "
+			+ "(too bright for the eyes to adapt to the dark); skyRank is the rank from 1 (darkest "
 			+ "1%) to 100 within the country: among South Korean land when skyRankCountry is absent, otherwise "
 			+ "within the country named in skyRankCountry (Korean name), and absent at sea, in Antarctica and in "
 			+ "very small countries; litSurroundings is true when street and building lights "
