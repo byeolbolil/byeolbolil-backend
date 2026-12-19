@@ -34,6 +34,7 @@ import xyz.ncookie.stargazer.domain.recommend.dto.response.DarkerPlacesResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.MoonCalendarResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightRecommendationResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightSummaryResponse;
+import xyz.ncookie.stargazer.domain.recommend.dto.response.PlaceSky;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.SkyEventsResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.SkyResponse;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.WeekOutlookResponse;
@@ -347,6 +348,16 @@ public class NightRecommendationApplicationService {
 
 		WeekOutlook outlook = outlookOf(place, lightOf(place), forecast, tonight, command.policy());
 		return WeekOutlookResponse.of(tonight, SELECTABLE_DAYS, command.policy(), List.of(outlook), ZONE);
+	}
+
+	/**
+	 * 명소 번호나 좌표로 고른 한 장소의 하늘 값. weekAt과 같은 장소와 불빛 조건(명소면 직접 보이는 불빛까지)으로 구하므로
+	 * /week의 places[] 값과 같다. 예보를 받지 않아서 지난 밤의 계획이나 예보를 받지 못한 때에도 쓴다(plan 도메인).
+	 */
+	public PlaceSky placeSkyAt(Long spotId, double latitude, double longitude) {
+		CandidatePlace place = (spotId != null) ? spotPlace(spotId)
+			: new CandidatePlace(null, null, null, null, null, latitude, longitude);
+		return PlaceSky.of(lightOf(place));
 	}
 
 	/**

@@ -2779,7 +2779,8 @@ clientId=...&encryptUniqueId=...&timestamp=1765767600&signature=...
   "id": 12,
   "date": "2026-12-24",
   "status": "PLANNED",
-  "place": { "type": "SPOT", "spotId": 1, "name": "강릉 안반데기", "latitude": 37.6286, "longitude": 128.7378 },
+  "place": { "type": "SPOT", "spotId": 1, "name": "강릉 안반데기", "latitude": 37.6286, "longitude": 128.7378,
+             "skyBrightness": 0.38, "skyClass": "DARK", "skyRank": 9, "skyGrade": "DARKEST" },
   "origin": { "latitude": 37.5665, "longitude": 126.978, "name": "서울" },
   "travelMinutes": 170,
   "departAt": "18:10",
@@ -2797,6 +2798,7 @@ clientId=...&encryptUniqueId=...&timestamp=1765767600&signature=...
 | `place.type` | string | `SPOT`은 명소, `POINT`는 좌표로 고른 곳 |
 | `place.spotId` | number | `SPOT`일 때만 있다 |
 | `place.name`, `latitude`, `longitude` | | 명소면 명소의 이름과 좌표다 |
+| `place.skyBrightness`, `skyClass`, `skyRank`, `skyGrade` | | 그곳의 하늘 값. [한 장소의 이번 주](#한-장소의-이번-주) `places[]`의 같은 필드와 뜻, 타입, 값이 같다(명소면 `/week?spotId`와 같아서 지형 너머의 불빛이 `skyGrade`에 들어간다). 예보와 상관없어서 지난 밤(`PAST`)이나 예보를 받지 못했을 때도 온다. 하늘 밝기 자료가 없는 곳이거나 목록에서 뺀 명소면 빠진다 |
 | `origin` | object | 출발지. 정하지 않았거나 지운 뒤면 빠진다. `name`은 없을 수 있다 |
 | `travelMinutes` | number | 출발지에서 차로 걸리는 시간(분). 밤 추천의 이동 시간과 같은 직선 거리 추정이다. 출발지가 없거나 지난 밤이면 빠진다 |
 | `departAt` | string | `HH:mm`. 맑은 시간 시작에 닿으려면 떠날 시각. 출발지나 맑은 시간이 없으면 빠진다 |

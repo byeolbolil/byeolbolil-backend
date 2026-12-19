@@ -109,9 +109,14 @@ class PlanApiTest extends IntegrationTestSupport {
 			assertThat((Integer) JsonPath.read(body, "$.status")).isEqualTo(201);
 			assertThat((String) JsonPath.read(body, "$.data.date")).isEqualTo("2026-11-10");
 			assertThat((String) JsonPath.read(body, "$.data.status")).isEqualTo("PLANNED");
-			assertThat((Map<String, Object>) JsonPath.read(body, "$.data.place")).containsExactlyInAnyOrderEntriesOf(
+			Map<String, Object> place = JsonPath.read(body, "$.data.place");
+			assertThat(place).containsAllEntriesOf(
 				Map.of("type", "SPOT", "spotId", 1, "name", "강릉 안반데기",
 					"latitude", spotById(1L).getLatitude(), "longitude", spotById(1L).getLongitude()));
+			// 하늘 값은 /week?spotId의 장소와 같다. 명소라 지형 너머의 불빛까지 skyGrade에 들어간다
+			assertThat(place).containsOnlyKeys("type", "spotId", "name", "latitude", "longitude",
+				"skyBrightness", "skyClass", "skyRank", "skyGrade");
+			assertThat(skyOf(place)).isEqualTo(skyOf(weekPlace("spotId=1")));
 			assertThat((String) JsonPath.read(body, "$.data.night.date")).isEqualTo("2026-11-10");
 			assertThat((String) JsonPath.read(body, "$.data.night.level")).isEqualTo("STRONG");
 			assertThat((List<?>) JsonPath.read(body, "$.data.night.hours")).isNotEmpty();
@@ -136,13 +141,15 @@ class PlanApiTest extends IntegrationTestSupport {
 
 			assertThat((String) JsonPath.read(body, "$.data.place.type")).isEqualTo("POINT");
 			assertThat(body).doesNotContain("\"spotId\"");
+			assertThat(skyOf(JsonPath.read(body, "$.data.place"))).isEqualTo(skyOf(weekPlace("lat=37.63&lon=128.74")))
+				.containsKeys("skyBrightness", "skyClass", "skyRank", "skyGrade");
 			assertThat((String) JsonPath.read(body, "$.data.origin.name")).isEqualTo("서울");
 			assertThat((Integer) JsonPath.read(body, "$.data.travelMinutes")).isPositive();
 			assertThat((String) JsonPath.read(body, "$.data.departAt")).matches("\\d{2}:\\d{2}");
 		}
 
 		@Test
-		@DisplayName("예보를 받지 못해도 만들고, 밤과 알려 준 등급 없이 돌려준다")
+		@DisplayName("예보를 받지 못해도 만들고, 밤과 알려 준 등급 없이 돌려준다. 하늘 값은 예보와 상관없어 그대로 있다")
 		void withoutForecast() {
 			externalApi.openMeteoModelMetaFails();
 			externalApi.openMeteoForecastFails();
@@ -151,6 +158,8 @@ class PlanApiTest extends IntegrationTestSupport {
 			String body = bodyOf(create(member, "{\"date\":\"2026-11-10\",\"spotId\":1}"), 201);
 
 			assertThat(body).doesNotContain("\"night\"", "\"lastToldLevel\"");
+			assertThat(skyOf(JsonPath.read(body, "$.data.place")))
+				.containsKeys("skyBrightness", "skyClass", "skyRank", "skyGrade");
 			assertThat(nightPlanRepository.findAll().get(0).getLastToldLevel()).isNull();
 		}
 
@@ -223,6 +232,10 @@ class PlanApiTest extends IntegrationTestSupport {
 			assertThat((List<Integer>) JsonPath.read(body, "$.data.feedbackDue[*].id")).containsExactly(past.intValue());
 			assertThat((String) JsonPath.read(body, "$.data.feedbackDue[0].status")).isEqualTo("PAST");
 			assertThat((Map<String, Object>) JsonPath.read(body, "$.data.feedbackDue[0]")).doesNotContainKey("night");
+			// 지난 밤에도 하늘 값은 예보 없이 구해 싣는다
+			assertThat(skyOf(JsonPath.read(body, "$.data.feedbackDue[0].place")))
+				.isEqualTo(skyOf(JsonPath.read(body, "$.data.plans[0].place")))
+				.containsKeys("skyBrightness", "skyClass", "skyRank", "skyGrade");
 		}
 
 		@Test
@@ -251,6 +264,7 @@ class PlanApiTest extends IntegrationTestSupport {
 			String body = bodyOf(get(member, id), 200);
 
 			assertThat((String) JsonPath.read(body, "$.data.night.level")).isEqualTo("NO");
+			assertThat(skyOf(JsonPath.read(body, "$.data.place"))).isEqualTo(skyOf(weekPlace("spotId=1")));
 			assertThat((List<String>) JsonPath.read(body, "$.data.alternatives.nights[*].date"))
 				.containsExactly("2026-11-11");
 			assertThat((String) JsonPath.read(body, "$.data.alternatives.nights[0].level")).isEqualTo("STRONG");
@@ -327,8 +341,10 @@ class PlanApiTest extends IntegrationTestSupport {
 			Long id = idOf(create(member, "{\"date\":\"2026-11-10\",\"spotId\":1}"));
 
 			assertThat(patch(member, id, "{\"spotId\":1,\"name\":\"공터\"}")).hasStatus(400);
-			assertThat(patch(member, id, "{\"latitude\":37.63,\"longitude\":128.74,\"name\":\"공터\"}")).hasStatusOk()
-				.bodyJson().extractingPath("$.data.place.type").isEqualTo("POINT");
+			String body = bodyOf(patch(member, id, "{\"latitude\":37.63,\"longitude\":128.74,\"name\":\"공터\"}"), 200);
+
+			assertThat((String) JsonPath.read(body, "$.data.place.type")).isEqualTo("POINT");
+			assertThat(skyOf(JsonPath.read(body, "$.data.place"))).isEqualTo(skyOf(weekPlace("lat=37.63&lon=128.74")));
 		}
 
 		@Test
@@ -476,6 +492,19 @@ class PlanApiTest extends IntegrationTestSupport {
 		} catch (java.io.UnsupportedEncodingException e) {
 			throw new IllegalStateException(e);
 		}
+	}
+
+	/** /recommendations/week의 장소 하나 */
+	private Map<String, Object> weekPlace(String query) {
+		return JsonPath.read(bodyOf(mvc.get().uri("/api/v1/recommendations/week?" + query).exchange(), 200),
+			"$.data.places[0]");
+	}
+
+	/** 장소 객체에서 하늘 값 넷만 */
+	private static Map<String, Object> skyOf(Map<String, Object> place) {
+		Map<String, Object> sky = new java.util.LinkedHashMap<>(place);
+		sky.keySet().retainAll(java.util.Set.of("skyBrightness", "skyClass", "skyRank", "skyGrade"));
+		return sky;
 	}
 
 	private ObservationSpot spotById(long id) {

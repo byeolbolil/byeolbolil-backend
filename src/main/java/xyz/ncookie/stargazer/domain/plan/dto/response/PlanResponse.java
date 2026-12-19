@@ -52,7 +52,17 @@ public record PlanResponse(
 		Long spotId,
 		String name,
 		double latitude,
-		double longitude
+		double longitude,
+		@Schema(description = "하늘 전체의 인공 밝기가 자연 밤하늘의 몇 배인지(ALR). /recommendations/week의 places[]와 같다. "
+			+ "자료가 없는 곳이면 빠진다", example = "3.99")
+		Double skyBrightness,
+		@Schema(description = "하늘 밝기로 나눈 등급. NATURAL, DARK, RURAL, SUBURBAN, URBAN. 자료가 없는 곳이면 빠진다")
+		String skyClass,
+		@Schema(description = "하늘 밝기가 남한 땅에서 몇 번째 칸으로 어두운지(1~100). 자료가 없는 곳이면 빠진다", example = "21")
+		Integer skyRank,
+		@Schema(description = "국내 순위로 나눈 세 단계. DARKEST, DARKER, OTHER. 명소는 지형 너머의 불빛까지 본다. "
+			+ "자료가 없는 곳이면 빠진다", example = "DARKER")
+		String skyGrade
 	) {
 	}
 

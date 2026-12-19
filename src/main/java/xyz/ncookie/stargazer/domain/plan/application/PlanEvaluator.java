@@ -15,6 +15,7 @@ import xyz.ncookie.stargazer.domain.recommend.application.dto.GetNightRecommenda
 import xyz.ncookie.stargazer.domain.recommend.application.dto.GetWeekOutlookCommand;
 import xyz.ncookie.stargazer.domain.recommend.domain.NightRecommendationDomainService;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightRecommendationResponse;
+import xyz.ncookie.stargazer.domain.recommend.dto.response.PlaceSky;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.WeekOutlookResponse;
 import xyz.ncookie.stargazer.domain.recommend.model.CandidatePlace;
 import xyz.ncookie.stargazer.domain.recommend.model.RecommendationLevel;
@@ -49,7 +50,7 @@ class PlanEvaluator {
 				plan.spotId() == null ? plan.latitude() : null, plan.spotId() == null ? plan.longitude() : null, policy));
 		} catch (BaseException e) {
 			log.warn("계획 {}의 밤을 평가하지 못했다: {}", plan.id(), e.getErrorCode().getMessage());
-			return PlanEvaluation.unavailable(plan.date(), travel);
+			return PlanEvaluation.unavailable(plan.date(), travel, skyOf(plan));
 		}
 		WeekOutlookResponse.Place place = week.places().get(0);
 		boolean closed = isClosed(place, plan.date());
@@ -57,7 +58,20 @@ class PlanEvaluator {
 			.filter(candidate -> candidate.date().equals(plan.date().toString()))
 			.findFirst()
 			.orElse(null);
-		return new PlanEvaluation(plan.date(), night, closed, place.nights(), travel);
+		return new PlanEvaluation(plan.date(), night, closed, place.nights(), travel, PlaceSky.of(place));
+	}
+
+	/**
+	 * 예보 없이 구하는 계획한 곳의 하늘 값. 지난 밤이나 예보를 받지 못한 때에 쓴다. weekAt과 같은 장소와 불빛 조건이라
+	 * 값이 같다. 목록에서 뺀 명소처럼 장소를 찾지 못하면 모르는 것으로 둔다.
+	 */
+	PlaceSky skyOf(PlanView plan) {
+		try {
+			return nightRecommendationApplicationService.placeSkyAt(plan.spotId(), plan.latitude(), plan.longitude());
+		} catch (BaseException e) {
+			log.warn("계획 {}의 하늘 값을 구하지 못했다: {}", plan.id(), e.getErrorCode().getMessage());
+			return PlaceSky.UNKNOWN;
+		}
 	}
 
 	/**
