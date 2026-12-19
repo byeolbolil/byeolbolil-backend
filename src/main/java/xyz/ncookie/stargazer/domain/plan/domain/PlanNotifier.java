@@ -114,7 +114,7 @@ public class PlanNotifier {
 		if (current.windowStart() != null && current.level() != RecommendationLevel.NO) {
 			body.append(' ').append(clock(current.windowStart())).append("부터 맑아요.");
 			if (kind == PlanNoticeKind.PLAN_CONFIRM && current.departAt() != null && current.departAt().isAfter(now)) {
-				body.append(' ').append(clock(current.departAt())).append("에 떠나면 맞춰 닿아요.");
+				body.append(' ').append(clock(current.departAt())).append("에 출발하면 맞춰 도착해요.");
 			}
 		}
 		return new PlanNotice(kind, watch.planId(), watch.date(),

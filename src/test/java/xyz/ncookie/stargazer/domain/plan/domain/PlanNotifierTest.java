@@ -232,7 +232,7 @@ class PlanNotifierTest {
 			assertThat(notifier.decide(PlanTrigger.CONFIRM, kst(NIGHT, 15, 0),
 				told(RecommendationLevel.STRONG, WINDOW_START, null), outlook))
 				.get().extracting(PlanNotice::body)
-				.isEqualTo("강릉 안반데기에 가기로 한 밤이에요. 밤 9시부터 맑아요. 저녁 6시 30분에 떠나면 맞춰 닿아요.");
+				.isEqualTo("강릉 안반데기에 가기로 한 밤이에요. 밤 9시부터 맑아요. 저녁 6시 30분에 출발하면 맞춰 도착해요.");
 		}
 
 		@Test
