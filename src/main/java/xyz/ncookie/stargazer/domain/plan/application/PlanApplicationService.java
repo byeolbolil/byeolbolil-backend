@@ -30,6 +30,7 @@ import xyz.ncookie.stargazer.domain.plan.entity.PlanSnapshot;
 import xyz.ncookie.stargazer.domain.plan.entity.PlanSnapshotKind;
 import xyz.ncookie.stargazer.domain.plan.exception.PlanErrorCode;
 import xyz.ncookie.stargazer.domain.plan.exception.PlanException;
+import xyz.ncookie.stargazer.domain.recommend.dto.response.PlaceSky;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.WeekOutlookResponse;
 import xyz.ncookie.stargazer.domain.recommend.model.RecommendationPolicy;
 import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
@@ -310,12 +311,14 @@ public class PlanApplicationService {
 		Integer travelMinutes = evaluation != null && evaluation.travel() != null ? evaluation.travel().minutes() : null;
 		String departAt = evaluation != null && evaluation.departAt() != null
 			? CLOCK.format(evaluation.departAt().atZone(NightDates.ZONE)) : null;
+		// 하늘 값은 예보와 상관없어서, 평가가 없는 지난 밤에도 예보 없이 구해 싣는다
+		PlaceSky sky = evaluation != null ? evaluation.sky() : planEvaluator.skyOf(plan);
 		return new PlanResponse(
 			plan.id(),
 			plan.date().toString(),
 			past ? "PAST" : "PLANNED",
 			new PlanResponse.Place(plan.spotId() != null ? "SPOT" : "POINT", plan.spotId(), plan.placeName(),
-				plan.latitude(), plan.longitude()),
+				plan.latitude(), plan.longitude(), sky.skyBrightness(), sky.skyClass(), sky.skyRank(), sky.skyGrade()),
 			plan.origin() != null
 				? new PlanResponse.Origin(plan.origin().latitude(), plan.origin().longitude(), plan.origin().name())
 				: null,

@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import xyz.ncookie.stargazer.domain.plan.model.PlanOutlook;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.NightRecommendationResponse;
+import xyz.ncookie.stargazer.domain.recommend.dto.response.PlaceSky;
 import xyz.ncookie.stargazer.domain.recommend.dto.response.WeekOutlookResponse;
 import xyz.ncookie.stargazer.domain.recommend.model.RecommendationLevel;
 import xyz.ncookie.stargazer.domain.recommend.model.TravelEstimate;
@@ -22,20 +23,22 @@ import xyz.ncookie.stargazer.global.time.NightDates;
  * @param closed 계획한 밤에 그 명소의 길이 막혀 있는지
  * @param week   같은 곳의 다른 밤까지 모두. 예보를 받지 못했으면 빈 목록이다
  * @param travel 출발지가 있을 때의 이동 추정. 없으면 null
+ * @param sky    계획한 곳의 하늘 값. 예보와 상관없어서 예보를 받지 못했어도 있다. 자료가 없는 곳이면 값이 모두 null이다
  */
 record PlanEvaluation(
 	LocalDate date,
 	WeekOutlookResponse.Night night,
 	boolean closed,
 	List<WeekOutlookResponse.Night> week,
-	TravelEstimate travel
+	TravelEstimate travel,
+	PlaceSky sky
 ) {
 
 	/** 맑은 시간이 없는 밤은 어두운 시간 끝, 그것도 없으면 다음 날 새벽 4시(NightDates의 밤 경계)를 밤의 끝으로 본다 */
 	private static final Duration HOUR = Duration.ofHours(1);
 
-	static PlanEvaluation unavailable(LocalDate date, TravelEstimate travel) {
-		return new PlanEvaluation(date, null, false, List.of(), travel);
+	static PlanEvaluation unavailable(LocalDate date, TravelEstimate travel, PlaceSky sky) {
+		return new PlanEvaluation(date, null, false, List.of(), travel, sky);
 	}
 
 	RecommendationLevel level() {
