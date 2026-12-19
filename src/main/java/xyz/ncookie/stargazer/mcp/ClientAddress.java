@@ -11,12 +11,12 @@ import jakarta.servlet.http.HttpServletRequest;
  * 그래서 연결이 사설망이나 이 기계에서 왔을 때만 그 헤더의 맨 끝 값을 쓴다. 맨 앞 값은 상대가 꾸밀 수 있어 쓰지 않는다.
  * 앱의 8080 포트는 밖으로 열려 있지 않으므로 사설망에서 오는 연결은 Caddy뿐이다.
  */
-final class ClientAddress {
+public final class ClientAddress {
 
 	private ClientAddress() {
 	}
 
-	static String of(HttpServletRequest request) {
+	public static String of(HttpServletRequest request) {
 		String remote = request.getRemoteAddr();
 		String forwarded = request.getHeader("X-Forwarded-For");
 		if (forwarded == null || forwarded.isBlank() || !isInternal(remote)) {
