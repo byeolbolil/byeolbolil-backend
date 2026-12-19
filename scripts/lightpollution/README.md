@@ -10,6 +10,7 @@
 |---|---|---|
 | 하늘 밝기와 둘레 1km 불빛의 격자 | `src/main/resources/skyglow/skyglow_korea.bin.gz` | `crop_radiance.py`, `skyglow.py`, `export_grid.py` |
 | 남한 땅의 하늘 밝기 분포(국내 순위표) | `src/main/resources/skyglow/korea_rank.csv` | `korea_rank.py` |
+| 나라별 땅의 하늘 밝기 분포와 나라 경계(나라별 순위표) | `src/main/resources/skyglow/country_rank.tsv.gz` | `country_rank.py` |
 | 칸마다 차로 닿을 수 있는지(접근 격자) | `src/main/resources/skyglow/access_korea.bin.gz` | `access_grid.py` |
 | 명소마다 지형 너머로 직접 보이는 불빛의 지수 | `src/main/resources/data.sql`의 `lights_in_view` | `terrain.py` |
 
@@ -19,6 +20,7 @@
 |---|---|---|---|
 | VIIRS Nighttime Lights V2 연간 합성 2024, `VNL_npp_2024_global_vcmslcfg_v2_c202502261200.average_masked.dat.tif.gz` | [Earth Observation Group](https://eogdata.mines.edu/products/vnl/) (계정이 필요하다) | 330MB, 풀면 11GB | CC BY 4.0. Earth Observation Group, Payne Institute for Public Policy를 출처로 적고 Elvidge et al. 2021을 인용한다 |
 | Copernicus DEM GLO-30, 북위 32~39도 동경 124~130도의 1도 타일 40장 | `https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N37_00_E128_00_DEM/Copernicus_DSM_COG_10_N37_00_E128_00_DEM.tif` 꼴의 주소 (계정 없이 받는다) | 850MB | 출처를 적으면 자유롭게 쓸 수 있다. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved |
+| Natural Earth 1:50m Admin 0 – Countries, 저장소 밖 `F:\stargazer-viirs\naturalearth\countries50.geojson` | [Natural Earth](https://www.naturalearthdata.com/downloads/50m-cultural-vectors/50m-admin-0-countries-2/) (계정 없이 받는다) | 4MB쯤 | 퍼블릭 도메인 |
 | OpenStreetMap 한국 추출본, `south-korea-latest.osm.pbf` | [Geofabrik](https://download.geofabrik.de/asia/south-korea.html) (계정 없이 받는다) | 290MB | ODbL 1.0. "© OpenStreetMap contributors"를 적고, 파생한 자료도 같은 조건으로 둔다 |
 
 비교에만 쓴 자료가 하나 더 있다. Falchi et al. 2016의 세계 지도([doi:10.5880/GFZ.1.4.2016.001](https://doi.org/10.5880/GFZ.1.4.2016.001), 650MB)는
@@ -78,7 +80,14 @@ python pack_tiles.py $DATA/work/world/tiles $DATA/work/world/pmtiles
 
 # 4. 조각을 앱이 읽는 파일로 바꾼다 (540개, 340MB). 한국 밖 좌표의 하늘 밝기는 앱이 이 파일을 받아 읽는다
 python export_chunks.py $DATA/work/world/chunks $DATA/work/world/sky
+
+# 5. 나라마다 땅의 하늘 밝기 분포를 백 칸으로 나눈 표를 만든다. 2번의 조각과 Natural Earth 경계를 읽는다. shapely가 더 필요하다
+python country_rank.py <조각 폴더> <Natural Earth 나라 경계 .geojson> <출력 .tsv.gz>
+# 예: python country_rank.py $DATA/work/world/chunks $DATA/naturalearth/countries50.geojson ../../src/main/resources/skyglow/country_rank.tsv.gz
 ```
+
+5번의 표는 한국 밖 좌표의 하늘 밝기에 "일본 상위 12%"처럼 그 나라 안의 순위를 붙인다. 앱은 같은 파일의 경계로 좌표가 어느
+나라인지 가리므로 경계를 따로 두지 않는다. 표를 다시 만들면 `CountrySkyRankTest`, `SkyApiTest`, `McpServerTest`의 순위 값도 고친다.
 
 4번의 파일은 같은 버킷의 `sky/<자료 연도>-<판>/`에 올리고, 판을 바꾸면 `application.yml`의 `skyglow.world.base-url`을 고친다.
 
