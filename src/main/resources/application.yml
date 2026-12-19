@@ -95,6 +95,10 @@ spring:
                     moon in everyday words (보름에 가까워 달이 밝아요), never as a percentage.
                     Forecasts change, so include each result's url in the answer as the place to check the latest
                     forecast, map, cloud timeline and directions.
+                    Forecasts, nights and curated spots cover South Korea only, but get_sky_brightness works
+                    worldwide. When the user asks about stargazing places in another country, find candidate places
+                    yourself, then call get_sky_brightness with each candidate's coordinates and report the measured
+                    sky (skyClass in plain words, and skyRank within that country) instead of guessing how dark it is.
                 capabilities:
                     tool: true
                     # MCP Apps의 결과 카드(ui://) 하나만 싣는다(docs/decisions.md 2026-12-15)

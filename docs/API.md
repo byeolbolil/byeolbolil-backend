@@ -2545,7 +2545,7 @@ Content-Type: application/json
 `search_spots`는 `query`, `kind`, `spots[]`(`spotId`, `name`, `address`, `kind`, `tags`, `description`, `url`)를,
 `get_sky_brightness`는 `latitude`, `longitude`, `skyBrightness`, `skyClass`, `skyRank`, `skyRankCountry`, `litSurroundings`, `supported`, `url`을
 (REST처럼 한국 밖도 답하고, 그때 `skyRank`는 `skyRankCountry`에 적힌 나라 안의 순위다. 도구 설명은 `supported`가 `false`인
-자리에는 다른 도구를 쓸 수 없다고 적는다),
+자리에는 다른 도구를 쓸 수 없다고 적는다. 서버 안내문은 다른 나라의 관측지를 물으면 모델이 찾은 후보마다 이 도구로 하늘 밝기를 확인하라고 적는다),
 `get_upcoming_sky_events`는 `startDate`, `latitude`, `longitude`, `events[]`(`night`, `withinForecast`, `event`, `moon`),
 `siteUrl`을 준다. 지명 검색(8장)은 도구로 열지 않는다. 카카오 로컬의 결과는 다시 내보낼 수 없다.
 
