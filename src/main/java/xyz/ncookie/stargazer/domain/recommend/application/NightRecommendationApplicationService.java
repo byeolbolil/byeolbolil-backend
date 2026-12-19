@@ -67,6 +67,7 @@ import xyz.ncookie.stargazer.domain.spot.entity.RestroomStatus;
 import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
 import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightErrorCode;
 import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightException;
+import xyz.ncookie.stargazer.domain.skylight.model.CountryRank;
 import xyz.ncookie.stargazer.domain.skylight.model.ReachableCell;
 import xyz.ncookie.stargazer.domain.skylight.model.SkyLight;
 import xyz.ncookie.stargazer.domain.weather.domain.WeatherDomainService;
@@ -357,9 +358,14 @@ public class NightRecommendationApplicationService {
 		double longitude = command.longitude();
 		SkyLight sky = skyLightDomainService.findSkyLightWorldwide(latitude, longitude)
 			.orElseThrow(() -> new SkyLightException(SkyLightErrorCode.NO_SKY_DATA));
-		LightCondition light = new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), null,
-			skyLightDomainService.koreaRankOf(latitude, longitude, sky.skyBrightness()));
-		return SkyResponse.of(latitude, longitude, light, skyLightDomainService.isSupported(latitude, longitude));
+		Integer koreaRank = skyLightDomainService.koreaRankOf(latitude, longitude, sky.skyBrightness());
+		LightCondition light = new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), null, koreaRank);
+		// 나라별 순위는 남한 밖에서만, 이 응답에만 싣는다. 밤 평가와 하늘 등급은 국내 순위만 본다
+		CountryRank countryRank = (koreaRank == null)
+			? skyLightDomainService.countryRankOf(latitude, longitude, sky.skyBrightness()).orElse(null)
+			: null;
+		return SkyResponse.of(latitude, longitude, light, countryRank,
+			skyLightDomainService.isSupported(latitude, longitude));
 	}
 
 	/**

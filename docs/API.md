@@ -834,12 +834,15 @@ GET /api/v1/recommendations/sky?lat=37.62633&lon=128.73942
 }
 ```
 
-위는 `data`의 내용이다.
+위는 `data`의 내용이다. 한국 밖이면 `skyRank`가 그 나라 안의 순위가 되고 `skyRankCountry`가 붙는다.
+`"skyRank": 12, "skyRankCountry": "일본"`이면 화면에는 "일본 상위 12%"로 적는다.
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `latitude`, `longitude` | number | 요청한 좌표 |
-| `skyBrightness`, `skyClass`, `skyRank` | number, string, integer | 밤 추천과 같다. `skyRank`는 남한 땅에서만 온다 |
+| `skyBrightness`, `skyClass` | number, string | 밤 추천과 같다 |
+| `skyRank` | integer | 하늘 밝기가 그 나라 땅에서 몇 번째 칸으로 어두운지(1~100). 1이면 가장 어두운 1% 안이다. 남한 안이면 밤 추천과 같은 국내 순위다. 남한 밖이면 그 나라의 땅을 같은 방법으로 백 칸으로 나눈 표로 센다(격자 안에 드는 일본과 북한 땅도 그렇다). 바다, 남극, 칸이 100개도 안 되는 작은 나라(모나코, 바티칸 등)면 빠진다 |
+| `skyRankCountry` | string | `skyRank`를 센 나라의 한국어 이름(예: "일본", "프랑스령 기아나"). 남한 안의 국내 순위면 빠진다. 그래서 `skyRank`만 있으면 국내 순위, 둘 다 있으면 그 나라 안의 순위, 둘 다 없으면 순위가 없는 곳이다 |
 | `litSurroundings` | boolean | 둘레 1km가 가로등과 건물 불빛으로 밝은지. `true`면 밤 추천에서 맑아도 "별 보기 아쉬워요"까지만 준다 |
 | `supported` | boolean | 지원 범위 안인지. `true`면 같은 좌표로 이번 주 밤, 달력, 지역 이름을 물을 수 있다. `false`면 하늘 밝기만 있고, 그 API들은 지원 범위 밖 400으로 답한다 |
 
@@ -2510,8 +2513,9 @@ Content-Type: application/json
 `date`, `level`, `levelLabel`, `stars`, `rating`, `pattern`, `notes`, `bestWindow`, `moon`, `milkyWay`, `events`, `url`(그 밤의 주소)이 있다.
 
 `search_spots`는 `query`, `kind`, `spots[]`(`spotId`, `name`, `address`, `kind`, `tags`, `description`, `url`)를,
-`get_sky_brightness`는 `latitude`, `longitude`, `skyBrightness`, `skyClass`, `skyRank`, `litSurroundings`, `supported`, `url`을
-(REST처럼 한국 밖도 답하고, 도구 설명은 `supported`가 `false`인 자리에는 다른 도구를 쓸 수 없다고 적는다),
+`get_sky_brightness`는 `latitude`, `longitude`, `skyBrightness`, `skyClass`, `skyRank`, `skyRankCountry`, `litSurroundings`, `supported`, `url`을
+(REST처럼 한국 밖도 답하고, 그때 `skyRank`는 `skyRankCountry`에 적힌 나라 안의 순위다. 도구 설명은 `supported`가 `false`인
+자리에는 다른 도구를 쓸 수 없다고 적는다),
 `get_upcoming_sky_events`는 `startDate`, `latitude`, `longitude`, `events[]`(`night`, `withinForecast`, `event`, `moon`),
 `siteUrl`을 준다. 지명 검색(8장)은 도구로 열지 않는다. 카카오 로컬의 결과는 다시 내보낼 수 없다.
 

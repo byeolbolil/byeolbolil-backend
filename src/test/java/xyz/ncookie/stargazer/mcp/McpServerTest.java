@@ -484,11 +484,12 @@ class McpServerTest extends IntegrationTestSupport {
 				.containsEntry("litSurroundings", false)
 				.containsEntry("supported", true)
 				.containsEntry("url", SITE + "/at/37.6263,128.7394?ref=mcp")
-				.containsKeys("skyBrightness", "skyRank");
+				.containsKeys("skyBrightness", "skyRank")
+				.doesNotContainKey("skyRankCountry");
 		}
 
 		@Test
-		@DisplayName("한국 밖도 세계 자료로 하늘 밝기를 주고, 밤 평가는 없다고 알린다")
+		@DisplayName("한국 밖도 세계 자료로 하늘 밝기와 그 나라 안의 순위를 주고, 밤 평가는 없다고 알린다")
 		void skyBrightnessAbroad() {
 			externalApi.skyChunkReturns("N50E000", SkyGridFiles.uniform(50, 0, 5, 2, 2, (short) 500, (short) -1000));
 
@@ -497,7 +498,8 @@ class McpServerTest extends IntegrationTestSupport {
 			assertThat((Map<String, Object>) JsonPath.read(result, "$"))
 				.containsEntry("skyClass", "RURAL")
 				.containsEntry("supported", false)
-				.doesNotContainKey("skyRank");
+				.containsEntry("skyRank", 90)
+				.containsEntry("skyRankCountry", "프랑스");
 		}
 
 		@Test

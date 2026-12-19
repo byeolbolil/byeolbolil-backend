@@ -11,10 +11,12 @@ import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightErrorCode;
 import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightException;
+import xyz.ncookie.stargazer.domain.skylight.model.CountryRank;
 import xyz.ncookie.stargazer.domain.skylight.model.DarkerPlace;
 import xyz.ncookie.stargazer.domain.skylight.model.ReachableCell;
 import xyz.ncookie.stargazer.domain.skylight.model.SkyLight;
 import xyz.ncookie.stargazer.domain.skylight.provider.AccessGrid;
+import xyz.ncookie.stargazer.domain.skylight.provider.CountrySkyRank;
 import xyz.ncookie.stargazer.domain.skylight.provider.KoreaArea;
 import xyz.ncookie.stargazer.domain.skylight.provider.KoreaSkyRank;
 import xyz.ncookie.stargazer.domain.skylight.provider.SkyBrightnessGrid;
@@ -31,12 +33,16 @@ public class SkyLightDomainService {
 	// 길이 없는 산속이나 물가에서 찾아도 둘레의 길로 이어지게 하되, 바다 한가운데는 답이 없게 하는 값이다.
 	static final double ORIGIN_ROAD_REACH_KM = 5.0;
 
+	// 나라별 순위표에서 남한의 코드(Natural Earth ADM0_A3)
+	private static final String SOUTH_KOREA_CODE = "KOR";
+
 	// 지구 평균 반지름 (km)
 	private static final double EARTH_RADIUS_KM = 6371.0;
 
 	private final SkyBrightnessGrid skyBrightnessGrid;
 	private final WorldSkyGrid worldSkyGrid;
 	private final KoreaSkyRank koreaSkyRank;
+	private final CountrySkyRank countrySkyRank;
 	private final KoreaArea koreaArea;
 	private final AccessGrid accessGrid;
 
@@ -119,5 +125,17 @@ public class SkyLightDomainService {
 	 */
 	public Integer koreaRankOf(double lat, double lon, double skyBrightness) {
 		return koreaArea.contains(lat, lon) ? koreaSkyRank.rankOf(skyBrightness) : null;
+	}
+
+	/**
+	 * 좌표의 하늘 밝기가 그 나라 땅에서 몇 번째 칸으로 어두운지(1~100). 1이 가장 어둡다. 남한은 {@link #koreaRankOf}를 쓴다.
+	 * 밤 평가와 하늘 등급에는 쓰지 않고 지도에서 고른 자리의 하늘 밝기를 보여 줄 때만 쓴다.
+	 *
+	 * @return 바다, 남극, 땅이 좁아 표에서 빠진 나라면 비어 있다. 표의 한국 줄은 고도 자료로 땅을 가리지 않은 것이라
+	 *         남한의 순위로 내놓지 않는다. 남한 경계({@link KoreaArea})가 둘레 바다까지 감싸므로 거의 일어나지 않는다
+	 */
+	public Optional<CountryRank> countryRankOf(double lat, double lon, double skyBrightness) {
+		return countrySkyRank.find(lat, lon, skyBrightness)
+			.filter(rank -> !SOUTH_KOREA_CODE.equals(rank.code()));
 	}
 }
