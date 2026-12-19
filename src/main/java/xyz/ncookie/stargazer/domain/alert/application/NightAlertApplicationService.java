@@ -24,6 +24,8 @@ import xyz.ncookie.stargazer.domain.alert.model.SentAlert;
 import xyz.ncookie.stargazer.domain.bookmark.domain.BookmarkDomainService;
 import xyz.ncookie.stargazer.domain.bookmark.entity.Bookmark;
 import xyz.ncookie.stargazer.domain.member.domain.MemberDomainService;
+import xyz.ncookie.stargazer.domain.plan.domain.PlanDomainService;
+import xyz.ncookie.stargazer.domain.plan.model.PlannedPlace;
 import xyz.ncookie.stargazer.domain.recommend.domain.NightRecommendationDomainService;
 import xyz.ncookie.stargazer.domain.recommend.model.ClosedPeriod;
 import xyz.ncookie.stargazer.domain.recommend.model.LightCondition;
@@ -58,6 +60,7 @@ public class NightAlertApplicationService {
 	private final WeatherDomainService weatherDomainService;
 	private final SkyLightDomainService skyLightDomainService;
 	private final NightRecommendationDomainService nightRecommendationDomainService;
+	private final PlanDomainService planDomainService;
 	private final TransactionTemplate transactionTemplate;
 	private final Clock clock;
 
@@ -70,6 +73,7 @@ public class NightAlertApplicationService {
 		WeatherDomainService weatherDomainService,
 		SkyLightDomainService skyLightDomainService,
 		NightRecommendationDomainService nightRecommendationDomainService,
+		PlanDomainService planDomainService,
 		PlatformTransactionManager transactionManager,
 		Clock clock
 	) {
@@ -81,6 +85,7 @@ public class NightAlertApplicationService {
 		this.weatherDomainService = weatherDomainService;
 		this.skyLightDomainService = skyLightDomainService;
 		this.nightRecommendationDomainService = nightRecommendationDomainService;
+		this.planDomainService = planDomainService;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 		this.clock = clock;
 	}
@@ -125,6 +130,7 @@ public class NightAlertApplicationService {
 			forecast.ifPresent(value -> nightRecommendationDomainService.assessNights(
 					placed.place().latitude(), placed.place().longitude(), first, run.nights(), NightDates.ZONE,
 					lightOf(placed), value, recipient.policy()).stream()
+				.filter(night -> !isPlanned(recipient.planned(), placed.place(), night))
 				.map(night -> placeNight(placed.place(), night))
 				.forEach(nights::add));
 		}
@@ -157,7 +163,9 @@ public class NightAlertApplicationService {
 				.map(NightAlertApplicationService::placedOf)
 				.toList();
 			List<SentAlert> sent = alertDomainService.findSent(memberId, tonight, tonight.plusDays(2));
-			recipients.add(new Recipient(memberId, setting.getMinLevel(), setting.policy(), targets, places, sent));
+			List<PlannedPlace> planned = planDomainService.findPlannedPlaces(memberId, tonight, tonight.plusDays(2));
+			recipients.add(new Recipient(memberId, setting.getMinLevel(), setting.policy(), targets, places, sent,
+				planned));
 		}
 		return recipients;
 	}
@@ -190,6 +198,15 @@ public class NightAlertApplicationService {
 		return new Placed(place, spot != null ? spot.getLightsInView() : null);
 	}
 
+	/**
+	 * 그 밤에 그곳을 계획해 두었으면 계획 알림(PlanWatchApplicationService)이 따로 알리므로 여기서는 뺀다.
+	 * 같은 사람이 같은 곳 같은 밤의 알림을 두 번 받지 않게 하려는 것이다(docs/decisions.md 2026-12-20).
+	 */
+	private static boolean isPlanned(List<PlannedPlace> planned, AlertPlace place, NightAssessment night) {
+		return planned.stream().anyMatch(plan -> plan.matches(
+			night.date(), place.spotId(), place.latitude(), place.longitude()));
+	}
+
 	private static PlaceNight placeNight(AlertPlace place, NightAssessment night) {
 		return new PlaceNight(place, night.date(), night.level(), night.quality(),
 			night.bestWindow() != null ? night.bestWindow().start() : null);
@@ -204,7 +221,8 @@ public class NightAlertApplicationService {
 		RecommendationPolicy policy,
 		List<AlertDelivery.Target> targets,
 		List<Placed> places,
-		List<SentAlert> sent
+		List<SentAlert> sent,
+		List<PlannedPlace> planned
 	) {
 	}
 }

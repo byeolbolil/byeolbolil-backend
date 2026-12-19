@@ -55,6 +55,15 @@ media-cleanup:
 member-purge:
   cron: "-"
 
+# 계획 알림의 일정을 모두 끈다. 테스트는 PlanWatchApplicationService를 직접 부른다
+plan-watch:
+  forecast-cron: "-"
+  morning-cron: "-"
+  confirm-cron: "-"
+  preview-cron: "-"
+  feedback-cron: "-"
+  cleanup-cron: "-"
+
 # 10분마다 도는 예보 미리 받기를 끈다. 테스트는 ForecastWarmingApplicationService를 직접 부른다
 forecast-warming:
   cron: "-"

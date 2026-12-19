@@ -193,6 +193,20 @@ Cross-domain communication always goes through Application-layer orchestration �
   `VisitSource` enum), named in-screen events (`POST /api/v1/events`, public, names limited to the `UsageEvent` enum)
   and MCP tool calls (from `McpToolSupport.run`). Counting failures are logged and never fail the
   caller. Admins read it at `GET /api/v1/admin/usage`.
+- `plan/` — night plans (`docs/decisions.md` 2026-12-20): a logged-in member picks one place for one of the seven
+  nights (`/api/v1/plans*`, one plan per member and night). `PlanEvaluator` evaluates the plan's night through
+  `NightRecommendationApplicationService` (the week evaluation and, for alternatives, the night recommendation) with the
+  member's alert-setting policy. `PlanWatchScheduler` re-evaluates upcoming plans whenever a new model run appears
+  (checked every ten minutes) and at 08:00, 15:00 and 20:00 KST, asks for feedback at 12:00 the next day, and erases
+  origins 30 days after the night; tests turn it off with `plan-watch.*-cron: "-"`. `domain/PlanNotifier` decides,
+  without I/O, what to push by comparing with what the member was last told (stored on `night_plan`), and
+  `PlanWatchApplicationService` sends through `alert/application/AlertDelivery` to every subscription, regardless of the
+  good-night alert switch. Every push, the creation and 15:00 on the day store the night as JSON in
+  `night_plan_snapshot`. Good-night alerts leave out a place the member has planned for that night.
+- `feedback/` — feedback rows with no member column, so they can be published anonymously later: plan feedback
+  (written by `PlanApplicationService`, carrying a copy of the place, night and latest snapshot; the plan id is cleared
+  when the member withdraws) and general feedback (`POST /api/v1/feedback`, public, limited per IP by
+  `FeedbackRateLimiter`). Admins read both at `GET /api/v1/admin/feedback`.
 
 ### MCP adapter (`mcp/`)
 
