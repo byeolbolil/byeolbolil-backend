@@ -37,6 +37,8 @@ class SkyApiTest extends IntegrationTestSupport {
 			  }
 			}
 			""");
+		// 남한 안의 순위는 국내 순위라서 나라 이름을 싣지 않는다
+		assertThat(result).bodyJson().doesNotHavePath("$.data.skyRankCountry");
 	}
 
 	@Test
@@ -50,18 +52,18 @@ class SkyApiTest extends IntegrationTestSupport {
 			""");
 	}
 
+
 	@Test
-	@DisplayName("자료 범위 안이라도 일본 땅이면 하늘 밝기만 주고 국내 순위는 뺀다")
-	void japanHasNoKoreaRank() {
-		// 규슈 기쿠치 북쪽
-		assertThat(sky("33.123", "130.772")).hasStatusOk().bodyJson()
-			.hasPathSatisfying("$.data.skyBrightness", value -> assertThat(value).asNumber().isNotNull())
-			.hasPathSatisfying("$.data.skyClass", value -> assertThat(value).asString().isEqualTo("RURAL"))
-			.doesNotHavePath("$.data.skyRank");
+	@DisplayName("자료 범위 안이라도 일본 땅이면 국내 순위 대신 일본 안의 순위를 준다")
+	void japanInsideKoreaGrid() {
+		// 규슈 기쿠치 북쪽. 한국 격자의 값을 일본의 순위표에 댄다
+		assertThat(sky("33.123", "130.772")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+			{ "data": { "skyClass": "RURAL", "skyRank": 71, "skyRankCountry": "일본", "supported": true } }
+			""");
 	}
 
 	@Test
-	@DisplayName("한국 격자 밖이면 세계 조각에서 읽고, 국내 순위 없이 지원 범위 밖이라고 알린다")
+	@DisplayName("한국 격자 밖이면 세계 조각에서 읽고, 그 나라 안의 순위와 함께 지원 범위 밖이라고 알린다")
 	void abroad() {
 		// 파리는 위도 40~50도, 경도 0~10도 조각에 든다. 모든 칸이 ALR 10^0.5, 둘레 불빛 0.1인 작은 조각이다
 		externalApi.skyChunkReturns("N50E000", SkyGridFiles.uniform(50, 0, 5, 2, 2, (short) 500, (short) -1000));
@@ -74,13 +76,26 @@ class SkyApiTest extends IntegrationTestSupport {
 			    "longitude": 2.35,
 			    "skyBrightness": 3.16,
 			    "skyClass": "RURAL",
+			    "skyRank": 90,
+			    "skyRankCountry": "프랑스",
 			    "litSurroundings": false,
 			    "supported": false
 			  }
 			}
 			""");
-		assertThat(sky("48.85", "2.35")).bodyJson().doesNotHavePath("$.data.skyRank");
 		externalApi.verifyAllCalled();
+	}
+
+	@Test
+	@DisplayName("세계 자료가 있어도 어느 나라 땅도 아닌 바다면 순위를 뺀다")
+	void abroadAtSea() {
+		// 리옹만 앞바다. 파리와 같은 조각이고 프랑스 해안에서 100km쯤 떨어져 있다
+		externalApi.skyChunkReturns("N50E000", SkyGridFiles.uniform(50, 0, 5, 2, 2, (short) 500, (short) -1000));
+
+		assertThat(sky("42.3", "5.0")).hasStatusOk().bodyJson()
+			.hasPathSatisfying("$.data.skyBrightness", value -> assertThat(value).asNumber().isEqualTo(3.16))
+			.doesNotHavePath("$.data.skyRank")
+			.doesNotHavePath("$.data.skyRankCountry");
 	}
 
 	@Test

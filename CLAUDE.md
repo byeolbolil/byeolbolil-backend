@@ -120,6 +120,9 @@ Cross-domain communication always goes through Application-layer orchestration â
   DB table. The frontend's light-pollution map layer is drawn from the same file. `KoreaSkyRank` reads
   `skyglow/korea_rank.csv` (built by `korea_rank.py`) and turns a sky brightness into a 1â€“100 rank among South Korean
   land, sent as `skyRank` because the five sky classes (US national-park scale) put almost all of Korea in two classes.
+  Outside South Korea, `/sky` and the MCP sky tool instead rank within the country (`CountrySkyRank`, reading
+  `skyglow/country_rank.tsv.gz` built by `country_rank.py`: per-country tables plus Natural Earth 1:50m borders for the
+  point-in-polygon lookup) and name it in `skyRankCountry`; night evaluation and `skyGrade` keep the South Korea rank only.
   `AccessGrid` loads `skyglow/access_korea.bin.gz` (built by `access_grid.py` from an OpenStreetMap extract, ODbL):
   per grid cell, whether an ordinary road passes, whether a parking lot or viewpoint is there, one representative
   point, and a road-network id that separates ferry-only islands. `DarkerPlaceFinder` uses it for the experimental

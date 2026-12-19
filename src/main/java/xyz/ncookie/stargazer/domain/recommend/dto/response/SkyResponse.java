@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import xyz.ncookie.stargazer.domain.recommend.engine.NightAssessmentEngine;
 import xyz.ncookie.stargazer.domain.recommend.model.LightCondition;
+import xyz.ncookie.stargazer.domain.skylight.model.CountryRank;
 
 @Schema(description = "한 좌표의 하늘 밝기. 예보는 보지 않는다")
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -23,8 +24,13 @@ public record SkyResponse(
 	@Schema(description = "하늘 밝기 등급. NATURAL, DARK, RURAL, SUBURBAN, URBAN 가운데 하나", example = "RURAL")
 	String skyClass,
 
-	@Schema(description = "하늘 밝기가 남한 땅에서 몇 번째 칸으로 어두운지(1~100). 1이면 가장 어두운 1% 안이다. 남한 밖이면 빠진다", example = "21")
+	@Schema(description = "하늘 밝기가 그 나라 땅에서 몇 번째 칸으로 어두운지(1~100). 1이면 가장 어두운 1% 안이다. "
+		+ "skyRankCountry가 없으면 남한 안의 국내 순위이고, 있으면 그 나라 안의 순위다. 바다, 남극, 땅이 좁은 나라면 빠진다",
+		example = "21")
 	Integer skyRank,
+
+	@Schema(description = "skyRank를 센 나라의 이름. 남한 밖에서만 온다", example = "일본")
+	String skyRankCountry,
 
 	@Schema(description = "둘레 1km가 가로등과 건물 불빛으로 밝은지. 밝으면 밤 추천에서 맑아도 '별 보기 아쉬워요'까지만 준다",
 		example = "false")
@@ -35,9 +41,20 @@ public record SkyResponse(
 	boolean supported
 ) {
 
-	public static SkyResponse of(double latitude, double longitude, LightCondition light, boolean supported) {
+	/**
+	 * @param light       순위는 남한의 국내 순위만 싣는다. 밤 평가와 같은 값이다
+	 * @param countryRank 남한 밖에서 그 나라 안의 순위. 국내 순위가 있으면 쓰지 않는다
+	 */
+	public static SkyResponse of(double latitude, double longitude, LightCondition light, CountryRank countryRank,
+		boolean supported) {
 		Boolean lit = (light.nearbyRadiance() != null) ? NightAssessmentEngine.hasLitSurroundings(light) : null;
+		Integer rank = SkyValues.rank(light);
+		String rankCountry = null;
+		if (rank == null && countryRank != null) {
+			rank = countryRank.rank();
+			rankCountry = countryRank.name();
+		}
 		return new SkyResponse(latitude, longitude, SkyValues.brightness(light), SkyValues.className(light),
-			SkyValues.rank(light), lit, supported);
+			rank, rankCountry, lit, supported);
 	}
 }
