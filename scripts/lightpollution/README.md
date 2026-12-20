@@ -13,6 +13,7 @@
 | 나라별 땅의 하늘 밝기 분포와 나라 경계(나라별 순위표) | `src/main/resources/skyglow/country_rank.tsv.gz` | `country_rank.py` |
 | 칸마다 차로 닿을 수 있는지(접근 격자) | `src/main/resources/skyglow/access_korea.bin.gz` | `access_grid.py` |
 | 명소마다 지형 너머로 직접 보이는 불빛의 지수 | `src/main/resources/data.sql`의 `lights_in_view` | `terrain.py` |
+| 남한 땅 약 300m 칸마다 직접 보이는 불빛의 중앙값과 최댓값(지도에서 고른 자리용) | `src/main/resources/skyglow/lights_korea.bin.gz` | `lights_grid.py`, `export_lights.py`, `validate_lights.py` |
 
 ## 원본 자료
 
@@ -62,6 +63,39 @@ python terrain.py $DATA/dem $DATA/work/vnl2024_korea.tif $DATA/work/points.csv $
 접근 격자는 "더 어두운 가까운 곳 찾기"가 쓴다. 하늘 밝기 격자와 칸이 같아야 하므로 격자의 범위나 간격을 바꾸면 다시
 만든다. OSM 추출본을 새로 받아 다시 만들면 `AccessGridTest`와 `DarkerPlacesApiTest`의 값을 고친다. 2026-11-30의
 추출본으로 후보는 99,668칸이고 도로망은 187덩어리(뭍 95,883칸, 제주 2,161칸)였다.
+
+## 직접 보이는 불빛을 전국 격자로 계산하기
+
+지도에서 아무 데나 누른 자리에 보여 줄 값이다. terrain.py와 같은 식을 남한 땅의 100m 칸 1,176만 개에 돌리고, 앱에는 300m
+칸마다 중앙값과 최댓값만 싣는다. 계산 방법이 terrain.py와 어떻게 다른지는 `lights_grid.py` 머리에, 앱이 읽는 파일의 형식은
+`export_lights.py` 머리에 있다. `shapely`가 더 필요하고, `$WORK`에는 1.3GB의 DEM 모자이크와 70MB쯤의 계산 결과(띠 43MB, 3번의 두 파일 25MB)가 생긴다.
+
+```bash
+# 1. DEM 타일 40장을 한 장의 모자이크로 잇는다 (15초)
+python lights_grid.py mosaic $DATA/dem $WORK
+
+# 2. 100m 칸마다 계산한다. 멈췄으면 같은 명령을 다시 돌리면 남은 띠만 계산한다 (8프로세스로 1시간 반쯤)
+python lights_grid.py run $WORK $DATA/work/vnl2024_korea.tif ../../src/main/resources/skyglow/south_korea.poly --workers 8
+
+# 3. 띠를 이어 100m 칸 파일과 10초(약 300m) 칸 파일을 만든다 (10초)
+python lights_grid.py assemble $WORK
+
+# 4. 앱이 읽는 1바이트 파일로 바꾼다
+python export_lights.py $WORK/lights_10s.bin.gz ../../src/main/resources/skyglow/lights_korea.bin.gz
+
+# 5. 명소의 정밀한 값(data.sql의 lights_in_view)과 견준다. scipy가 더 필요하다
+python validate_lights.py ../../src/main/resources/data.sql ../../src/main/resources/skyglow/lights_korea.bin.gz $WORK/lights_100m.bin.gz
+```
+
+한 점만 계산해 보려면 `python lights_grid.py point $WORK $DATA/work/vnl2024_korea.tif 37.6854 128.7586`이다. 모자이크는
+`--tiles 32 35 125 128`처럼 범위를 좁혀 만들 수도 있다. 그 범위에서 100km 안쪽인 점만 맞게 나온다.
+
+2026-12-20에 돌린 결과다. 100m 칸 11,763,882개, 실패 0, 4번의 파일은 gzip 2,481,049바이트다. 4번이 되돌린 값은 원래 값과 최대 2.3%
+다르고, 0.2, 0.63, 2.0의 어느 쪽인지는 모든 칸에서 같다. 5번의 결과(값이 있는 열린 관측지 121곳)는 앱이 싣는 중앙값 층이 순위 상관
+0.936, 네 구간 같음 75%, 2.0의 같은 쪽 93%이고, 100m 칸 파일이 0.967, 81%, 97%다. 같은 날 이 스크립트로 제주 둘레 칸 60개를
+다시 계산해 계산 결과와 같은 값이 나오는 것, 띠를 다시 이어 같은 파일이 나오는 것을 확인했다.
+
+파일을 다시 만들면 `LightsGridTest`, `SkyApiTest`, `McpServerTest`의 값을 고친다.
 
 ## 세계로 넓혀 계산하기
 

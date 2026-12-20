@@ -13,12 +13,14 @@ import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightErrorCode;
 import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightException;
 import xyz.ncookie.stargazer.domain.skylight.model.CountryRank;
 import xyz.ncookie.stargazer.domain.skylight.model.DarkerPlace;
+import xyz.ncookie.stargazer.domain.skylight.model.LightsInView;
 import xyz.ncookie.stargazer.domain.skylight.model.ReachableCell;
 import xyz.ncookie.stargazer.domain.skylight.model.SkyLight;
 import xyz.ncookie.stargazer.domain.skylight.provider.AccessGrid;
 import xyz.ncookie.stargazer.domain.skylight.provider.CountrySkyRank;
 import xyz.ncookie.stargazer.domain.skylight.provider.KoreaArea;
 import xyz.ncookie.stargazer.domain.skylight.provider.KoreaSkyRank;
+import xyz.ncookie.stargazer.domain.skylight.provider.LightsGrid;
 import xyz.ncookie.stargazer.domain.skylight.provider.SkyBrightnessGrid;
 import xyz.ncookie.stargazer.domain.skylight.provider.WorldSkyGrid;
 
@@ -45,6 +47,7 @@ public class SkyLightDomainService {
 	private final CountrySkyRank countrySkyRank;
 	private final KoreaArea koreaArea;
 	private final AccessGrid accessGrid;
+	private final LightsGrid lightsGrid;
 
 	/**
 	 * 좌표의 하늘 밝기와 둘레의 불빛. 자료가 있는 범위(한국 둘레) 밖이면 비어 있다.
@@ -63,6 +66,16 @@ public class SkyLightDomainService {
 	public Optional<SkyLight> findSkyLightWorldwide(double lat, double lon) {
 		Optional<SkyLight> korea = skyBrightnessGrid.lookup(lat, lon);
 		return korea.isPresent() ? korea : worldSkyGrid.lookup(lat, lon);
+	}
+
+	/**
+	 * 좌표가 든 약 300m 칸에서 지형 너머로 직접 보이는 먼 불빛. 지도에서 고른 자리의 카드에 보여 줄 때만 쓴다.
+	 * 밤 평가, 하늘 등급, 더 어두운 곳 찾기는 이 값을 보지 않는다. 명소는 data.sql의 정밀한 lights_in_view를 쓴다.
+	 *
+	 * @return 바다, 남한 밖, 독도처럼 값이 없는 곳이면 비어 있다
+	 */
+	public Optional<LightsInView> findLightsInView(double lat, double lon) {
+		return lightsGrid.lookup(lat, lon);
 	}
 
 	/**
