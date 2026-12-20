@@ -101,9 +101,12 @@ public class SkyLightDomainService {
 	 * 후보는 좌표와 길로 이어진 칸이다. 배를 타야 닿는 섬은 뭍에서 찾을 때 나오지 않고, 섬에서 찾으면 그 섬 안에서만
 	 * 나온다. 좌표 둘레에 길이 없거나 자료 범위 밖이면 비어 있다.
 	 *
-	 * @param tooBright 후보에서 뺄 곳. 둘레가 가로등과 건물로 밝은 칸을 가리는 기준은 밤 평가가 갖고 있어서 받아 쓴다
+	 * @param tooBright   후보에서 뺄 곳. 둘레가 가로등과 건물로 밝은 칸을 가리는 기준은 밤 평가가 갖고 있어서 받아 쓴다
+	 * @param lightsInView 후보에서 뺄 곳. 대표 지점이 든 약 300m 칸에서 먼 시내 불빛이 바로 보이는 칸을 가린다. 경계는
+	 *                     밤 평가가 갖고 있어서 받아 쓴다. 불빛 값이 없는 칸은 빼지 않는다
 	 */
-	public List<DarkerPlace> findDarkerPlaces(double lat, double lon, int radiusKm, Predicate<SkyLight> tooBright) {
+	public List<DarkerPlace> findDarkerPlaces(double lat, double lon, int radiusKm, Predicate<SkyLight> tooBright,
+		Predicate<LightsInView> lightsInView) {
 		Optional<SkyLight> origin = skyBrightnessGrid.lookup(lat, lon);
 		OptionalInt network = accessGrid.networkNear(lat, lon, ORIGIN_ROAD_REACH_KM);
 		if (origin.isEmpty() || network.isEmpty()) {
@@ -113,6 +116,9 @@ public class SkyLightDomainService {
 		for (ReachableCell cell : accessGrid.cellsAround(lat, lon, radiusKm, network.getAsInt())) {
 			double distanceKm = distanceKm(lat, lon, cell.latitude(), cell.longitude());
 			if (distanceKm > radiusKm) {
+				continue;
+			}
+			if (lightsGrid.lookup(cell.latitude(), cell.longitude()).filter(lightsInView).isPresent()) {
 				continue;
 			}
 			skyBrightnessGrid.lookup(cell.latitude(), cell.longitude())
