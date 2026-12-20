@@ -486,6 +486,10 @@ class McpServerTest extends IntegrationTestSupport {
 				.containsEntry("url", SITE + "/at/37.6263,128.7394?ref=mcp")
 				.containsKeys("skyBrightness", "skyRank")
 				.doesNotContainKey("skyRankCountry");
+			assertThat((Map<String, Object>) JsonPath.read(result, "$.lightsInView"))
+				.containsEntry("median", 0.14)
+				.containsEntry("max", 0.37)
+				.containsEntry("view", "NONE");
 		}
 
 		@Test
@@ -499,7 +503,8 @@ class McpServerTest extends IntegrationTestSupport {
 				.containsEntry("skyClass", "RURAL")
 				.containsEntry("supported", false)
 				.containsEntry("skyRank", 90)
-				.containsEntry("skyRankCountry", "프랑스");
+				.containsEntry("skyRankCountry", "프랑스")
+				.doesNotContainKey("lightsInView");
 		}
 
 		@Test

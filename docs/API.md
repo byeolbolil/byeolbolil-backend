@@ -858,6 +858,7 @@ GET /api/v1/recommendations/sky?lat=37.62633&lon=128.73942
   "skyClass": "RURAL",
   "skyRank": 22,
   "litSurroundings": false,
+  "lightsInView": { "median": 0.14, "max": 0.37, "view": "NONE" },
   "supported": true
 }
 ```
@@ -872,11 +873,22 @@ GET /api/v1/recommendations/sky?lat=37.62633&lon=128.73942
 | `skyRank` | integer | 하늘 밝기가 그 나라 땅에서 몇 번째 칸으로 어두운지(1~100). 1이면 가장 어두운 1% 안이다. 남한 안이면 밤 추천과 같은 국내 순위다. 남한 밖이면 그 나라의 땅을 같은 방법으로 백 칸으로 나눈 표로 센다(격자 안에 드는 일본과 북한 땅도 그렇다). 바다, 남극, 칸이 100개도 안 되는 작은 나라(모나코, 바티칸 등)면 빠진다 |
 | `skyRankCountry` | string | `skyRank`를 센 나라의 한국어 이름(예: "일본", "프랑스령 기아나"). 남한 안의 국내 순위면 빠진다. 그래서 `skyRank`만 있으면 국내 순위, 둘 다 있으면 그 나라 안의 순위, 둘 다 없으면 순위가 없는 곳이다 |
 | `litSurroundings` | boolean | 둘레 1km가 가로등과 건물 불빛으로 밝은지. `true`면 밤 추천에서 맑아도 "별 보기 아쉬워요"까지만 준다 |
+| `lightsInView` | object | 좌표가 든 약 300m 칸에서 지형 너머로 직접 보이는 먼 불빛. 남한 땅에서만 오고, 바다, 남한 밖(격자 안의 북한과 일본 땅 포함), 독도에서는 빠진다. 아래 표 |
 | `supported` | boolean | 지원 범위 안인지. `true`면 같은 좌표로 이번 주 밤, 달력, 지역 이름을 물을 수 있다. `false`면 하늘 밝기만 있고, 그 API들은 지원 범위 밖 400으로 답한다 |
 
 세계 자료가 없는 곳(위도 80도 이북과 70도 이남, 조각이 없는 바다)은 400 "이 위치는 하늘 밝기 자료가 없어요."다.
 한국 밖 조각을 받지 못했거나 서버가 1분에 받는 조각 수(30개)를 넘기면 503이고, 잠시 뒤 다시 부르면 된다.
-직접 보이는 불빛(`LIGHTS_IN_VIEW`)은 명소마다 미리 계산한 값이라 이 API에는 없다.
+
+`lightsInView`는 명소의 직접 보이는 불빛(`LIGHTS_IN_VIEW` 주의 사항의 근거)과 같은 식이지만 전국을 빠르게 계산한 어림값이다.
+칸 안에서도 몇십 m 옮기면 크게 달라지므로 그 자리의 경치를 짐작하는 데만 쓴다. 보여 주기만 하는 값이라 밤 평가, 등급,
+`skyGrade`, 이번 주 밤, 더 어두운 가까운 곳, 계획과 알림 어디에도 들어가지 않는다. 명소는 여전히 명소마다 정밀하게 계산한
+값으로 평가하므로 명소 자리의 `lightsInView`와 밤 추천의 `LIGHTS_IN_VIEW`가 어긋날 수 있다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `median` | number | 칸 안 100m 칸 값(최대 9개)의 중앙값. 단위가 없는 지수이고, 0.2 아래면 거의 보이지 않고 2 이상이면 시내 불빛이 바로 보이는 정도다. 10 아래는 소수 둘째 자리, 10 이상은 유효숫자 두 자리로 준다(예: 0.74, 4.69, 120). 0.01보다 작은 값은 0.01이다 |
+| `max` | number | 칸 안 100m 칸 값의 최댓값. 반올림은 `median`과 같다 |
+| `view` | string | `DIRECT`(`median`이 2 이상), `PARTIAL`(`median`은 2 아래지만 `max`가 2 이상. 칸 안 어떤 자리에서는 불빛이 바로 보인다), `NONE`(그 밖) |
 
 ### 더 어두운 가까운 곳 (실험)
 
@@ -2543,7 +2555,7 @@ Content-Type: application/json
 `date`, `level`, `levelLabel`, `stars`, `rating`, `pattern`, `notes`, `bestWindow`, `moon`, `milkyWay`, `events`, `url`(그 밤의 주소)이 있다.
 
 `search_spots`는 `query`, `kind`, `spots[]`(`spotId`, `name`, `address`, `kind`, `tags`, `description`, `url`)를,
-`get_sky_brightness`는 `latitude`, `longitude`, `skyBrightness`, `skyClass`, `skyRank`, `skyRankCountry`, `litSurroundings`, `supported`, `url`을
+`get_sky_brightness`는 `latitude`, `longitude`, `skyBrightness`, `skyClass`, `skyRank`, `skyRankCountry`, `litSurroundings`, `lightsInView`, `supported`, `url`을
 (REST처럼 한국 밖도 답하고, 그때 `skyRank`는 `skyRankCountry`에 적힌 나라 안의 순위다. 도구 설명은 `supported`가 `false`인
 자리에는 다른 도구를 쓸 수 없다고 적는다. 서버 안내문은 다른 나라의 관측지를 물으면 모델이 찾은 후보마다 이 도구로 하늘 밝기를 확인하라고 적는다),
 `get_upcoming_sky_events`는 `startDate`, `latitude`, `longitude`, `events[]`(`night`, `withinForecast`, `event`, `moon`),

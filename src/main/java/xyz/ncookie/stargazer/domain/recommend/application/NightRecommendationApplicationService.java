@@ -69,6 +69,7 @@ import xyz.ncookie.stargazer.domain.skylight.domain.SkyLightDomainService;
 import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightErrorCode;
 import xyz.ncookie.stargazer.domain.skylight.exception.SkyLightException;
 import xyz.ncookie.stargazer.domain.skylight.model.CountryRank;
+import xyz.ncookie.stargazer.domain.skylight.model.LightsInView;
 import xyz.ncookie.stargazer.domain.skylight.model.ReachableCell;
 import xyz.ncookie.stargazer.domain.skylight.model.SkyLight;
 import xyz.ncookie.stargazer.domain.weather.domain.WeatherDomainService;
@@ -375,7 +376,9 @@ public class NightRecommendationApplicationService {
 		CountryRank countryRank = (koreaRank == null)
 			? skyLightDomainService.countryRankOf(latitude, longitude, sky.skyBrightness()).orElse(null)
 			: null;
-		return SkyResponse.of(latitude, longitude, light, countryRank,
+		// 직접 보이는 불빛은 이 응답에만 싣는다. 밤 평가는 명소의 정밀한 값만 본다
+		LightsInView lightsInView = skyLightDomainService.findLightsInView(latitude, longitude).orElse(null);
+		return SkyResponse.of(latitude, longitude, light, countryRank, lightsInView,
 			skyLightDomainService.isSupported(latitude, longitude));
 	}
 
