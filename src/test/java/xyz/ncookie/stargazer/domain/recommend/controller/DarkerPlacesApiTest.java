@@ -9,15 +9,15 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import xyz.ncookie.stargazer.support.IntegrationTestSupport;
 
 /**
- * 더 어두운 가까운 곳. 클래스패스의 실제 하늘 밝기 격자와 접근 격자를 읽으므로 값은 둘 가운데 하나를 다시 만들면
- * 바뀐다. 예보를 부르지 않으므로 외부 API 대체 응답을 등록하지 않는다. 부르면 테스트가 실패한다.
+ * 더 어두운 가까운 곳. 클래스패스의 실제 하늘 밝기 격자, 접근 격자, 직접 보이는 불빛 격자를 읽으므로 값은 셋 가운데
+ * 하나를 다시 만들면 바뀐다. 먼 시내 불빛이 바로 보이는 칸(DIRECT)은 후보에서 빠진다. 예보를 부르지 않으므로 외부 API 대체 응답을 등록하지 않는다. 부르면 테스트가 실패한다.
  */
 class DarkerPlacesApiTest extends IntegrationTestSupport {
 
 	@Test
 	@DisplayName("서울 한가운데에서 찾으면 구간마다 한 곳씩, 갈수록 멀고 어두운 곳이 나온다")
 	void fromSeoul() {
-		// 서울시청. 답은 차례로 북한산 자락, 파주, 연천, 화천이다
+		// 서울시청. 답은 차례로 북한산 자락, 파주, 가평, 화천이다. 50km 구간의 연천 쪽 칸은 시내 불빛이 바로 보여 빠졌다
 		MvcTestResult result = darker("37.5665", "126.978");
 
 		assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo("""
@@ -46,8 +46,8 @@ class DarkerPlacesApiTest extends IntegrationTestSupport {
 			      },
 			      { "latitude": 37.77391, "longitude": 126.921175, "distanceKm": 23.6, "withinKm": 25,
 			        "skyBrightness": 24.3, "skyClass": "SUBURBAN", "parking": true },
-			      { "latitude": 37.987354, "longitude": 126.845361, "distanceKm": 48.2, "withinKm": 50,
-			        "skyBrightness": 8.36, "skyClass": "RURAL", "parking": true },
+			      { "latitude": 37.812842, "longitude": 127.429118, "distanceKm": 48.2, "withinKm": 50,
+			        "skyBrightness": 8.56, "skyClass": "RURAL", "parking": false },
 			      { "latitude": 38.231169, "longitude": 127.670687, "distanceKm": 95.7, "travelMinutes": 124,
 			        "withinKm": 100, "skyBrightness": 2.42, "skyClass": "RURAL", "skyRank": 14, "parking": true }
 			    ]
@@ -68,9 +68,9 @@ class DarkerPlacesApiTest extends IntegrationTestSupport {
 			    "skyBrightness": 15.61,
 			    "skyClass": "SUBURBAN",
 			    "places": [
-			      { "latitude": 33.422217, "longitude": 126.550537, "withinKm": 10, "skyBrightness": 7.76 },
+			      { "latitude": 33.423096, "longitude": 126.495882, "withinKm": 10, "skyBrightness": 8.25 },
 			      { "latitude": 33.393669, "longitude": 126.722152, "withinKm": 25, "skyBrightness": 4.41 },
-			      { "latitude": 33.303955, "longitude": 126.789697, "withinKm": 50, "skyBrightness": 3.62 }
+			      { "latitude": 33.372542, "longitude": 126.842757, "withinKm": 50, "skyBrightness": 3.79 }
 			    ]
 			  }
 			}
@@ -147,16 +147,15 @@ class DarkerPlacesApiTest extends IntegrationTestSupport {
 		assertThat(mvc.get().uri("/api/v1/recommendations/darker?lat=37.5").exchange()).hasStatus(400);
 	}
 
-	// 서울시청에서 30km. 3km 안에는 뚜렷하게 어두운 곳이 없어 구간 하나가 빠진다
+	// 서울시청에서 30km. 3km와 8km 안에는 시내 불빛이 바로 보이지 않으면서 뚜렷하게 어두운 곳이 없어 구간 둘이 빠진다
 	private static final String NARROW_SEOUL = """
 		{
 		  "data": {
 		    "radiusKm": 30,
 		    "places": [
-		      { "latitude": 37.618506, "longitude": 126.953695, "withinKm": 8, "skyBrightness": 51.84 },
-		      { "latitude": 37.699528, "longitude": 126.972998, "withinKm": 15, "skyBrightness": 34.55 },
-		      { "latitude": 37.77124, "longitude": 127.199235, "distanceKm": 30.0, "withinKm": 30,
-		        "skyBrightness": 20.44 }
+		      { "latitude": 37.687516, "longitude": 126.912093, "withinKm": 15, "skyBrightness": 36.99 },
+		      { "latitude": 37.804183, "longitude": 126.912288, "distanceKm": 27.1, "withinKm": 30,
+		        "skyBrightness": 21.43 }
 		    ]
 		  }
 		}
@@ -169,10 +168,10 @@ class DarkerPlacesApiTest extends IntegrationTestSupport {
 		    "radiusKm": 200,
 		    "places": [
 		      { "latitude": 37.718799, "longitude": 126.949105, "withinKm": 20, "skyBrightness": 31.37 },
-		      { "latitude": 37.987354, "longitude": 126.845361, "withinKm": 50, "skyBrightness": 8.36 },
+		      { "latitude": 37.812842, "longitude": 127.429118, "withinKm": 50, "skyBrightness": 8.56 },
 		      { "latitude": 38.231169, "longitude": 127.670687, "withinKm": 100, "skyBrightness": 2.42 },
-		      { "latitude": 38.577913, "longitude": 128.382243, "distanceKm": 166.6, "travelMinutes": 217,
-		        "withinKm": 200, "skyBrightness": 1.55, "skyClass": "DARK", "skyRank": 2 }
+		      { "latitude": 37.86779, "longitude": 128.369124, "distanceKm": 126.9, "travelMinutes": 165,
+		        "withinKm": 200, "skyBrightness": 1.69, "skyClass": "DARK", "skyRank": 3 }
 		    ]
 		  }
 		}

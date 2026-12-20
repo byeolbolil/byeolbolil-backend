@@ -45,6 +45,7 @@ import xyz.ncookie.stargazer.domain.recommend.exception.RecommendException;
 import xyz.ncookie.stargazer.domain.recommend.model.CandidatePlace;
 import xyz.ncookie.stargazer.domain.recommend.model.ClosedPeriod;
 import xyz.ncookie.stargazer.domain.recommend.model.LightCondition;
+import xyz.ncookie.stargazer.domain.recommend.model.LightsView;
 import xyz.ncookie.stargazer.domain.recommend.model.MoonNight;
 import xyz.ncookie.stargazer.domain.recommend.model.NightAssessment;
 import xyz.ncookie.stargazer.domain.recommend.model.NightSky;
@@ -394,7 +395,8 @@ public class NightRecommendationApplicationService {
 		// 둘레가 밝은 칸은 밤 평가가 "별 보기 아쉬워요"까지만 주는 곳이라 권하지 않는다
 		List<DarkerPlacesResponse.Place> places = skyLightDomainService
 			.findDarkerPlaces(latitude, longitude, command.radiusKm(), sky -> NightAssessmentEngine.hasLitSurroundings(
-				new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), null)))
+				new LightCondition(sky.skyBrightness(), sky.nearbyRadiance(), null)),
+				lights -> LightsView.of(lights.median(), lights.max()) == LightsView.DIRECT)
 			.stream()
 			.map(place -> {
 				ReachableCell cell = place.cell();
