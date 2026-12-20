@@ -212,7 +212,10 @@ public class StargazingTools {
 			+ "1%) to 100 within the country: among South Korean land when skyRankCountry is absent, otherwise "
 			+ "within the country named in skyRankCountry (Korean name), and absent at sea, in Antarctica and in "
 			+ "very small countries; litSurroundings is true when street and building lights "
-			+ "within 1 km make the spot bright. supported is false outside the area around South Korea: "
+			+ "within 1 km make the spot bright. lightsInView (South Korean land only) is a rough index of distant "
+			+ "lights seen directly over the terrain within about 300 m of the point, for describing the view only: "
+			+ "median and max over the area, and view DIRECT (city lights in plain view from most of it), PARTIAL "
+			+ "(from some spots in it) or NONE (mostly hidden). supported is false outside the area around South Korea: "
 			+ "there only the sky brightness is known, and the other tools (forecast, nights, spots) cannot be used "
 			+ "for that point.",
 		annotations = @McpTool.McpAnnotations(
@@ -229,7 +232,7 @@ public class StargazingTools {
 			GetSkyRequest request = support.validated(new GetSkyRequest(latitude, longitude));
 			SkyResponse sky = nightRecommendationApplicationService.skyAt(GetSkyCommand.from(request));
 			return new SkyBrightnessResult(sky.latitude(), sky.longitude(), sky.skyBrightness(), sky.skyClass(),
-				sky.skyRank(), sky.skyRankCountry(), sky.litSurroundings(), sky.supported(),
+				sky.skyRank(), sky.skyRankCountry(), sky.litSurroundings(), sky.lightsInView(), sky.supported(),
 				links.point(sky.latitude(), sky.longitude(), null));
 		});
 	}

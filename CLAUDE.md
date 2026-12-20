@@ -131,6 +131,10 @@ Cross-domain communication always goes through Application-layer orchestration â
   (`skyglow.world.base-url`, same file format, at most three chunks kept in memory, downloads capped by
   `SkyChunkRateLimitConfig`); only `/sky` and the MCP `get_sky_brightness` use it (`findSkyLightWorldwide`), and
   `isSupported` still means the Korea grid. Tests stub the chunk URL through `ExternalApiStubs.skyChunkReturns`.
+  `LightsGrid` loads `skyglow/lights_korea.bin.gz` (built by `lights_grid.py` and `export_lights.py`): for every ~300 m
+  cell of South Korean land, the median and max of the terrain-aware "lights in view" index computed at 100 m. It only
+  feeds `lightsInView` on `/sky` and the MCP sky tool (display-only; night evaluation and `skyGrade` keep the spots'
+  `lights_in_view` from `data.sql`).
 - `spot/` â€” observation spot lookup by lat/lng + radius, backed by MySQL spatial indexing (Hibernate Spatial).
   Spots are either `OPEN_SITE` (free night access, the only recommendation candidates) or `FACILITY`
   (observatories and science museums, served separately via `?kind=FACILITY`). `src/main/resources/data.sql` is the

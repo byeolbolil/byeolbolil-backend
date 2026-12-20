@@ -33,6 +33,7 @@ class SkyApiTest extends IntegrationTestSupport {
 			    "skyClass": "RURAL",
 			    "skyRank": 22,
 			    "litSurroundings": false,
+			    "lightsInView": { "median": 0.14, "max": 0.37, "view": "NONE" },
 			    "supported": true
 			  }
 			}
@@ -48,8 +49,44 @@ class SkyApiTest extends IntegrationTestSupport {
 		MvcTestResult result = sky("37.5665", "126.978");
 
 		assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-			{ "data": { "skyBrightness": 66.94, "skyClass": "URBAN", "skyRank": 100, "litSurroundings": true } }
+			{
+			  "data": {
+			    "skyBrightness": 66.94, "skyClass": "URBAN", "skyRank": 100, "litSurroundings": true,
+			    "lightsInView": { "median": 74, "max": 180, "view": "DIRECT" }
+			  }
+			}
 			""");
+	}
+
+	@Test
+	@DisplayName("칸의 대부분에서는 가려져도 최댓값이 2 이상이면 어떤 자리에서는 불빛이 바로 보인다고 준다")
+	void lightsPartlyInView() {
+		// 평창 대관령 옛 휴게소와 연천 당포성(data.sql의 좌표). 칸의 값이라 명소의 lights_in_view(0.16, 0.00)와 다르다
+		assertThat(sky("37.685416", "128.758621")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+			{ "data": { "lightsInView": { "median": 0.74, "max": 4.69, "view": "PARTIAL" } } }
+			""");
+		assertThat(sky("38.0275", "127.01278")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+			{ "data": { "lightsInView": { "median": 0.08, "max": 5.9, "view": "PARTIAL" } } }
+			""");
+	}
+
+	@Test
+	@DisplayName("시내 불빛 위의 공원은 칸 전체에서 불빛이 바로 보인다")
+	void lightsDirectlyInView() {
+		// 서울 낙산공원(data.sql의 좌표). 10 이상은 유효숫자 두 자리로 준다
+		assertThat(sky("37.580346", "127.008739")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+			{ "data": { "lightsInView": { "median": 120, "max": 230, "view": "DIRECT" } } }
+			""");
+	}
+
+	@Test
+	@DisplayName("바다는 하늘 밝기만 있고 직접 보이는 불빛은 빠진다")
+	void lightsAbsentAtSea() {
+		// 동해 한가운데. 한국 격자 안이라 지원 범위다
+		assertThat(sky("37.0", "130.3")).hasStatusOk().bodyJson()
+			.hasPathSatisfying("$.data.supported", value -> assertThat(value).isEqualTo(true))
+			.hasPath("$.data.skyBrightness")
+			.doesNotHavePath("$.data.lightsInView");
 	}
 
 
@@ -60,6 +97,8 @@ class SkyApiTest extends IntegrationTestSupport {
 		assertThat(sky("33.123", "130.772")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
 			{ "data": { "skyClass": "RURAL", "skyRank": 71, "skyRankCountry": "일본", "supported": true } }
 			""");
+		// 직접 보이는 불빛은 남한 땅에만 있다
+		assertThat(sky("33.123", "130.772")).bodyJson().doesNotHavePath("$.data.lightsInView");
 	}
 
 	@Test
@@ -68,7 +107,9 @@ class SkyApiTest extends IntegrationTestSupport {
 		// 파리는 위도 40~50도, 경도 0~10도 조각에 든다. 모든 칸이 ALR 10^0.5, 둘레 불빛 0.1인 작은 조각이다
 		externalApi.skyChunkReturns("N50E000", SkyGridFiles.uniform(50, 0, 5, 2, 2, (short) 500, (short) -1000));
 
-		assertThat(sky("48.85", "2.35")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+		MvcTestResult result = sky("48.85", "2.35");
+
+		assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo("""
 			{
 			  "success": true,
 			  "data": {
@@ -83,6 +124,7 @@ class SkyApiTest extends IntegrationTestSupport {
 			  }
 			}
 			""");
+		assertThat(result).bodyJson().doesNotHavePath("$.data.lightsInView");
 		externalApi.verifyAllCalled();
 	}
 
